@@ -8,8 +8,8 @@
 
 export type Rng = () => number;
 
-export type PieceKind = "bolota" | "tijolo" | "pino" | "meialua" | "capsula";
-export const PIECE_KINDS: readonly PieceKind[] = ["bolota", "tijolo", "pino", "meialua", "capsula"];
+export type PieceKind = "bolota" | "tijolo" | "pino" | "meialua" | "capsula" | "estrela";
+export const PIECE_KINDS: readonly PieceKind[] = ["bolota", "tijolo", "pino", "meialua", "capsula", "estrela"];
 
 export interface Player {
   id: string;

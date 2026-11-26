@@ -54,7 +54,7 @@ export function GamePieceTable() {
                 play("tap");
               }}
             >
-              <Piece kind={k} size={68} alive blinkDelay={i * 1.3} className={hopping === k ? "hop" : ""} />
+              <Piece kind={k} size={68} alive blinkDelay={i * 1.3} className={`h-auto w-[min(68px,13.5vw)] ${hopping === k ? "hop" : ""}`} />
             </button>
           ))}
         </div>

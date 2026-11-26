@@ -8,6 +8,7 @@ export const PIECES: Record<PieceKind, { name: string; c: string; d: string; t: 
   pino: { name: "Pino", c: "var(--color-lilas)", d: "var(--color-lilas-d)", t: "var(--color-lilas-t)", face: [32, 40], role: "Desconfiado. Mora nos segredos: nota secreta, Infiltrado, votos.", line: "Hmm. Alguém aqui tá blefando." },
   meialua: { name: "Meia-Lua", c: "var(--color-ceu)", d: "var(--color-ceu-d)", t: "var(--color-ceu-t)", face: [32, 42], role: "Dramática. Espia antes das revelações e segura o suspense.", line: "Prepara… que lá vem revelação." },
   capsula: { name: "Cápsula", c: "var(--color-menta)", d: "var(--color-menta-d)", t: "var(--color-menta-t)", face: [32, 26], role: "A animada. Estica e pula nos acertos e nas comemorações.", line: "Acertou na mosca! De novo! De novo!" },
+  estrela: { name: "Estrela", c: "var(--color-laranja)", d: "var(--color-laranja-d)", t: "var(--color-laranja-t)", face: [32, 36], role: "A exibida. Ama um pódio e não sai da foto do grupo.", line: "Tira foto! Eu fico no meio." },
 };
 
 function Shape({ kind }: { kind: PieceKind }) {
@@ -22,6 +23,8 @@ function Shape({ kind }: { kind: PieceKind }) {
       return <path d="M7 52A25 25 0 0 1 57 52Z" strokeWidth={8} strokeLinejoin="round" />;
     case "capsula":
       return <rect x="15" y="4" width="34" height="52" rx="17" strokeWidth={0} />;
+    case "estrela":
+      return <path d="M32 8L39.6 22.5L55.5 25L44.4 37L47 52.5L32 45L17 52.5L19.6 37L8.5 25L24.4 22.5Z" strokeWidth={7} strokeLinejoin="round" />;
   }
 }
 
