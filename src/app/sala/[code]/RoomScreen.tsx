@@ -20,6 +20,7 @@ import { minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatchView, type Room
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
+import { QuemRoom } from "./QuemRoom";
 import { PipButton, PipPlaceholder, PushCard, SoundTapBanner, useEmbedMode } from "./RoomAlerts";
 import { PrefereRoom } from "./PrefereRoom";
 import { QuizRoom } from "./QuizRoom";
@@ -28,8 +29,8 @@ import { ChipGroup, ErrorNote, NumberPad, PhaseStage, Progress, PromptCard, Scor
 import { useSound } from "@/ui/sound";
 import { PiecePicker } from "../PiecePicker";
 
-const GAME_NAME: Record<RoomGame, string> = { nota: "Jogo da Nota", infiltrado: "Infiltrado", quiz: "Quiz Relâmpago", "voce-prefere": "Você Prefere?", limite: "Jogo do Limite", mentira: "Mentira Sincera" };
-const GAME_PIECE: Record<RoomGame, PieceKind> = { nota: "tijolo", infiltrado: "pino", quiz: "capsula", "voce-prefere": "bolota", limite: "meialua", mentira: "pino" };
+const GAME_NAME: Record<RoomGame, string> = { nota: "Jogo da Nota", infiltrado: "Infiltrado", quiz: "Quiz Relâmpago", "voce-prefere": "Você Prefere?", limite: "Jogo do Limite", mentira: "Mentira Sincera", "quem-sou-eu": "Quem Sou Eu?" };
+const GAME_PIECE: Record<RoomGame, PieceKind> = { nota: "tijolo", infiltrado: "pino", quiz: "capsula", "voce-prefere": "bolota", limite: "meialua", mentira: "pino", "quem-sou-eu": "tijolo" };
 
 export type Room = ReturnType<typeof useRoom>;
 
@@ -70,6 +71,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
         <LimiteRoom view={view} room={room} />
       ) : view.match.game === "mentira" ? (
         <MentiraRoom view={view} room={room} />
+      ) : view.match.game === "quem-sou-eu" ? (
+        <QuemRoom view={view} room={room} />
       ) : (
         <InfiltradoRoom view={view} room={room} />
       )}
@@ -242,6 +245,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
   const prefContent = useGameContent("voce-prefere");
   const limContent = useGameContent("limite");
   const menContent = useGameContent("mentira");
+  const quemContent = useGameContent("quem-sou-eu");
   const allThemes = useMemo(() => {
     const ids = (kind: "secreta" | "avaliacao") => {
       const used = new Set(notaContent.challenges.filter((c) => c.kind === kind).map((c) => c.theme));
@@ -249,14 +253,15 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
     };
     // Temas da turma ficam no aparelho e não chegam ao servidor: em sala, só os oficiais.
     const official = (list: { id: string }[]) => list.map((t) => t.id).filter((id) => !id.startsWith("meu-"));
-    return { secreta: official(ids("secreta").map((id) => ({ id }))), avaliacao: official(ids("avaliacao").map((id) => ({ id }))), infiltrado: official(infContent.themes), quiz: official(quizContent.themes), "voce-prefere": official(prefContent.themes), limite: sortLimiteThemes(official(limContent.themes)), mentira: sortMentiraThemes(official(menContent.themes)) };
-  }, [notaContent.challenges, notaContent.themes, infContent.themes, quizContent.themes, prefContent.themes, limContent.themes, menContent.themes]);
+    return { secreta: official(ids("secreta").map((id) => ({ id }))), avaliacao: official(ids("avaliacao").map((id) => ({ id }))), infiltrado: official(infContent.themes), quiz: official(quizContent.themes), "voce-prefere": official(prefContent.themes), limite: sortLimiteThemes(official(limContent.themes)), mentira: sortMentiraThemes(official(menContent.themes)), "quem-sou-eu": official(quemContent.themes) };
+  }, [notaContent.challenges, notaContent.themes, infContent.themes, quizContent.themes, prefContent.themes, limContent.themes, menContent.themes, quemContent.themes]);
   const nc = view.config.nota;
   const ic = view.config.infiltrado;
   const qc = view.config.quiz;
   const pc = view.config.prefere;
   const lc = view.config.limite;
   const mc = view.config.mentira;
+  const qsc = view.config.quem;
   const gameThemes = view.game === "nota" ? allThemes[nc.mode] : allThemes[view.game];
   const current = view.themes[view.game];
   const selected = current.filter((t) => gameThemes.includes(t));
@@ -343,8 +348,34 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               </div>
             </div>
           )}
+          {view.game === "quem-sou-eu" && (
+            <div className="grid gap-2.5">
+              <span className="label" id="quem-fonte">
+                Quem escolhe os personagens
+              </span>
+              <div className="grid gap-2" role="radiogroup" aria-labelledby="quem-fonte">
+                {(
+                  [
+                    ["amigos", "A turma escreve", "Cada um escreve em segredo o personagem de outra pessoa sorteada. Vale famoso, desenho ou alguém que vocês conhecem."],
+                    ["app", "O app sorteia", "Personagens dos temas abaixo. Começa na hora."],
+                  ] as const
+                ).map(([id, title, detail]) => (
+                  <button
+                    key={id}
+                    role="radio"
+                    aria-checked={qsc.source === id}
+                    onClick={() => room.act({ type: "configure", quem: { source: id } }, { quiet: true })}
+                    className={`grid gap-0.5 rounded-[20px] border-[2.5px] bg-[var(--card)] px-4 py-3 text-left ${qsc.source === id ? "border-[var(--color-tinta)] shadow-[inset_0_0_0_1.5px_var(--color-tinta)]" : "border-[var(--line)]"}`}
+                  >
+                    <b className="font-display text-lg font-extrabold">{title}</b>
+                    <span className="text-[14.5px] text-[var(--fg-2)]">{detail}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <ChipGroup
-            label="Temas"
+            label={view.game === "quem-sou-eu" && qsc.source === "amigos" ? "Temas, se o app precisar sortear" : "Temas"}
             multi
             options={gameThemes.map((id) => ({ value: id, label: themeLabel(id) }))}
             value={selected}
@@ -414,6 +445,10 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
                   ? `${qc.questions} perguntas, ${qc.seconds} s cada${qc.speed ? ", rapidez conta pontos" : ""}`
                   : view.game === "voce-prefere"
                     ? `${pc.rounds} ${pc.rounds === 1 ? "dilema" : "dilemas"}${pc.scoreMajority ? ", ficar com a maioria pontua" : ""}`
+                  : view.game === "quem-sou-eu"
+                    ? qsc.source === "amigos"
+                      ? "a turma escreve os personagens, sem limite de tempo"
+                      : "o app sorteia os personagens, sem limite de tempo"
                   : view.game === "mentira"
                     ? `${mc.turns} ${mc.turns === 1 ? "história" : "histórias"} por pessoa`
                   : view.game === "limite"

@@ -7,11 +7,12 @@ import type { PrefereState } from "@/engine/prefere";
 import type { LimiteState } from "@/engine/limite";
 import type { MentiraState } from "@/engine/mentira";
 import type { QuizState } from "@/engine/quiz";
+import type { QuemSalaState } from "@/engine/quem-sala";
 import { createRoomState, HOST_STALE_MS, joinRoom, reduceRoom, rejoinRoom, viewRoom, type RoomAction, type RoomCtx, type RoomState } from "./room";
 
-const pools = { nota: challengesFor("nota"), infiltrado: challengesFor("infiltrado"), quiz: challengesFor("quiz"), prefere: challengesFor("voce-prefere"), limite: challengesFor("limite"), mentira: challengesFor("mentira") };
+const pools = { nota: challengesFor("nota"), infiltrado: challengesFor("infiltrado"), quiz: challengesFor("quiz"), prefere: challengesFor("voce-prefere"), limite: challengesFor("limite"), mentira: challengesFor("mentira"), quem: challengesFor("quem-sou-eu") };
 const ids = (g: Parameters<typeof themesFor>[0]) => themesFor(g).map((t) => t.id);
-const themes = { nota: ids("nota"), infiltrado: ids("infiltrado"), quiz: ids("quiz"), "voce-prefere": ids("voce-prefere"), limite: ids("limite"), mentira: ids("mentira") };
+const themes = { nota: ids("nota"), infiltrado: ids("infiltrado"), quiz: ids("quiz"), "voce-prefere": ids("voce-prefere"), limite: ids("limite"), mentira: ids("mentira"), "quem-sou-eu": ids("quem-sou-eu") };
 const clock = 1_000_000;
 const IDS = ["a", "b", "c", "d", "e"];
 const presence = Object.fromEntries(IDS.map((id) => [id, clock]));
@@ -388,5 +389,88 @@ describe("Mentira Sincera em sala", () => {
     const host = s.hostId;
     s = act(s, host, { type: "game", action: { type: "next" } });
     expect(men(s).round).toBe(2);
+  });
+});
+
+describe("Quem Sou Eu? em sala", () => {
+  const qs = (s: RoomState) => s.match!.state as QuemSalaState;
+  const startWith = (source: "amigos" | "app", n = 4) => {
+    let s = act(lobby(n), "a", { type: "set-game", game: "quem-sou-eu" });
+    s = act(s, "a", { type: "configure", quem: { source } });
+    return act(s, "a", { type: "start" });
+  };
+  const q = (s: RoomState, who: string) => {
+    const v = viewRoom(s, who, presence, clock);
+    return v.match?.game === "quem-sou-eu" ? v.match.state : null!;
+  };
+
+  it("cada um escreve o personagem de outra pessoa e ninguém vê o próprio", () => {
+    let s = startWith("amigos");
+    expect(qs(s).phase).toBe("write");
+    const ids = IDS.slice(0, 4);
+    for (const id of ids) expect(qs(s).writerFor[id]).not.toBe(id);
+    // Na fase de escrever, ninguém vê o que os outros escreveram.
+    s = act(s, "a", { type: "game", action: { type: "write", name: "Faustão" } });
+    expect(JSON.stringify(q(s, "b"))).not.toContain("Faustão");
+    expect(q(s, "a").myWritten).toBe("Faustão");
+    for (const id of ids.slice(1)) s = act(s, id, { type: "game", action: { type: "write", name: `Personagem de ${id}` } });
+    expect(qs(s).phase).toBe("play");
+    for (const id of ids) {
+      const v = q(s, id);
+      expect(v.identities[id]).toBeNull();
+      const own = qs(s).identities[id]!.name;
+      expect(JSON.stringify(v)).not.toContain(`"${own}"`);
+      ids.filter((x) => x !== id).forEach((other) => expect(v.identities[other]?.name).toBe(qs(s).identities[other]!.name));
+    }
+  });
+
+  it("roda de perguntas: só quem está na vez passa ou chuta; chute certo sai da roda com a colocação", () => {
+    let s = startWith("app");
+    expect(qs(s).phase).toBe("play");
+    const first = qs(s).turnId!;
+    const other = IDS.slice(0, 4).find((id) => id !== first)!;
+    expect(() => act(s, other, { type: "game", action: { type: "pass" } })).toThrow(/sua vez/);
+    s = act(s, first, { type: "game", action: { type: "guess", guess: qs(s).identities[first]!.name.toUpperCase() } });
+    expect(qs(s).solved).toEqual([first]);
+    expect(qs(s).turnId).not.toBe(first);
+    expect(q(s, first).identities[first]?.name).toBe(qs(s).identities[first]!.name);
+    expect(qs(s).scores[first]).toBe(4);
+  });
+
+  it("chute diferente vai para a turma decidir; quem chutou não pode julgar", () => {
+    let s = startWith("app");
+    const who = qs(s).turnId!;
+    s = act(s, who, { type: "game", action: { type: "guess", guess: "algo nada a ver" } });
+    expect(qs(s).pendingGuess?.playerId).toBe(who);
+    expect(() => act(s, who, { type: "game", action: { type: "judge", ok: true } })).toThrow(/próprio chute/);
+    const judge = IDS.slice(0, 4).find((id) => id !== who)!;
+    s = act(s, judge, { type: "game", action: { type: "judge", ok: false } });
+    expect(qs(s).pendingGuess).toBeNull();
+    expect(qs(s).solved).toEqual([]);
+    expect(qs(s).turnId).not.toBe(who);
+    expect(qs(s).turns[who]).toBe(1);
+  });
+
+  it("quem saiu perde a vez e o jogo acaba quando todos acertam ou desistem", () => {
+    let s = startWith("app", 3);
+    const turn = qs(s).turnId!;
+    s = act(s, turn, { type: "leave" });
+    expect(qs(s).turnId).not.toBe(turn);
+    while (qs(s).phase === "play" && qs(s).turnId !== turn) {
+      s = act(s, qs(s).turnId!, { type: "game", action: { type: "give-up" } });
+    }
+    // Quem saiu continua "na roda", mas sem ninguém presente para jogar, quem comanda encerra.
+    if (qs(s).phase === "play") s = act(s, s.hostId, { type: "game", action: { type: "finish" } });
+    expect(qs(s).phase).toBe("end");
+    expect(s.status).toBe("ended");
+  });
+
+  it("quem comanda sorteia os personagens que faltam", () => {
+    let s = startWith("amigos", 3);
+    s = act(s, "a", { type: "game", action: { type: "write", name: "Shrek" } });
+    expect(() => act(s, "b", { type: "game", action: { type: "fill-missing" } })).toThrow(/Só quem comanda/);
+    s = act(s, "a", { type: "game", action: { type: "fill-missing" } });
+    expect(qs(s).phase).toBe("play");
+    expect(Object.keys(qs(s).identities)).toHaveLength(3);
   });
 });

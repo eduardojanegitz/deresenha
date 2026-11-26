@@ -4,9 +4,9 @@
  * (todo mundo respondeu, tempo acabou) e o que cada participante pode ver.
  * O servidor só carrega/salva este estado; nenhuma regra mora no cliente ou no banco.
  *
- * Cada jogo jogável em sala tem um bloco próprio aqui (Jogo da Nota, Infiltrado, Quiz, Você Prefere?, Limite, Mentira Sincera).
+ * Cada jogo jogável em sala tem um bloco próprio aqui (Jogo da Nota, Infiltrado, Quiz, Você Prefere?, Limite, Mentira Sincera, Quem Sou Eu?).
  */
-import type { InfiltradoChallenge, LimiteChallenge, MentiraChallenge, NotaChallenge, PrefereChallenge, QuizChallenge } from "@/content/types";
+import type { InfiltradoChallenge, LimiteChallenge, MentiraChallenge, NotaChallenge, PrefereChallenge, QuemChallenge, QuizChallenge } from "@/content/types";
 import { assertRule, PIECE_KINDS, type PieceKind, type Player, type Rng } from "@/engine/core";
 import {
   createInfiltrado,
@@ -21,6 +21,16 @@ import {
   type InfiltradoView,
 } from "@/engine/infiltrado";
 import { createLimite, DEFAULT_LIMITE_CONFIG, LIMITE_MIN, reduceLimite, viewLimiteFor, type LimiteConfig, type LimiteState, type LimiteView } from "@/engine/limite";
+import {
+  createQuemSala,
+  DEFAULT_QUEM_SALA_CONFIG,
+  QUEM_SALA_MIN,
+  reduceQuemSala,
+  viewQuemSalaFor,
+  type QuemSalaConfig,
+  type QuemSalaState,
+  type QuemSalaView,
+} from "@/engine/quem-sala";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, viewPrefereFor, type PrefereConfig, type PrefereState, type PrefereView } from "@/engine/prefere";
@@ -32,8 +42,8 @@ export const ONLINE_WINDOW_MS = 20_000;
 /** Anfitrião sem sinal por mais que isso pode ter o comando assumido por outra pessoa. */
 export const HOST_STALE_MS = 45_000;
 
-export type RoomGame = "nota" | "infiltrado" | "quiz" | "voce-prefere" | "limite" | "mentira";
-export const ROOM_GAMES: RoomGame[] = ["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira"];
+export type RoomGame = "nota" | "infiltrado" | "quiz" | "voce-prefere" | "limite" | "mentira" | "quem-sou-eu";
+export const ROOM_GAMES: RoomGame[] = ["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu"];
 
 export interface RoomPlayer {
   id: string;
@@ -48,7 +58,8 @@ export type RoomStatus = "lobby" | "playing" | "ended" | "closed";
 
 export type RoomMatch = { game: "nota"; state: NotaState } | { game: "infiltrado"; state: InfiltradoState } | { game: "quiz"; state: QuizState } | { game: "voce-prefere"; state: PrefereState }
   | { game: "limite"; state: LimiteState }
-  | { game: "mentira"; state: MentiraState };
+  | { game: "mentira"; state: MentiraState }
+  | { game: "quem-sou-eu"; state: QuemSalaState };
 
 export interface RoomState {
   code: string;
@@ -56,7 +67,7 @@ export interface RoomState {
   status: RoomStatus;
   hostId: string;
   players: RoomPlayer[];
-  config: { nota: NotaConfig; infiltrado: InfiltradoConfig; quiz: QuizConfig; prefere: PrefereConfig; limite: LimiteConfig; mentira: MentiraConfig };
+  config: { nota: NotaConfig; infiltrado: InfiltradoConfig; quiz: QuizConfig; prefere: PrefereConfig; limite: LimiteConfig; mentira: MentiraConfig; quem: QuemSalaConfig };
   themes: Record<RoomGame, string[]>;
   match: RoomMatch | null;
   /** Prazo da fase atual (epoch ms), controlado pelo servidor. */
@@ -87,6 +98,15 @@ export type InfiltradoRoomAction =
 export type QuizRoomAction = { type: "answer"; choice: number } | { type: "close" } | { type: "next" };
 export type PrefereRoomAction = { type: "choose"; choice: "a" | "b" } | { type: "swap" } | { type: "reveal" } | { type: "next" };
 export type LimiteRoomAction = { type: "guess"; value: number } | { type: "swap" } | { type: "reveal" } | { type: "next" };
+export type QuemRoomAction =
+  | { type: "write"; name: string }
+  | { type: "fill-missing" }
+  | { type: "pass" }
+  | { type: "guess"; guess: string }
+  | { type: "judge"; ok: boolean }
+  | { type: "give-up" }
+  | { type: "skip-turn" }
+  | { type: "finish" };
 export type MentiraRoomAction = { type: "seen" } | { type: "swap" } | { type: "start-telling" } | { type: "open-vote" } | { type: "choose"; choice: MentiraVote } | { type: "reveal" } | { type: "next" };
 
 export type RoomAction =
@@ -100,6 +120,7 @@ export type RoomAction =
       prefere?: Partial<PrefereConfig>;
       limite?: Partial<LimiteConfig>;
       mentira?: Partial<MentiraConfig>;
+      quem?: Partial<QuemSalaConfig>;
       themes?: string[];
     }
   | { type: "start" }
@@ -110,7 +131,7 @@ export type RoomAction =
   | { type: "time-up" }
   | { type: "back-to-lobby" }
   | { type: "close" }
-  | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction };
+  | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction };
 
 export interface RoomPools {
   nota: readonly NotaChallenge[];
@@ -119,6 +140,7 @@ export interface RoomPools {
   prefere: readonly PrefereChallenge[];
   limite: readonly LimiteChallenge[];
   mentira: readonly MentiraChallenge[];
+  quem: readonly QuemChallenge[];
 }
 
 export interface RoomCtx {
@@ -138,7 +160,7 @@ export function createRoomState(code: string, host: { id: string; nickname: stri
     status: "lobby",
     hostId: host.id,
     players: [{ ...host, joinedAt: now, ready: true, left: false }],
-    config: { nota: { ...DEFAULT_NOTA_CONFIG }, infiltrado: { ...DEFAULT_INFILTRADO_CONFIG }, quiz: { ...DEFAULT_QUIZ_CONFIG }, prefere: { ...DEFAULT_PREFERE_CONFIG }, limite: { ...DEFAULT_LIMITE_CONFIG }, mentira: { ...DEFAULT_MENTIRA_CONFIG } },
+    config: { nota: { ...DEFAULT_NOTA_CONFIG }, infiltrado: { ...DEFAULT_INFILTRADO_CONFIG }, quiz: { ...DEFAULT_QUIZ_CONFIG }, prefere: { ...DEFAULT_PREFERE_CONFIG }, limite: { ...DEFAULT_LIMITE_CONFIG }, mentira: { ...DEFAULT_MENTIRA_CONFIG }, quem: { ...DEFAULT_QUEM_SALA_CONFIG } },
     themes,
     match: null,
     deadline: null,
@@ -148,11 +170,11 @@ export function createRoomState(code: string, host: { id: string; nickname: stri
 export const activePlayers = (s: RoomState) => s.players.filter((p) => !p.left);
 export const normalizeNickname = (raw: string) => raw.trim().replace(/\s+/g, " ");
 export const minPlayersFor = (s: Pick<RoomState, "game" | "config">) =>
-  s.game === "nota" ? MIN_PLAYERS[s.config.nota.mode] : s.game === "quiz" ? QUIZ_MIN : s.game === "voce-prefere" ? PREFERE_MIN : s.game === "limite" ? LIMITE_MIN : s.game === "mentira" ? MENTIRA_MIN : INFILTRADO_MIN;
+  s.game === "nota" ? MIN_PLAYERS[s.config.nota.mode] : s.game === "quiz" ? QUIZ_MIN : s.game === "voce-prefere" ? PREFERE_MIN : s.game === "limite" ? LIMITE_MIN : s.game === "mentira" ? MENTIRA_MIN : s.game === "quem-sou-eu" ? QUEM_SALA_MIN : INFILTRADO_MIN;
 
 /** Salas criadas antes de um jogo existir não têm a configuração dele. */
 export const withDefaults = (s: RoomState): RoomState =>
-  s.config.quiz && s.config.prefere && s.config.limite && s.config.mentira && s.themes.quiz && s.themes["voce-prefere"] && s.themes.limite && s.themes.mentira
+  s.config.quiz && s.config.prefere && s.config.limite && s.config.mentira && s.themes.quiz && s.themes["voce-prefere"] && s.themes.limite && s.themes.mentira && s.config.quem && s.themes["quem-sou-eu"]
     ? s
     : {
         ...s,
@@ -162,8 +184,9 @@ export const withDefaults = (s: RoomState): RoomState =>
           prefere: s.config.prefere ?? { ...DEFAULT_PREFERE_CONFIG },
           limite: s.config.limite ?? { ...DEFAULT_LIMITE_CONFIG },
           mentira: s.config.mentira ?? { ...DEFAULT_MENTIRA_CONFIG },
+          quem: s.config.quem ?? { ...DEFAULT_QUEM_SALA_CONFIG },
         },
-        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [] },
+        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [] },
       };
 
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
@@ -494,6 +517,49 @@ function applyMentira(s: RoomState, m: MentiraState, actorId: string, a: Mentira
   }
 }
 
+/* ---------- Quem Sou Eu? em sala ---------- */
+
+/** Ninguém trava a roda: quem sumiu na vez perde a vez, e quem sumiu sem escrever ganha personagem do app. */
+function quemAuto(s: RoomState, m: QuemSalaState, ctx: RoomCtx): RoomState {
+  const absent = absentIds(s);
+  let next = m;
+  if (next.phase === "write") {
+    const waiting = next.players.filter((p) => !next.identities[next.writerFor[p.id] ?? ""]).map((p) => p.id);
+    if (waiting.length > 0 && waiting.every((id) => absent.has(id))) next = reduceQuemSala(next, { type: "fill-missing" }, ctx.pools.quem, ctx.rng);
+  }
+  for (let i = 0; i < next.order.length && next.phase === "play" && next.turnId && absent.has(next.turnId); i++) {
+    const before = next.turnId;
+    next = reduceQuemSala(next, { type: "skip-turn" }, ctx.pools.quem, ctx.rng);
+    if (next.turnId === before) break;
+  }
+  return { ...s, status: next.phase === "end" ? "ended" : s.status, match: { game: "quem-sou-eu", state: next } };
+}
+
+function applyQuem(s: RoomState, m: QuemSalaState, actorId: string, a: QuemRoomAction, ctx: RoomCtx): RoomState {
+  const themes = s.themes["quem-sou-eu"];
+  const inThemes = ctx.pools.quem.filter((c) => themes.includes(c.theme));
+  const pool = inThemes.length > 0 ? inThemes : ctx.pools.quem;
+  const run = (act: Parameters<typeof reduceQuemSala>[1]) => quemAuto(s, reduceQuemSala(m, act, pool, ctx.rng), ctx);
+  switch (a.type) {
+    // Quem escreve, passa, chuta, julga ou desiste é sempre quem está autenticado.
+    case "write":
+      return run({ type: "write", playerId: actorId, name: a.name });
+    case "pass":
+      return run({ type: "pass", playerId: actorId });
+    case "guess":
+      return run({ type: "guess", playerId: actorId, guess: a.guess });
+    case "judge":
+      return run({ type: "judge", judgeId: actorId, ok: a.ok });
+    case "give-up":
+      return run({ type: "give-up", playerId: actorId });
+    case "fill-missing":
+    case "skip-turn":
+    case "finish":
+      requireHost(s, actorId);
+      return run({ type: a.type });
+  }
+}
+
 /* ---------- regras gerais ---------- */
 
 function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
@@ -503,6 +569,7 @@ function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
   if (s.match.game === "voce-prefere") return prefereAuto(s, s.match.state, ctx);
   if (s.match.game === "limite") return limiteAuto(s, s.match.state, ctx);
   if (s.match.game === "mentira") return mentiraAuto(s, s.match.state, ctx);
+  if (s.match.game === "quem-sou-eu") return quemAuto(s, s.match.state, ctx);
   return infiltradoAuto(s, s.match.state, ctx);
 }
 
@@ -542,9 +609,11 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       assertRule(Number.isInteger(limite.rounds) && limite.rounds >= 1 && limite.rounds <= 20, "rounds", "Escolha entre 1 e 20 perguntas.");
       const mentira = { ...s.config.mentira, ...a.mentira };
       assertRule(Number.isInteger(mentira.turns) && mentira.turns >= 1 && mentira.turns <= 3, "turns", "Cada pessoa conta de 1 a 3 histórias.");
+      const quem = { ...s.config.quem, ...a.quem };
+      assertRule(quem.source === "amigos" || quem.source === "app", "source", "Escolha quem decide os personagens.");
       const themes = a.themes ?? s.themes[s.game];
       assertRule(themes.length > 0, "themes", "Escolha pelo menos um tema.");
-      return { ...s, config: { nota, infiltrado, quiz, prefere, limite, mentira }, themes: { ...s.themes, [s.game]: themes } };
+      return { ...s, config: { nota, infiltrado, quiz, prefere, limite, mentira, quem }, themes: { ...s.themes, [s.game]: themes } };
     }
 
     case "start": {
@@ -561,6 +630,11 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       if (s.game === "voce-prefere") {
         const match = createPrefere(s.config.prefere, players, ctx.pools.prefere.filter((c) => themes.includes(c.theme)), ctx.rng);
         return prefereAuto({ ...s, status: "playing", deadline: null }, match, ctx);
+      }
+      if (s.game === "quem-sou-eu") {
+        const inThemes = ctx.pools.quem.filter((c) => themes.includes(c.theme));
+        const match = createQuemSala(s.config.quem, players, inThemes.length > 0 ? inThemes : ctx.pools.quem, ctx.rng);
+        return quemAuto({ ...s, status: "playing", deadline: null }, match, ctx);
       }
       if (s.game === "mentira") {
         const match = createMentira(s.config.mentira, players, ctx.pools.mentira.filter((c) => themes.includes(c.theme)), ctx.rng);
@@ -628,6 +702,7 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       if (s.match.game === "voce-prefere") return applyPrefere(s, s.match.state, actorId, a.action as PrefereRoomAction, ctx);
       if (s.match.game === "limite") return applyLimite(s, s.match.state, actorId, a.action as LimiteRoomAction, ctx);
       if (s.match.game === "mentira") return applyMentira(s, s.match.state, actorId, a.action as MentiraRoomAction, ctx);
+      if (s.match.game === "quem-sou-eu") return applyQuem(s, s.match.state, actorId, a.action as QuemRoomAction, ctx);
       return applyInfiltrado(s, s.match.state, actorId, a.action as InfiltradoRoomAction, ctx);
     }
   }
@@ -637,7 +712,8 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
 
 export type RoomMatchView = { game: "nota"; state: NotaState; answered: string[] } | { game: "infiltrado"; state: InfiltradoView } | { game: "quiz"; state: QuizView } | { game: "voce-prefere"; state: PrefereView }
   | { game: "limite"; state: LimiteView }
-  | { game: "mentira"; state: MentiraView };
+  | { game: "mentira"; state: MentiraView }
+  | { game: "quem-sou-eu"; state: QuemSalaView };
 
 export interface RoomView {
   code: string;
@@ -663,6 +739,8 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     match = { game: "voce-prefere", state: viewPrefereFor(s.match.state, viewerId) };
   } else if (s.match?.game === "mentira") {
     match = { game: "mentira", state: viewMentiraFor(s.match.state, viewerId) };
+  } else if (s.match?.game === "quem-sou-eu") {
+    match = { game: "quem-sou-eu", state: viewQuemSalaFor(s.match.state, viewerId) };
   } else if (s.match?.game === "limite") {
     match = { game: "limite", state: viewLimiteFor(s.match.state, viewerId) };
   } else if (s.match?.game === "nota") {

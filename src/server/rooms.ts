@@ -27,11 +27,19 @@ export class RoomError extends Error {
 const ROOM_TTL = "6 hours";
 /** Conteúdo publicado no painel (com cache curto e reserva embutida). */
 async function roomContent() {
-  const [nota, infiltrado, quiz, prefere, limite, mentira] = await Promise.all([contentFor("nota"), contentFor("infiltrado"), contentFor("quiz"), contentFor("voce-prefere"), contentFor("limite"), contentFor("mentira")]);
+  const [nota, infiltrado, quiz, prefere, limite, mentira, quem] = await Promise.all([
+    contentFor("nota"),
+    contentFor("infiltrado"),
+    contentFor("quiz"),
+    contentFor("voce-prefere"),
+    contentFor("limite"),
+    contentFor("mentira"),
+    contentFor("quem-sou-eu"),
+  ]);
   const ids = (b: { themes: { id: string }[] }) => b.themes.map((t) => t.id);
   return {
-    pools: { nota: nota.challenges, infiltrado: infiltrado.challenges, quiz: quiz.challenges, prefere: prefere.challenges, limite: limite.challenges, mentira: mentira.challenges },
-    themes: { nota: ids(nota), infiltrado: ids(infiltrado), quiz: ids(quiz), "voce-prefere": ids(prefere), limite: ids(limite), mentira: ids(mentira) },
+    pools: { nota: nota.challenges, infiltrado: infiltrado.challenges, quiz: quiz.challenges, prefere: prefere.challenges, limite: limite.challenges, mentira: mentira.challenges, quem: quem.challenges },
+    themes: { nota: ids(nota), infiltrado: ids(infiltrado), quiz: ids(quiz), "voce-prefere": ids(prefere), limite: ids(limite), mentira: ids(mentira), "quem-sou-eu": ids(quem) },
   };
 }
 /** Atualiza "visto por último" no máximo a cada tantos ms, para não escrever a cada consulta. */

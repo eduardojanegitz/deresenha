@@ -56,8 +56,19 @@ const mentiraAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("choose"), choice: z.enum(["verdade", "mentira"]) }),
 ]);
 
+const quemAction = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("write"), name: z.string().trim().min(1).max(40) }),
+  z.object({ type: z.literal("fill-missing") }),
+  z.object({ type: z.literal("pass") }),
+  z.object({ type: z.literal("guess"), guess: z.string().trim().min(1).max(60) }),
+  z.object({ type: z.literal("judge"), ok: z.boolean() }),
+  z.object({ type: z.literal("give-up") }),
+  z.object({ type: z.literal("skip-turn") }),
+  z.object({ type: z.literal("finish") }),
+]);
+
 export const roomActionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira"]) }),
+  z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu"]) }),
   z.object({ type: z.literal("set-ready"), ready: z.boolean() }),
   z.object({
     type: z.literal("configure"),
@@ -77,6 +88,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
     prefere: z.object({ rounds: z.number().int().min(1).max(20), scoreMajority: z.boolean() }).partial().optional(),
     limite: z.object({ rounds: z.number().int().min(1).max(20) }).partial().optional(),
     mentira: z.object({ turns: z.number().int().min(1).max(3) }).partial().optional(),
+    quem: z.object({ source: z.enum(["amigos", "app"]) }).partial().optional(),
     themes: z.array(z.string().max(40)).max(30).optional(),
   }),
   z.object({ type: z.literal("start") }),
@@ -87,7 +99,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("time-up") }),
   z.object({ type: z.literal("back-to-lobby") }),
   z.object({ type: z.literal("close") }),
-  z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction]) }),
+  z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction]) }),
 ]);
 
 export const actionBody = z.object({
