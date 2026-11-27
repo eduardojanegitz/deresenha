@@ -1,3 +1,4 @@
+import { EXTRA_GAMES, extraActionSchema } from "./extra";
 import { z } from "zod";
 import { PIECE_KINDS } from "@/engine/core";
 
@@ -68,7 +69,7 @@ const quemAction = z.discriminatedUnion("type", [
 ]);
 
 export const roomActionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu"]) }),
+  z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu", ...EXTRA_GAMES] as [string, ...string[]]) }),
   z.object({ type: z.literal("set-ready"), ready: z.boolean() }),
   z.object({
     type: z.literal("configure"),
@@ -89,6 +90,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
     limite: z.object({ rounds: z.number().int().min(1).max(20) }).partial().optional(),
     mentira: z.object({ turns: z.number().int().min(1).max(3) }).partial().optional(),
     quem: z.object({ source: z.enum(["amigos", "app"]) }).partial().optional(),
+    extra: z.record(z.string().max(30), z.union([z.number(), z.boolean(), z.string().max(30)])).optional(),
     themes: z.array(z.string().max(40)).max(30).optional(),
   }),
   z.object({ type: z.literal("start") }),
@@ -99,7 +101,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("time-up") }),
   z.object({ type: z.literal("back-to-lobby") }),
   z.object({ type: z.literal("close") }),
-  z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction]) }),
+  z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction, extraActionSchema]) }),
 ]);
 
 export const actionBody = z.object({

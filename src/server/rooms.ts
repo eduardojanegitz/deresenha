@@ -1,3 +1,4 @@
+import { EXTRA_THEMES } from "@/rooms/extra";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { RuleError, type PieceKind } from "@/engine/core";
 import { createRoomState, joinRoom, reduceRoom, rejoinRoom, viewRoom, type RoomAction, type RoomState, type RoomView } from "@/rooms/room";
@@ -39,7 +40,7 @@ async function roomContent() {
   const ids = (b: { themes: { id: string }[] }) => b.themes.map((t) => t.id);
   return {
     pools: { nota: nota.challenges, infiltrado: infiltrado.challenges, quiz: quiz.challenges, prefere: prefere.challenges, limite: limite.challenges, mentira: mentira.challenges, quem: quem.challenges },
-    themes: { nota: ids(nota), infiltrado: ids(infiltrado), quiz: ids(quiz), "voce-prefere": ids(prefere), limite: ids(limite), mentira: ids(mentira), "quem-sou-eu": ids(quem) },
+    themes: { nota: ids(nota), infiltrado: ids(infiltrado), quiz: ids(quiz), "voce-prefere": ids(prefere), limite: ids(limite), mentira: ids(mentira), "quem-sou-eu": ids(quem), ...EXTRA_THEMES },
   };
 }
 /** Atualiza "visto por último" no máximo a cada tantos ms, para não escrever a cada consulta. */

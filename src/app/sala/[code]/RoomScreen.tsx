@@ -21,6 +21,8 @@ import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
 import { QuemRoom } from "./QuemRoom";
+import { EXTRA_UI, ExtraRoom } from "./ExtraRooms";
+import { EXTRA_GAMES, EXTRA_THEMES, isExtraGame } from "@/rooms/extra";
 import { PipButton, PipPlaceholder, PushCard, SoundTapBanner, useEmbedMode } from "./RoomAlerts";
 import { PrefereRoom } from "./PrefereRoom";
 import { QuizRoom } from "./QuizRoom";
@@ -29,8 +31,8 @@ import { ChipGroup, ErrorNote, NumberPad, PhaseStage, Progress, PromptCard, Scor
 import { useSound } from "@/ui/sound";
 import { PiecePicker } from "../PiecePicker";
 
-const GAME_NAME: Record<RoomGame, string> = { nota: "Jogo da Nota", infiltrado: "Infiltrado", quiz: "Quiz Relâmpago", "voce-prefere": "Você Prefere?", limite: "Jogo do Limite", mentira: "Mentira Sincera", "quem-sou-eu": "Quem Sou Eu?" };
-const GAME_PIECE: Record<RoomGame, PieceKind> = { nota: "tijolo", infiltrado: "pino", quiz: "capsula", "voce-prefere": "bolota", limite: "meialua", mentira: "pino", "quem-sou-eu": "tijolo" };
+const GAME_NAME: Record<RoomGame, string> = { nota: "Jogo da Nota", infiltrado: "Infiltrado", quiz: "Quiz Relâmpago", "voce-prefere": "Você Prefere?", limite: "Jogo do Limite", mentira: "Mentira Sincera", "quem-sou-eu": "Quem Sou Eu?", ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, EXTRA_UI[g].name])) } as Record<RoomGame, string>;
+const GAME_PIECE: Record<RoomGame, PieceKind> = { nota: "tijolo", infiltrado: "pino", quiz: "capsula", "voce-prefere": "bolota", limite: "meialua", mentira: "pino", "quem-sou-eu": "tijolo", ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, EXTRA_UI[g].piece])) } as Record<RoomGame, PieceKind>;
 
 export type Room = ReturnType<typeof useRoom>;
 
@@ -71,6 +73,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
         <LimiteRoom view={view} room={room} />
       ) : view.match.game === "mentira" ? (
         <MentiraRoom view={view} room={room} />
+      ) : isExtraGame(view.match.game) ? (
+        <ExtraRoom view={view} room={room} />
       ) : view.match.game === "quem-sou-eu" ? (
         <QuemRoom view={view} room={room} />
       ) : (
@@ -253,7 +257,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
     };
     // Temas da turma ficam no aparelho e não chegam ao servidor: em sala, só os oficiais.
     const official = (list: { id: string }[]) => list.map((t) => t.id).filter((id) => !id.startsWith("meu-"));
-    return { secreta: official(ids("secreta").map((id) => ({ id }))), avaliacao: official(ids("avaliacao").map((id) => ({ id }))), infiltrado: official(infContent.themes), quiz: official(quizContent.themes), "voce-prefere": official(prefContent.themes), limite: sortLimiteThemes(official(limContent.themes)), mentira: sortMentiraThemes(official(menContent.themes)), "quem-sou-eu": official(quemContent.themes) };
+    return { secreta: official(ids("secreta").map((id) => ({ id }))), avaliacao: official(ids("avaliacao").map((id) => ({ id }))), infiltrado: official(infContent.themes), quiz: official(quizContent.themes), "voce-prefere": official(prefContent.themes), limite: sortLimiteThemes(official(limContent.themes)), mentira: sortMentiraThemes(official(menContent.themes)), "quem-sou-eu": official(quemContent.themes), ...EXTRA_THEMES };
   }, [notaContent.challenges, notaContent.themes, infContent.themes, quizContent.themes, prefContent.themes, limContent.themes, menContent.themes, quemContent.themes]);
   const nc = view.config.nota;
   const ic = view.config.infiltrado;
@@ -386,7 +390,15 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               room.act({ type: "configure", themes: [...others, ...nextSel] }, { quiet: true });
             }}
           />
-          {view.game === "nota" ? (
+          {isExtraGame(view.game) ? (
+            <Stepper
+              label={EXTRA_UI[view.game].roundsLabel}
+              value={Number(view.config.extra?.[view.game]?.rounds ?? EXTRA_UI[view.game].min)}
+              min={EXTRA_UI[view.game].min}
+              max={EXTRA_UI[view.game].max}
+              onChange={(rounds) => room.act({ type: "configure", extra: { rounds } }, { quiet: true })}
+            />
+          ) : view.game === "nota" ? (
             <>
               <Stepper label="Rodadas" value={nc.rounds} min={1} max={12} onChange={(rounds) => room.act({ type: "configure", config: { rounds } }, { quiet: true })} />
               {nc.mode === "secreta" ? (
@@ -445,6 +457,8 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
                   ? `${qc.questions} perguntas, ${qc.seconds} s cada${qc.speed ? ", rapidez conta pontos" : ""}`
                   : view.game === "voce-prefere"
                     ? `${pc.rounds} ${pc.rounds === 1 ? "dilema" : "dilemas"}${pc.scoreMajority ? ", ficar com a maioria pontua" : ""}`
+                  : isExtraGame(view.game)
+                    ? EXTRA_UI[view.game].summary(view.config.extra?.[view.game] ?? {})
                   : view.game === "quem-sou-eu"
                     ? qsc.source === "amigos"
                       ? "a turma escreve os personagens, sem limite de tempo"

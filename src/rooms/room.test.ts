@@ -1,3 +1,4 @@
+import { EXTRA_THEMES } from "./extra";
 import { describe, expect, it } from "vitest";
 import { challengesFor, themesFor } from "@/content/library";
 import { RuleError, seeded } from "@/engine/core";
@@ -12,7 +13,7 @@ import { createRoomState, HOST_STALE_MS, joinRoom, reduceRoom, rejoinRoom, viewR
 
 const pools = { nota: challengesFor("nota"), infiltrado: challengesFor("infiltrado"), quiz: challengesFor("quiz"), prefere: challengesFor("voce-prefere"), limite: challengesFor("limite"), mentira: challengesFor("mentira"), quem: challengesFor("quem-sou-eu") };
 const ids = (g: Parameters<typeof themesFor>[0]) => themesFor(g).map((t) => t.id);
-const themes = { nota: ids("nota"), infiltrado: ids("infiltrado"), quiz: ids("quiz"), "voce-prefere": ids("voce-prefere"), limite: ids("limite"), mentira: ids("mentira"), "quem-sou-eu": ids("quem-sou-eu") };
+const themes = { nota: ids("nota"), infiltrado: ids("infiltrado"), quiz: ids("quiz"), "voce-prefere": ids("voce-prefere"), limite: ids("limite"), mentira: ids("mentira"), "quem-sou-eu": ids("quem-sou-eu"), ...EXTRA_THEMES };
 const clock = 1_000_000;
 const IDS = ["a", "b", "c", "d", "e"];
 const presence = Object.fromEntries(IDS.map((id) => [id, clock]));
@@ -472,5 +473,75 @@ describe("Quem Sou Eu? em sala", () => {
     s = act(s, "a", { type: "game", action: { type: "fill-missing" } });
     expect(qs(s).phase).toBe("play");
     expect(Object.keys(qs(s).identities)).toHaveLength(3);
+  });
+});
+
+describe("jogos extras em sala", () => {
+  const start = (game: "provavel" | "eu-nunca" | "complete", n = 4) => {
+    let s = act(lobby(n), "a", { type: "set-game", game });
+    s = act(s, "a", { type: "configure", extra: { rounds: 3 } });
+    return act(s, "a", { type: "start" });
+  };
+  const st = (s: RoomState) => s.match!.state as unknown as Record<string, unknown> & { phase: string; round: number; scores: Record<string, number> };
+  const view = (s: RoomState, id: string) => viewRoom(s, id, presence, clock).match!.state as Record<string, unknown>;
+  const g = (s: RoomState, who: string, action: Record<string, unknown>) => act(s, who, { type: "game", action: action as never });
+  const ids4 = ["a", "b", "c", "d"];
+
+  it("Quem é mais provável?: voto secreto até todos votarem e quem vota com a maioria pontua", () => {
+    let s = start("provavel");
+    s = g(s, "a", { type: "vote", targetId: "b" });
+    expect(view(s, "c").votes).toEqual({});
+    expect(() => g(s, "b", { type: "next" })).toThrow(/Só quem comanda/);
+    for (const id of ["b", "c"]) s = g(s, id, { type: "vote", targetId: "b" });
+    s = g(s, "d", { type: "vote", targetId: "d" });
+    expect(st(s).phase).toBe("reveal");
+    expect(st(s).winners).toEqual(["b"]);
+    expect(st(s).scores).toMatchObject({ a: 1, b: 1, c: 1, d: 0 });
+    expect((st(s).titles as Record<string, string[]>).b).toHaveLength(1);
+    for (let i = 0; i < 2; i++) {
+      s = g(s, "a", { type: "next" });
+      for (const id of ids4) s = g(s, id, { type: "vote", targetId: "a" });
+    }
+    s = g(s, "a", { type: "next" });
+    expect(st(s).phase).toBe("end");
+    expect(s.status).toBe("ended");
+  });
+
+  it("Eu Nunca: respostas aparecem juntas e cada 'já fiz' soma", () => {
+    let s = start("eu-nunca", 3);
+    s = g(s, "a", { type: "answer", did: true });
+    expect(view(s, "b").answers).toEqual({});
+    expect(view(s, "b").answered).toEqual(["a"]);
+    s = g(s, "b", { type: "answer", did: false });
+    s = act(s, "c", { type: "leave" });
+    expect(st(s).phase).toBe("reveal");
+    expect(st(s).scores).toMatchObject({ a: 1, b: 0 });
+  });
+
+  it("Complete a frase: respostas sem nome, não vale votar na própria e voto vira ponto", () => {
+    let s = start("complete", 3);
+    s = g(s, "a", { type: "write", text: "um pato de gravata" });
+    expect(JSON.stringify(view(s, "b"))).not.toContain("pato");
+    s = g(s, "b", { type: "write", text: "a tia do zap" });
+    s = g(s, "c", { type: "write", text: "um boleto vencido" });
+    expect(st(s).phase).toBe("vote");
+    const ballot = view(s, "a").ballot as { id: string; text: string; mine: boolean; author: string | null }[];
+    expect(ballot.every((b) => b.author === null)).toBe(true);
+    const mine = ballot.find((b) => b.mine)!;
+    expect(() => g(s, "a", { type: "vote", ballotId: mine.id })).toThrow(/própria/);
+    const pato = (st(s).ballot as { id: string; author: string }[]).find((b) => b.author === "a")!;
+    const tia = (st(s).ballot as { id: string; author: string }[]).find((b) => b.author === "b")!;
+    s = g(s, "a", { type: "vote", ballotId: tia.id });
+    s = g(s, "b", { type: "vote", ballotId: pato.id });
+    s = g(s, "c", { type: "vote", ballotId: pato.id });
+    expect(st(s).phase).toBe("reveal");
+    expect(st(s).scores).toMatchObject({ a: 2, b: 1, c: 0 });
+  });
+
+  it("recusa ação de outro jogo e configuração fora do limite", () => {
+    let s = act(lobby(4), "a", { type: "set-game", game: "provavel" });
+    expect(() => act(s, "a", { type: "configure", extra: { rounds: 99 } })).toThrow(/Escolha de 3 a 20/);
+    s = act(s, "a", { type: "start" });
+    expect(() => g(s, "a", { type: "write", text: "x" })).toThrow(/Ação inválida/);
   });
 });

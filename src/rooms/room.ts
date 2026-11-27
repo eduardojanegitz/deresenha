@@ -31,6 +31,7 @@ import {
   type QuemSalaState,
   type QuemSalaView,
 } from "@/engine/quem-sala";
+import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_GAMES, EXTRA_THEMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, viewPrefereFor, type PrefereConfig, type PrefereState, type PrefereView } from "@/engine/prefere";
@@ -42,8 +43,8 @@ export const ONLINE_WINDOW_MS = 20_000;
 /** Anfitrião sem sinal por mais que isso pode ter o comando assumido por outra pessoa. */
 export const HOST_STALE_MS = 45_000;
 
-export type RoomGame = "nota" | "infiltrado" | "quiz" | "voce-prefere" | "limite" | "mentira" | "quem-sou-eu";
-export const ROOM_GAMES: RoomGame[] = ["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu"];
+export type RoomGame = "nota" | "infiltrado" | "quiz" | "voce-prefere" | "limite" | "mentira" | "quem-sou-eu" | ExtraGame;
+export const ROOM_GAMES: RoomGame[] = ["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu", ...EXTRA_GAMES];
 
 export interface RoomPlayer {
   id: string;
@@ -59,7 +60,8 @@ export type RoomStatus = "lobby" | "playing" | "ended" | "closed";
 export type RoomMatch = { game: "nota"; state: NotaState } | { game: "infiltrado"; state: InfiltradoState } | { game: "quiz"; state: QuizState } | { game: "voce-prefere"; state: PrefereState }
   | { game: "limite"; state: LimiteState }
   | { game: "mentira"; state: MentiraState }
-  | { game: "quem-sou-eu"; state: QuemSalaState };
+  | { game: "quem-sou-eu"; state: QuemSalaState }
+  | { game: ExtraGame; state: ExtraState };
 
 export interface RoomState {
   code: string;
@@ -67,7 +69,7 @@ export interface RoomState {
   status: RoomStatus;
   hostId: string;
   players: RoomPlayer[];
-  config: { nota: NotaConfig; infiltrado: InfiltradoConfig; quiz: QuizConfig; prefere: PrefereConfig; limite: LimiteConfig; mentira: MentiraConfig; quem: QuemSalaConfig };
+  config: { nota: NotaConfig; infiltrado: InfiltradoConfig; quiz: QuizConfig; prefere: PrefereConfig; limite: LimiteConfig; mentira: MentiraConfig; quem: QuemSalaConfig; extra?: Partial<Record<ExtraGame, ExtraConfig>> };
   themes: Record<RoomGame, string[]>;
   match: RoomMatch | null;
   /** Prazo da fase atual (epoch ms), controlado pelo servidor. */
@@ -121,6 +123,8 @@ export type RoomAction =
       limite?: Partial<LimiteConfig>;
       mentira?: Partial<MentiraConfig>;
       quem?: Partial<QuemSalaConfig>;
+      /** Configuração do jogo extra selecionado (ver ./extra.ts). */
+      extra?: ExtraConfig;
       themes?: string[];
     }
   | { type: "start" }
@@ -131,7 +135,7 @@ export type RoomAction =
   | { type: "time-up" }
   | { type: "back-to-lobby" }
   | { type: "close" }
-  | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction };
+  | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction | ExtraAction };
 
 export interface RoomPools {
   nota: readonly NotaChallenge[];
@@ -160,7 +164,7 @@ export function createRoomState(code: string, host: { id: string; nickname: stri
     status: "lobby",
     hostId: host.id,
     players: [{ ...host, joinedAt: now, ready: true, left: false }],
-    config: { nota: { ...DEFAULT_NOTA_CONFIG }, infiltrado: { ...DEFAULT_INFILTRADO_CONFIG }, quiz: { ...DEFAULT_QUIZ_CONFIG }, prefere: { ...DEFAULT_PREFERE_CONFIG }, limite: { ...DEFAULT_LIMITE_CONFIG }, mentira: { ...DEFAULT_MENTIRA_CONFIG }, quem: { ...DEFAULT_QUEM_SALA_CONFIG } },
+    config: { nota: { ...DEFAULT_NOTA_CONFIG }, infiltrado: { ...DEFAULT_INFILTRADO_CONFIG }, quiz: { ...DEFAULT_QUIZ_CONFIG }, prefere: { ...DEFAULT_PREFERE_CONFIG }, limite: { ...DEFAULT_LIMITE_CONFIG }, mentira: { ...DEFAULT_MENTIRA_CONFIG }, quem: { ...DEFAULT_QUEM_SALA_CONFIG }, extra: structuredClone(EXTRA_DEFAULT_CONFIG) },
     themes,
     match: null,
     deadline: null,
@@ -170,11 +174,11 @@ export function createRoomState(code: string, host: { id: string; nickname: stri
 export const activePlayers = (s: RoomState) => s.players.filter((p) => !p.left);
 export const normalizeNickname = (raw: string) => raw.trim().replace(/\s+/g, " ");
 export const minPlayersFor = (s: Pick<RoomState, "game" | "config">) =>
-  s.game === "nota" ? MIN_PLAYERS[s.config.nota.mode] : s.game === "quiz" ? QUIZ_MIN : s.game === "voce-prefere" ? PREFERE_MIN : s.game === "limite" ? LIMITE_MIN : s.game === "mentira" ? MENTIRA_MIN : s.game === "quem-sou-eu" ? QUEM_SALA_MIN : INFILTRADO_MIN;
+  s.game === "nota" ? MIN_PLAYERS[s.config.nota.mode] : s.game === "quiz" ? QUIZ_MIN : s.game === "voce-prefere" ? PREFERE_MIN : s.game === "limite" ? LIMITE_MIN : s.game === "mentira" ? MENTIRA_MIN : s.game === "quem-sou-eu" ? QUEM_SALA_MIN : isExtraGame(s.game) ? EXTRA[s.game].min : INFILTRADO_MIN;
 
 /** Salas criadas antes de um jogo existir não têm a configuração dele. */
 export const withDefaults = (s: RoomState): RoomState =>
-  s.config.quiz && s.config.prefere && s.config.limite && s.config.mentira && s.themes.quiz && s.themes["voce-prefere"] && s.themes.limite && s.themes.mentira && s.config.quem && s.themes["quem-sou-eu"]
+  s.config.quiz && s.config.prefere && s.config.limite && s.config.mentira && s.themes.quiz && s.themes["voce-prefere"] && s.themes.limite && s.themes.mentira && s.config.quem && s.themes["quem-sou-eu"] && EXTRA_GAMES.every((g) => s.config.extra?.[g] && s.themes[g])
     ? s
     : {
         ...s,
@@ -185,8 +189,9 @@ export const withDefaults = (s: RoomState): RoomState =>
           limite: s.config.limite ?? { ...DEFAULT_LIMITE_CONFIG },
           mentira: s.config.mentira ?? { ...DEFAULT_MENTIRA_CONFIG },
           quem: s.config.quem ?? { ...DEFAULT_QUEM_SALA_CONFIG },
+          extra: Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.config.extra?.[g] ?? { ...EXTRA_DEFAULT_CONFIG[g] }])),
         },
-        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [] },
+        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [], ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.themes[g] ?? [...EXTRA_THEMES[g]]])) },
       };
 
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
@@ -560,6 +565,19 @@ function applyQuem(s: RoomState, m: QuemSalaState, actorId: string, a: QuemRoomA
   }
 }
 
+/* ---------- Jogos extras (./extra.ts) ---------- */
+
+function extraCtx(s: RoomState, actorId: string, ctx: RoomCtx): ExtraCtx {
+  return { rng: ctx.rng, now: ctx.now, actorId, isHost: isHost(s, actorId), absent: absentIds(s), themes: s.themes[s.game] ?? [], custom: [] };
+}
+
+function extraAuto(s: RoomState, game: ExtraGame, m: ExtraState, c: ExtraCtx): RoomState {
+  const def = EXTRA[game];
+  const next = def.auto(m, c);
+  const ended = def.ended(next);
+  return { ...s, status: ended ? "ended" : "playing", match: { game, state: next }, deadline: ended ? null : (def.deadline?.(next) ?? null) };
+}
+
 /* ---------- regras gerais ---------- */
 
 function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
@@ -570,7 +588,8 @@ function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
   if (s.match.game === "limite") return limiteAuto(s, s.match.state, ctx);
   if (s.match.game === "mentira") return mentiraAuto(s, s.match.state, ctx);
   if (s.match.game === "quem-sou-eu") return quemAuto(s, s.match.state, ctx);
-  return infiltradoAuto(s, s.match.state, ctx);
+  if (isExtraGame(s.match.game)) return extraAuto(s, s.match.game, s.match.state as ExtraState, extraCtx(s, s.hostId, ctx));
+  return infiltradoAuto(s, s.match.state as InfiltradoState, ctx);
 }
 
 export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
@@ -609,11 +628,13 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       assertRule(Number.isInteger(limite.rounds) && limite.rounds >= 1 && limite.rounds <= 20, "rounds", "Escolha entre 1 e 20 perguntas.");
       const mentira = { ...s.config.mentira, ...a.mentira };
       assertRule(Number.isInteger(mentira.turns) && mentira.turns >= 1 && mentira.turns <= 3, "turns", "Cada pessoa conta de 1 a 3 histórias.");
+      const extra = { ...s.config.extra };
+      if (a.extra && isExtraGame(s.game)) extra[s.game] = EXTRA[s.game].config({ ...(extra[s.game] ?? EXTRA_DEFAULT_CONFIG[s.game]), ...a.extra });
       const quem = { ...s.config.quem, ...a.quem };
       assertRule(quem.source === "amigos" || quem.source === "app", "source", "Escolha quem decide os personagens.");
       const themes = a.themes ?? s.themes[s.game];
       assertRule(themes.length > 0, "themes", "Escolha pelo menos um tema.");
-      return { ...s, config: { nota, infiltrado, quiz, prefere, limite, mentira, quem }, themes: { ...s.themes, [s.game]: themes } };
+      return { ...s, config: { nota, infiltrado, quiz, prefere, limite, mentira, quem, extra }, themes: { ...s.themes, [s.game]: themes } };
     }
 
     case "start": {
@@ -630,6 +651,11 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       if (s.game === "voce-prefere") {
         const match = createPrefere(s.config.prefere, players, ctx.pools.prefere.filter((c) => themes.includes(c.theme)), ctx.rng);
         return prefereAuto({ ...s, status: "playing", deadline: null }, match, ctx);
+      }
+      if (isExtraGame(s.game)) {
+        const c = extraCtx(s, actorId, ctx);
+        const match = EXTRA[s.game].create(s.config.extra?.[s.game] ?? EXTRA_DEFAULT_CONFIG[s.game], players, c);
+        return extraAuto({ ...s, status: "playing", deadline: null }, s.game, match, c);
       }
       if (s.game === "quem-sou-eu") {
         const inThemes = ctx.pools.quem.filter((c) => themes.includes(c.theme));
@@ -682,6 +708,11 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
     case "time-up": {
       assertRule(s.deadline !== null && ctx.now >= s.deadline, "too-early", "O tempo ainda não acabou.");
       if (s.match?.game === "nota") return notaTimeUp(s, s.match.state, ctx);
+      if (s.match && isExtraGame(s.match.game)) {
+        const def = EXTRA[s.match.game];
+        const c = extraCtx(s, actorId, ctx);
+        if (def.timeUp) return extraAuto(s, s.match.game, def.timeUp(s.match.state as ExtraState, c), c);
+      }
       if (s.match?.game === "quiz" && s.match.state.phase === "question") return quizAuto(s, reduceQuiz(s.match.state, { type: "close" }, ctx.pools.quiz, ctx.rng), ctx);
       return { ...s, deadline: null };
     }
@@ -702,8 +733,12 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
       if (s.match.game === "voce-prefere") return applyPrefere(s, s.match.state, actorId, a.action as PrefereRoomAction, ctx);
       if (s.match.game === "limite") return applyLimite(s, s.match.state, actorId, a.action as LimiteRoomAction, ctx);
       if (s.match.game === "mentira") return applyMentira(s, s.match.state, actorId, a.action as MentiraRoomAction, ctx);
+      if (isExtraGame(s.match.game)) {
+        const c = extraCtx(s, actorId, ctx);
+        return extraAuto(s, s.match.game, EXTRA[s.match.game].act(s.match.state as ExtraState, a.action as ExtraAction, c), c);
+      }
       if (s.match.game === "quem-sou-eu") return applyQuem(s, s.match.state, actorId, a.action as QuemRoomAction, ctx);
-      return applyInfiltrado(s, s.match.state, actorId, a.action as InfiltradoRoomAction, ctx);
+      return applyInfiltrado(s, s.match.state as InfiltradoState, actorId, a.action as InfiltradoRoomAction, ctx);
     }
   }
 }
@@ -713,7 +748,8 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
 export type RoomMatchView = { game: "nota"; state: NotaState; answered: string[] } | { game: "infiltrado"; state: InfiltradoView } | { game: "quiz"; state: QuizView } | { game: "voce-prefere"; state: PrefereView }
   | { game: "limite"; state: LimiteView }
   | { game: "mentira"; state: MentiraView }
-  | { game: "quem-sou-eu"; state: QuemSalaView };
+  | { game: "quem-sou-eu"; state: QuemSalaView }
+  | { game: ExtraGame; state: unknown };
 
 export interface RoomView {
   code: string;
@@ -739,6 +775,8 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     match = { game: "voce-prefere", state: viewPrefereFor(s.match.state, viewerId) };
   } else if (s.match?.game === "mentira") {
     match = { game: "mentira", state: viewMentiraFor(s.match.state, viewerId) };
+  } else if (s.match && isExtraGame(s.match.game)) {
+    match = { game: s.match.game, state: EXTRA[s.match.game].view(s.match.state as ExtraState, viewerId) };
   } else if (s.match?.game === "quem-sou-eu") {
     match = { game: "quem-sou-eu", state: viewQuemSalaFor(s.match.state, viewerId) };
   } else if (s.match?.game === "limite") {
