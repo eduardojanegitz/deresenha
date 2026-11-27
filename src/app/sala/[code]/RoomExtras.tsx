@@ -175,7 +175,7 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
         )}
       </div>
 
-      <Sheet open={retro} onClose={() => setRetro(false)} title="Retrospectiva da noite" piece="estrela">
+      <Sheet open={retro} onClose={() => setRetro(false)} title="Retrospectiva da noite" piece={<Piece kind="estrela" size={40} mood="happy" />}>
         <div className="grid gap-4">
           {champs.length > 0 && (
             <div className="grid justify-items-center gap-1 rounded-[22px] bg-[var(--color-gema)] p-5 text-center text-[var(--color-tinta)]">

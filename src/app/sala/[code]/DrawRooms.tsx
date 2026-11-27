@@ -94,7 +94,10 @@ export function DesenhaRoom({ view, room }: Common) {
 
   const [guess, setGuess] = useState("");
   const feedEnd = useRef<HTMLLIElement>(null);
-  useEffect(() => feedEnd.current?.scrollIntoView({ block: "nearest" }), [s.feed.length]);
+  useEffect(() => {
+    // Sem "return": em navegadores novos, scrollIntoView devolve uma Promise e o React reclama.
+    feedEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [s.feed.length]);
 
   let body: React.ReactNode;
   if (s.phase === "choose") {
@@ -114,7 +117,7 @@ export function DesenhaRoom({ view, room }: Common) {
     ) : (
       <div className="grid justify-items-center gap-4 pt-6 text-center">
         <Progress round={s.turn + 1} total={s.totalTurns} label="Desenho" />
-        <Piece kind={drawer.piece} mood="sus" size={96} alive />
+        <Piece kind={drawer.piece} mood="sus" size={96} alive accessory={drawer.accessory} />
         <h1 className="text-[clamp(26px,7vw,34px)]">{drawer.name} está escolhendo o que desenhar</h1>
         <p className="muted">Prepare os chutes.</p>
         {amHost && offline.has(drawer.id) && (
