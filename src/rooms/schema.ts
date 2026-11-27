@@ -15,8 +15,9 @@ export const codeSchema = z
 export const pieceSchema = z.enum(PIECE_KINDS as unknown as [string, ...string[]]);
 export const nicknameSchema = z.string().trim().min(1, "Escolha um apelido.").max(16, "Use até 16 letras.");
 
-export const createRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema, game: z.literal("nota").default("nota") });
-export const joinRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema });
+export const accessorySchema = z.enum(["oculos", "chapeu", "laco"]).nullable().optional();
+export const createRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema, accessory: accessorySchema, game: z.literal("nota").default("nota") });
+export const joinRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema, accessory: accessorySchema });
 
 const tableSchema = z.object({ exact: z.number().int().min(0).max(999), d1: z.number().int().min(0).max(999), d2: z.number().int().min(0).max(999), d3: z.number().int().min(0).max(999) });
 
@@ -94,6 +95,11 @@ export const roomActionSchema = z.discriminatedUnion("type", [
     themes: z.array(z.string().max(40)).max(30).optional(),
   }),
   z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("react"), emoji: z.string().max(8) }),
+  z.object({ type: z.literal("set-look"), piece: pieceSchema.optional(), accessory: accessorySchema }),
+  z.object({ type: z.literal("reset-night") }),
+  z.object({ type: z.literal("reroll-penalty") }),
+  z.object({ type: z.literal("set-penalties"), on: z.boolean() }),
   z.object({ type: z.literal("kick"), playerId: z.string().uuid() }),
   z.object({ type: z.literal("transfer-host"), playerId: z.string().uuid() }),
   z.object({ type: z.literal("claim-host") }),

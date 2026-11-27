@@ -69,7 +69,7 @@ function Status({ players, done, offline, label, me }: { players: Player[]; done
         const ok = done.includes(p.id);
         return (
           <li key={p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 bg-[var(--card)] py-[3px] pr-3 pl-1 font-semibold ${ok ? "border-[var(--color-ok)]" : "border-[var(--line)]"} ${offline.has(p.id) ? "opacity-50" : ""}`}>
-            <Piece kind={p.piece} size={26} />
+            <Piece kind={p.piece} accessory={p.accessory} size={26} />
             {p.id === me ? "Você" : p.name}
             <span className={`font-display text-[13px] font-extrabold ${ok ? "text-[var(--color-ok)]" : "text-[var(--fg-2)]"}`}>{ok ? "pronto" : offline.has(p.id) ? "sem sinal" : "…"}</span>
           </li>
@@ -138,7 +138,7 @@ export function ProvavelRoom({ view, room }: Common) {
                 onClick={() => game({ type: "vote", targetId: p.id }).then((ok) => ok && play("confirm"))}
                 className={`grid justify-items-center gap-1.5 rounded-[22px] border-[2.5px] bg-[var(--card)] p-3.5 transition-transform active:scale-95 ${on ? "border-[var(--color-gema)] shadow-[inset_0_0_0_1.5px_var(--color-gema)]" : "border-[var(--line)]"}`}
               >
-                <Piece kind={p.piece} mood={on ? "wow" : "neutral"} size={50} />
+                <Piece kind={p.piece} accessory={p.accessory} mood={on ? "wow" : "neutral"} size={50} />
                 <b className="truncate">{p.id === view.me ? `${p.name} (você)` : p.name}</b>
               </button>
             );
@@ -181,7 +181,7 @@ export function ProvavelRoom({ view, room }: Common) {
         <ul className="grid gap-2" aria-label="Votos">
           {ranked.map((p) => (
             <li key={p.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[18px] bg-[var(--card)] py-2 pr-4 pl-2">
-              <Piece kind={p.piece} size={34} />
+              <Piece kind={p.piece} accessory={p.accessory} size={34} />
               <div className="grid gap-1">
                 <b>{p.name}</b>
                 <div className="h-2 overflow-hidden rounded-full bg-[var(--color-noite-3)]">
@@ -208,7 +208,7 @@ export function ProvavelRoom({ view, room }: Common) {
             .sort((a, b) => (s.titles[b.id]?.length ?? 0) - (s.titles[a.id]?.length ?? 0))
             .map((p) => (
               <li key={p.id} className="card grid grid-cols-[auto_1fr] gap-3 rounded-[22px] p-4">
-                <Piece kind={p.piece} size={48} mood="happy" />
+                <Piece kind={p.piece} accessory={p.accessory} size={48} mood="happy" />
                 <div className="grid gap-1">
                   <b className="font-display text-lg font-black">{p.name}</b>
                   <ul className="grid gap-0.5 text-[15px]">
@@ -305,7 +305,7 @@ export function EuNuncaRoom({ view, room }: Common) {
           <ul className="flex flex-wrap gap-2">
             {list.map((p, i) => (
               <motion.li key={p.id} initial={reduce ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: i * 0.08, type: "spring", stiffness: 320, damping: 18 }} className="inline-flex items-center gap-1.5 rounded-full bg-white/70 py-1 pr-3 pl-1 font-semibold text-[var(--color-tinta)]">
-                <Piece kind={p.piece} size={28} mood={title.startsWith("Já") ? "wow" : "happy"} />
+                <Piece kind={p.piece} accessory={p.accessory} size={28} mood={title.startsWith("Já") ? "wow" : "happy"} />
                 {p.id === view.me ? "Você" : p.name}
               </motion.li>
             ))}

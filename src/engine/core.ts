@@ -10,11 +10,15 @@ export type Rng = () => number;
 
 export type PieceKind = "bolota" | "tijolo" | "pino" | "meialua" | "capsula" | "estrela";
 export const PIECE_KINDS: readonly PieceKind[] = ["bolota", "tijolo", "pino", "meialua", "capsula", "estrela"];
+/** Enfeite da peça. A coroa não se escolhe: é de quem lidera o placar da noite. */
+export type Accessory = "oculos" | "chapeu" | "laco" | "coroa";
+export const PICKABLE_ACCESSORIES: readonly Accessory[] = ["oculos", "chapeu", "laco"];
 
 export interface Player {
   id: string;
   name: string;
   piece: PieceKind;
+  accessory?: Accessory | null;
 }
 
 /** Erro de regra: a ação não é permitida no estado atual. Mensagem pronta para a interface. */

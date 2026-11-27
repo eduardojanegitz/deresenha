@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Piece } from "@/brand/Piece";
-import type { PieceKind } from "@/engine/core";
+import type { Accessory, PieceKind } from "@/engine/core";
 import { api, saveCreds } from "@/rooms/client";
 import { codeSchema } from "@/rooms/schema";
 import { PiecePicker } from "./PiecePicker";
@@ -13,6 +13,7 @@ export function SalaHome() {
   const router = useRouter();
   const [nickname, setNickname] = useState("");
   const [piece, setPiece] = useState<PieceKind>("bolota");
+  const [accessory, setAccessory] = useState<Accessory | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function SalaHome() {
     e.preventDefault();
     if (!nickname.trim()) return setErr("Escolha um apelido para os outros te reconhecerem.");
     setBusy(true);
-    const res = await api<{ code: string; token: string; playerId: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ nickname, piece, game: "nota" }) });
+    const res = await api<{ code: string; token: string; playerId: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ nickname, piece, accessory, game: "nota" }) });
     setBusy(false);
     if (!res.ok) return setErr(res.message);
     saveCreds(res.data.code, { token: res.data.token, playerId: res.data.playerId });
@@ -85,7 +86,7 @@ export function SalaHome() {
           <span className="label">Seu apelido</span>
           <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={16} autoComplete="nickname" placeholder="Como a turma te chama" />
         </label>
-        <PiecePicker value={piece} onChange={setPiece} />
+        <PiecePicker value={piece} onChange={setPiece} accessory={accessory} onAccessory={setAccessory} />
         <p role="alert" className="text-[15px] font-semibold text-[var(--color-erro)] empty:hidden">
           {err}
         </p>

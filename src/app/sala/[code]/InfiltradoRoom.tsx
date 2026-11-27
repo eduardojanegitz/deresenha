@@ -103,7 +103,7 @@ export function InfiltradoRoom({ view, room }: { view: RoomView; room: Room }) {
             {order.map((p, i) => (
               <li key={p.id} className={`card flex items-center gap-3 rounded-[18px] px-3 py-2 ${offline.has(p.id) ? "opacity-50" : ""}`}>
                 <span className="num w-6 text-center text-[var(--fg-2)]">{i + 1}</span>
-                <Piece kind={p.piece} size={36} />
+                <Piece kind={p.piece} accessory={p.accessory} size={36} />
                 <b className="flex-1">
                   {p.name}
                   {p.id === view.me && <span className="muted font-normal"> (você)</span>}
@@ -152,7 +152,7 @@ export function InfiltradoRoom({ view, room }: { view: RoomView; room: Room }) {
               <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Em quem votar">
                 {targets.map((p) => (
                   <button key={p.id} role="radio" aria-checked={choice === p.id} onClick={() => setChoice(p.id)} className={`grid justify-items-center gap-2 rounded-[22px] border-[2.5px] bg-[var(--card)] p-4 ${choice === p.id ? "border-[var(--color-gema)] shadow-[inset_0_0_0_1.5px_var(--color-gema)]" : "border-[var(--line)]"}`}>
-                    <Piece kind={p.piece} mood={choice === p.id ? "sus" : "neutral"} size={52} />
+                    <Piece kind={p.piece} accessory={p.accessory} mood={choice === p.id ? "sus" : "neutral"} size={52} />
                     <b>{p.name}</b>
                   </button>
                 ))}

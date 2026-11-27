@@ -615,3 +615,51 @@ describe("jogos de desenho em sala", () => {
     expect(view(s, "b").chains).toHaveLength(3);
   });
 });
+
+describe("recursos da sala", () => {
+  const g = (s: RoomState, who: string, action: Record<string, unknown>) => act(s, who, { type: "game", action: action as never });
+
+  it("reações aparecem para todos, somem com o tempo e têm limite por pessoa", () => {
+    let s = act(lobby(3), "b", { type: "react", emoji: "😂" });
+    expect(viewRoom(s, "c", presence, clock).reactions.map((r) => r.e)).toEqual(["😂"]);
+    s = act(s, "b", { type: "react", emoji: "🔥" });
+    expect(s.reactions).toHaveLength(1);
+    s = act(s, "b", { type: "react", emoji: "🔥" }, { now: clock + 500 });
+    expect(s.reactions).toHaveLength(2);
+    expect(viewRoom(s, "c", presence, clock + 20_000).reactions).toHaveLength(0);
+    expect(() => act(s, "b", { type: "react", emoji: "💩" })).toThrow(/desconhecida/);
+  });
+
+  it("no fim da partida, soma medalhas da noite e sorteia prenda para o último", () => {
+    let s = act(lobby(4), "a", { type: "set-game", game: "eu-nunca" });
+    s = act(s, "a", { type: "configure", extra: { rounds: 3 } });
+    s = act(s, "a", { type: "start" });
+    const answers: Record<string, boolean> = { a: true, b: true, c: false, d: false };
+    for (let r = 0; r < 3; r++) {
+      for (const id of ["a", "b", "c", "d"]) s = g(s, id, { type: "answer", did: id === "c" ? r === 0 : answers[id]! });
+      s = g(s, "a", { type: "next" });
+    }
+    expect(s.status).toBe("ended");
+    const v = viewRoom(s, "b", presence, clock);
+    expect(v.night.scores).toMatchObject({ a: 3, b: 3, c: 2 });
+    expect(v.night.matches).toHaveLength(1);
+    expect(v.night.matches[0]!.winners.sort()).toEqual(["a", "b"]);
+    expect(v.penalty?.playerId).toBe("d");
+    const before = v.penalty!.text;
+    s = act(s, "a", { type: "reroll-penalty" });
+    expect(s.penalty!.text).not.toBe(before);
+    s = act(s, "a", { type: "back-to-lobby" });
+    expect(viewRoom(s, "b", presence, clock).penalty).toBeNull();
+    expect(viewRoom(s, "b", presence, clock).night.scores.a).toBe(3);
+    s = act(s, "a", { type: "reset-night" });
+    expect(s.night!.matches).toHaveLength(0);
+  });
+
+  it("prendas podem ser desligadas, e enfeite troca no lobby (coroa não se escolhe)", () => {
+    let s = act(lobby(3), "a", { type: "set-penalties", on: false });
+    expect(viewRoom(s, "a", presence, clock).penaltiesOn).toBe(false);
+    s = act(s, "b", { type: "set-look", accessory: "oculos" });
+    expect(s.players.find((p) => p.id === "b")?.accessory).toBe("oculos");
+    expect(() => act(s, "b", { type: "set-look", accessory: "coroa" })).toThrow(/coroa/);
+  });
+});

@@ -11,7 +11,7 @@ import { themeLabel } from "@/content/library";
 import { sortLimiteThemes } from "@/content/limite";
 import { sortMentiraThemes } from "@/content/mentira";
 import { useGameContent } from "@/content/useGameContent";
-import { PIECE_KINDS, type PieceKind, type Player } from "@/engine/core";
+import { PIECE_KINDS, type Accessory, type PieceKind, type Player } from "@/engine/core";
 import { guessersOf } from "@/engine/nota";
 import { EndPhase, RevealPhase } from "@/games/nota/NotaGame";
 import { usePip, useStartAlert } from "@/rooms/alerts";
@@ -21,6 +21,7 @@ import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
 import { QuemRoom } from "./QuemRoom";
+import { NightCard, PenaltyCard, PenaltyToggle, Reactions } from "./RoomExtras";
 import { EXTRA_UI, ExtraRoom } from "./ExtraRooms";
 import { EXTRA_GAMES, EXTRA_THEMES, isExtraGame } from "@/rooms/extra";
 import { PipButton, PipPlaceholder, PushCard, SoundTapBanner, useEmbedMode } from "./RoomAlerts";
@@ -80,7 +81,9 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       ) : (
         <InfiltradoRoom view={view} room={room} />
       )}
+      {view.status === "ended" && <PenaltyCard view={view} room={room} />}
       {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
+      <Reactions view={view} room={room} />
     </div>
   );
 }
@@ -139,14 +142,15 @@ function ConnectionBanner({ conn }: { conn: Room["conn"] }) {
 
 function JoinForm({ code, room }: { code: string; room: Room }) {
   const [nickname, setNickname] = useState("");
-  const [piece, setPiece] = useState<PieceKind>(PIECE_KINDS[Math.floor(Math.random() * 5)]!);
+  const [piece, setPiece] = useState<PieceKind>(PIECE_KINDS[Math.floor(Math.random() * PIECE_KINDS.length)]!);
+  const [accessory, setAccessory] = useState<Accessory | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nickname.trim()) return setErr("Escolha um apelido para os outros te reconhecerem.");
     setBusy(true);
-    const problem = await room.enter(nickname, piece);
+    const problem = await room.enter(nickname, piece, accessory);
     setBusy(false);
     setErr(problem);
   };
@@ -160,7 +164,7 @@ function JoinForm({ code, room }: { code: string; room: Room }) {
         <span className="label">Seu apelido</span>
         <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={16} autoComplete="nickname" placeholder="Como a turma te chama" autoFocus />
       </label>
-      <PiecePicker value={piece} onChange={setPiece} />
+      <PiecePicker value={piece} onChange={setPiece} accessory={accessory} onAccessory={setAccessory} />
       <p role="alert" className="text-[15px] font-semibold text-[var(--color-erro)]">
         {err}
       </p>
@@ -240,6 +244,9 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
   const host = view.players.find((p) => p.id === view.hostId);
   const amHost = view.me === view.hostId;
   const active = view.players.filter((p) => !p.left);
+  // Quem lidera o placar da noite usa coroa no lobby.
+  const nightTop = Math.max(0, ...Object.values(view.night.scores));
+  const leaders = nightTop > 0 ? Object.keys(view.night.scores).filter((id) => view.night.scores[id] === nightTop) : [];
   const min = minPlayersFor(view);
   const [target, setTarget] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -286,6 +293,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
       </div>
       <ShareCard code={view.code} />
       <PushCard code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
+      <NightCard view={view} room={room} gameName={GAME_NAME} />
 
       <section className="grid gap-2.5" aria-label="Quem está na sala">
         <h2>Na sala ({active.length})</h2>
@@ -299,7 +307,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
                   onClick={() => setTarget(p.id)}
                   aria-label={`${p.nickname}${p.id === view.hostId ? ", comanda a sala" : ""}${p.ready ? ", pronto" : ""}${p.online ? "" : ", desconectado"}`}
                 >
-                  <Piece kind={p.piece} mood={p.ready ? "happy" : "neutral"} size={40} alive={p.online} />
+                  <Piece kind={p.piece} mood={p.ready ? "happy" : "neutral"} size={40} alive={p.online} accessory={leaders.includes(p.id) ? "coroa" : p.accessory} />
                   <span className="flex-1">
                     <b>{p.nickname}</b>
                     {p.id === view.me && <span className="muted"> (você)</span>}
@@ -454,6 +462,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               <Stepper label="Voltas de dicas antes de votar" value={ic.hintRounds} min={1} max={3} onChange={(hintRounds) => room.act({ type: "configure", infiltrado: { hintRounds } }, { quiet: true })} />
             </>
           )}
+          <PenaltyToggle view={view} room={room} />
           <div className="sticky-cta">
             <button className="btn btn-gema" disabled={active.length < min || room.pending} onClick={() => room.act({ type: "start" })}>
               Começar partida

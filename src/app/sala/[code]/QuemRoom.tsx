@@ -140,7 +140,7 @@ function WritePhase({ s, me, amHost, hostName, offline, P, game, pending }: Phas
         <ul className="flex flex-wrap gap-2">
           {s.players.map((p) => (
             <li key={p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 bg-[var(--card)] py-[3px] pr-3 pl-1 font-semibold ${done.has(p.id) ? "border-[var(--color-ok)]" : "border-[var(--line)]"} ${offline.has(p.id) ? "opacity-50" : ""}`}>
-              <Piece kind={p.piece} size={26} />
+              <Piece kind={p.piece} accessory={p.accessory} size={26} />
               {p.name}
               {p.id === me && <span className="muted font-normal">(você)</span>}
               <span className={`font-display text-[13px] font-extrabold ${done.has(p.id) ? "text-[var(--color-ok)]" : "text-[var(--fg-2)]"}`}>{done.has(p.id) ? "pronto" : offline.has(p.id) ? "sem sinal" : "…"}</span>
@@ -281,7 +281,7 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
                 key={id}
                 className={`grid grid-cols-[auto_1fr] items-center gap-3 rounded-[22px] border-[2.5px] bg-[var(--card)] p-3 ${turn ? "border-[var(--color-gema)] shadow-[inset_0_0_0_1.5px_var(--color-gema)]" : "border-[var(--line)]"} ${offline.has(id) ? "opacity-55" : ""}`}
               >
-                <Piece kind={p.piece} size={44} mood={place >= 0 ? "happy" : turn ? "wow" : "neutral"} />
+                <Piece kind={p.piece} accessory={p.accessory} size={44} mood={place >= 0 ? "happy" : turn ? "wow" : "neutral"} />
                 <div className="grid min-w-0 gap-0.5">
                   <span className="text-[14px] font-semibold text-[var(--fg-2)]">
                     {p.name}
@@ -442,7 +442,7 @@ function EndPhase({ s, P, children }: { s: QuemSalaView; P: (id: string) => Play
           const place = s.solved.indexOf(id);
           return (
             <li key={id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[20px] bg-[var(--card)] py-2.5 pr-4 pl-2.5">
-              <Piece kind={p.piece} size={40} mood={place >= 0 ? "happy" : "sad"} />
+              <Piece kind={p.piece} accessory={p.accessory} size={40} mood={place >= 0 ? "happy" : "sad"} />
               <div className="grid min-w-0">
                 <span className="text-[14px] font-semibold text-[var(--fg-2)]">{p.name} era</span>
                 <b className="font-display truncate text-xl font-black">{who?.name ?? "?"}</b>

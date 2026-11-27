@@ -2,14 +2,26 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
-import { Piece, PIECES } from "@/brand/Piece";
-import { PIECE_KINDS, type PieceKind } from "@/engine/core";
+import { ACCESSORY_NAME, Piece, PIECES } from "@/brand/Piece";
+import { PICKABLE_ACCESSORIES, PIECE_KINDS, type Accessory, type PieceKind } from "@/engine/core";
 
 /**
  * Escolha da peça: cada uma é um personagem com nome e jeito próprio. Ao tocar, a peça pula
  * de alegria e fala a frase dela num balão, para a escolha parecer que tem alguém do outro lado.
  */
-export function PiecePicker({ value, onChange, taken = [] }: { value: PieceKind; onChange: (p: PieceKind) => void; taken?: PieceKind[] }) {
+export function PiecePicker({
+  value,
+  onChange,
+  taken = [],
+  accessory = null,
+  onAccessory,
+}: {
+  value: PieceKind;
+  onChange: (p: PieceKind) => void;
+  taken?: PieceKind[];
+  accessory?: Accessory | null;
+  onAccessory?: (a: Accessory | null) => void;
+}) {
   const reduce = useReducedMotion();
   // Muda a cada toque, para a peça pular de novo mesmo se for a mesma.
   const [hops, setHops] = useState(0);
@@ -44,7 +56,7 @@ export function PiecePicker({ value, onChange, taken = [] }: { value: PieceKind;
               }}
             >
               <span key={on ? `on-${hops}` : "off"} className={on && !reduce ? "hop" : ""}>
-                <Piece kind={k} mood={on ? "happy" : busy ? "sleep" : "neutral"} size={on ? 54 : 46} alive={on} />
+                <Piece kind={k} mood={on ? "happy" : busy ? "sleep" : "neutral"} size={on ? 54 : 46} alive={on} accessory={on ? accessory : null} />
               </span>
               <span className={`font-display text-[14px] leading-tight ${on ? "font-black text-[var(--color-tinta)]" : "font-bold text-[var(--fg-2)]"}`}>{p.name}</span>
               {busy && <span className="text-[11.5px] font-semibold text-[var(--fg-2)]">já tem</span>}
@@ -52,6 +64,35 @@ export function PiecePicker({ value, onChange, taken = [] }: { value: PieceKind;
           );
         })}
       </div>
+
+      {onAccessory && (
+        <div className="grid gap-2">
+          <span className="label" id="enfeite-l">
+            Enfeite
+          </span>
+          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="enfeite-l">
+            {([null, ...PICKABLE_ACCESSORIES] as (Accessory | null)[]).map((a) => {
+              const on = accessory === a;
+              return (
+                <button
+                  key={a ?? "nenhum"}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    onAccessory(a);
+                    setHops((n) => n + 1);
+                  }}
+                  className={`grid place-items-center gap-0.5 rounded-[16px] border-[2.5px] px-1 py-1.5 text-[12.5px] font-bold transition-transform active:scale-95 ${on ? "border-[var(--color-tinta)] bg-white text-[var(--color-tinta)]" : "border-[var(--line)] bg-[var(--card)] text-[var(--fg-2)]"}`}
+                >
+                  <Piece kind={value} size={34} accessory={a} />
+                  {a ? ACCESSORY_NAME[a].split(" ")[0] : "Nenhum"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* A peça escolhida se apresenta */}
       <AnimatePresence mode="wait" initial={false}>

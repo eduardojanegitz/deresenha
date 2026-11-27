@@ -1,4 +1,4 @@
-import type { PieceKind } from "@/engine/core";
+import type { Accessory, PieceKind } from "@/engine/core";
 
 export type Mood = "neutral" | "happy" | "wow" | "sus" | "sad" | "sleep";
 
@@ -86,8 +86,63 @@ function Face({ x, y, mood }: { x: number; y: number; mood: Mood }) {
   );
 }
 
+/** Topo de cada forma (y), para chapéu, coroa e laço ficarem em cima da cabeça. */
+const TOP: Record<PieceKind, number> = { bolota: 5, tijolo: 7, pino: 6, meialua: 24, capsula: 4, estrela: 5 };
+
+export const ACCESSORY_NAME: Record<Accessory, string> = { oculos: "Óculos", chapeu: "Chapéu de festa", laco: "Laço", coroa: "Coroa" };
+
+function Extra({ kind, accessory }: { kind: PieceKind; accessory: Accessory }) {
+  const [fx, fy] = PIECES[kind].face;
+  const top = TOP[kind];
+  const ink = "var(--color-tinta)";
+  switch (accessory) {
+    case "oculos":
+      return (
+        <g fill="rgba(255,255,255,.28)" stroke={ink} strokeWidth={2.3}>
+          <circle cx={fx - 7.5} cy={fy - 4} r={6.3} />
+          <circle cx={fx + 7.5} cy={fy - 4} r={6.3} />
+          <path d={`M${fx - 1.4} ${fy - 5}q1.4-1.6 2.8 0`} fill="none" />
+        </g>
+      );
+    case "chapeu":
+      return (
+        <g transform={`rotate(-14 32 ${top})`}>
+          <path d={`M24 ${top + 3}L32 ${top - 16}L40 ${top + 3}Z`} fill="var(--color-chiclete)" stroke={ink} strokeWidth={1.8} strokeLinejoin="round" />
+          <path d={`M27.5 ${top - 4}l9 2.5M29.6 ${top - 9.5}l5.2 1.6`} stroke="var(--color-gema)" strokeWidth={2.4} strokeLinecap="round" />
+          <circle cx={32} cy={top - 17} r={3} fill="var(--color-gema)" stroke={ink} strokeWidth={1.5} />
+        </g>
+      );
+    case "laco":
+      return (
+        <g transform={`translate(43 ${top + 3}) rotate(18)`} stroke={ink} strokeWidth={1.6} strokeLinejoin="round" fill="var(--color-chiclete)">
+          <path d="M0 0L-9 -6L-9 6Z" />
+          <path d="M0 0L9 -6L9 6Z" />
+          <circle r={2.8} fill="var(--color-chiclete-d)" />
+        </g>
+      );
+    case "coroa":
+      return <path d={`M21 ${top + 2}V${top - 9}L26.5 ${top - 3.5}L32 ${top - 12}L37.5 ${top - 3.5}L43 ${top - 9}V${top + 2}Z`} fill="var(--color-gema)" stroke={ink} strokeWidth={1.8} strokeLinejoin="round" />;
+  }
+}
+
 /** Uma peça: forma sólida com espessura colorida e um rosto. Puramente decorativa. */
-export function Piece({ kind, mood = "neutral", size = 64, alive = false, className = "", blinkDelay }: { kind: PieceKind; mood?: Mood; size?: number; alive?: boolean; className?: string; blinkDelay?: number }) {
+export function Piece({
+  kind,
+  mood = "neutral",
+  size = 64,
+  alive = false,
+  className = "",
+  blinkDelay,
+  accessory = null,
+}: {
+  kind: PieceKind;
+  mood?: Mood;
+  size?: number;
+  alive?: boolean;
+  className?: string;
+  blinkDelay?: number;
+  accessory?: Accessory | null;
+}) {
   const p = PIECES[kind];
   return (
     <svg
@@ -105,6 +160,7 @@ export function Piece({ kind, mood = "neutral", size = 64, alive = false, classN
         <Shape kind={kind} />
       </g>
       <Face x={p.face[0]} y={p.face[1]} mood={mood} />
+      {accessory && <Extra kind={kind} accessory={accessory} />}
     </svg>
   );
 }

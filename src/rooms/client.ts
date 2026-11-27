@@ -162,8 +162,8 @@ export function useRoom(code: string) {
   );
 
   const enter = useCallback(
-    async (nickname: string, piece: string) => {
-      const res = await api<{ code: string; token: string; playerId: string }>(`/api/rooms/${code}/join`, { method: "POST", body: JSON.stringify({ nickname, piece }) });
+    async (nickname: string, piece: string, accessory: string | null = null) => {
+      const res = await api<{ code: string; token: string; playerId: string }>(`/api/rooms/${code}/join`, { method: "POST", body: JSON.stringify({ nickname, piece, accessory }) });
       if (!res.ok) return res.message;
       const c = { token: res.data.token, playerId: res.data.playerId };
       saveCreds(code, c);

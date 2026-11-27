@@ -1,3 +1,4 @@
+import type { Accessory } from "@/engine/core";
 import { EXTRA_THEMES } from "@/rooms/extra";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { RuleError, type PieceKind } from "@/engine/core";
@@ -136,14 +137,14 @@ async function cleanupExpired() {
 
 /* ---------- operações públicas ---------- */
 
-export async function createRoom(input: { nickname: string; piece: PieceKind }) {
+export async function createRoom(input: { nickname: string; piece: PieceKind; accessory?: Accessory | null }) {
   if (Math.random() < 0.1) await cleanupExpired().catch(() => {});
   const playerId = randomUUID();
   const token = newToken();
   const { themes } = await roomContent();
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = newCode();
-    const state = createRoomState(code, { id: playerId, nickname: input.nickname.trim(), piece: input.piece }, Date.now(), themes);
+    const state = createRoomState(code, { id: playerId, nickname: input.nickname.trim(), piece: input.piece, accessory: input.accessory ?? null }, Date.now(), themes);
     try {
       // Sala e credencial do anfitrião nascem juntas, numa transação.
       await db().transaction((sql) => [
@@ -159,7 +160,7 @@ export async function createRoom(input: { nickname: string; piece: PieceKind }) 
   throw new RoomError(503, "busy", "Não conseguimos gerar um código agora. Tente de novo.");
 }
 
-export async function joinRoomByCode(code: string, input: { nickname: string; piece: PieceKind }, existingToken: string | null) {
+export async function joinRoomByCode(code: string, input: { nickname: string; piece: PieceKind; accessory?: Accessory | null }, existingToken: string | null) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await loadRoom(code);
     // Reentrada: o celular já tem uma credencial válida para esta sala.
@@ -180,7 +181,7 @@ export async function joinRoomByCode(code: string, input: { nickname: string; pi
     const token = newToken();
     let next: RoomState;
     try {
-      next = joinRoom(row.state, { id: playerId, nickname: input.nickname, piece: input.piece }, Date.now());
+      next = joinRoom(row.state, { id: playerId, nickname: input.nickname, piece: input.piece, accessory: input.accessory ?? null }, Date.now());
     } catch (e) {
       ruleToRoomError(e);
     }

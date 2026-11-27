@@ -115,7 +115,7 @@ export function MentiraRoom({ view, room }: { view: RoomView; room: Room }) {
               const ok = s.voted.includes(p.id);
               return (
                 <li key={p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 bg-[var(--card)] py-[3px] pr-3 pl-1 font-semibold ${ok ? "border-[var(--color-ok)]" : "border-[var(--line)]"} ${offline.has(p.id) ? "opacity-50" : ""}`}>
-                  <Piece kind={p.piece} size={26} />
+                  <Piece kind={p.piece} accessory={p.accessory} size={26} />
                   {p.name}
                   <span className={`font-display text-[13px] font-extrabold ${ok ? "text-[var(--color-ok)]" : "text-[var(--fg-2)]"}`}>{ok ? "votou" : offline.has(p.id) ? "sem sinal" : "…"}</span>
                 </li>

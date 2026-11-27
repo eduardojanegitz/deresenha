@@ -11,6 +11,6 @@ export function POST(req: Request) {
   return handle(async () => {
     rateLimit(req, "create");
     const body = await parse(req, createRoomBody);
-    return json(await createRoom({ nickname: body.nickname, piece: body.piece as PieceKind }), 201);
+    return json(await createRoom({ nickname: body.nickname, piece: body.piece as PieceKind, accessory: body.accessory ?? null }), 201);
   });
 }

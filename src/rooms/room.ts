@@ -6,6 +6,7 @@
  *
  * Cada jogo jogável em sala tem um bloco próprio aqui (Jogo da Nota, Infiltrado, Quiz, Você Prefere?, Limite, Mentira Sincera, Quem Sou Eu?).
  */
+import type { Accessory } from "@/engine/core";
 import type { InfiltradoChallenge, LimiteChallenge, MentiraChallenge, NotaChallenge, PrefereChallenge, QuemChallenge, QuizChallenge } from "@/content/types";
 import { assertRule, PIECE_KINDS, type PieceKind, type Player, type Rng } from "@/engine/core";
 import {
@@ -31,6 +32,7 @@ import {
   type QuemSalaState,
   type QuemSalaView,
 } from "@/engine/quem-sala";
+import { PENALTIES } from "@/content/sala";
 import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_GAMES, EXTRA_THEMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
@@ -50,6 +52,7 @@ export interface RoomPlayer {
   id: string;
   nickname: string;
   piece: PieceKind;
+  accessory?: Accessory | null;
   joinedAt: number;
   ready: boolean;
   left: boolean;
@@ -76,7 +79,30 @@ export interface RoomState {
   deadline: number | null;
   /** Perguntas que já saíram nas partidas desta sala, para a revanche não repetir. */
   seen?: Partial<Record<RoomGame | "impostores", string[]>>;
+  /** Reações ao vivo (emojis que sobem na tela de todo mundo). Só as dos últimos segundos. */
+  reactions?: RoomReaction[];
+  /** Placar da noite: medalhas somadas partida a partida, e o que aconteceu em cada uma. */
+  night?: RoomNight;
+  /** Prenda sorteada para quem ficou em último na partida que acabou. */
+  penalty?: { playerId: string; text: string; n: number } | null;
+  /** Quem comanda pode desligar as prendas. Ausente = ligadas. */
+  penaltiesOff?: boolean;
 }
+
+export interface RoomReaction {
+  n: number;
+  by: string;
+  e: string;
+  at: number;
+}
+export interface RoomNight {
+  scores: Record<string, number>;
+  matches: { game: RoomGame; at: number; winners: string[]; last: string | null; line: string | null }[];
+}
+export const REACTIONS = ["😂", "🔥", "😱", "👏", "💀", "😍", "🤡", "🎉"] as const;
+const REACTION_TTL_MS = 8_000;
+/** Medalhas da noite por colocação na partida: 1º, 2º e 3º. */
+export const NIGHT_MEDALS = [3, 2, 1];
 
 export type NotaRoomAction =
   | { type: "begin-round" }
@@ -128,6 +154,11 @@ export type RoomAction =
       themes?: string[];
     }
   | { type: "start" }
+  | { type: "react"; emoji: string }
+  | { type: "set-look"; piece?: PieceKind; accessory?: Accessory | null }
+  | { type: "reset-night" }
+  | { type: "reroll-penalty" }
+  | { type: "set-penalties"; on: boolean }
   | { type: "kick"; playerId: string }
   | { type: "transfer-host"; playerId: string }
   | { type: "claim-host" }
@@ -157,7 +188,7 @@ export interface RoomCtx {
 
 /* ---------- criação e entrada ---------- */
 
-export function createRoomState(code: string, host: { id: string; nickname: string; piece: PieceKind }, now: number, themes: Record<RoomGame, string[]>): RoomState {
+export function createRoomState(code: string, host: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number, themes: Record<RoomGame, string[]>): RoomState {
   return {
     code,
     game: "nota",
@@ -195,7 +226,7 @@ export const withDefaults = (s: RoomState): RoomState =>
       };
 
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
-export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind }, now: number): RoomState {
+export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number): RoomState {
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   assertRule(s.status === "lobby", "started", "A partida já começou. Peça para quem comanda voltar ao lobby para você entrar.");
   const nick = normalizeNickname(p.nickname);
@@ -203,7 +234,7 @@ export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece:
   assertRule(activePlayers(s).length < MAX_ROOM_PLAYERS, "full", `A sala está cheia (máximo de ${MAX_ROOM_PLAYERS}).`);
   const same = activePlayers(s).find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
   assertRule(!same, "nickname-taken", `Já tem alguém chamado ${same?.nickname} na sala. Escolha outro apelido.`);
-  return { ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, joinedAt: now, ready: false, left: false }] };
+  return { ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] };
 }
 
 const matchPlayerIds = (s: RoomState) => s.match?.state.players.map((p) => p.id) ?? [];
@@ -240,7 +271,7 @@ function nextHost(s: RoomState, exceptId: string, presence: RoomCtx["presence"],
   return (online[0] ?? candidates[0])?.id ?? null;
 }
 
-const matchPlayers = (s: RoomState): Player[] => activePlayers(s).map((p) => ({ id: p.id, name: p.nickname, piece: p.piece }));
+const matchPlayers = (s: RoomState): Player[] => activePlayers(s).map((p) => ({ id: p.id, name: p.nickname, piece: p.piece, ...(p.accessory ? { accessory: p.accessory } : {}) }));
 
 /* ---------- Jogo da Nota em sala ---------- */
 
@@ -592,11 +623,83 @@ function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
   return infiltradoAuto(s, s.match.state as InfiltradoState, ctx);
 }
 
+/* ---------- fim de partida: placar da noite e prenda ---------- */
+
+/** Pontos da partida que acabou, quando o jogo tem placar (Telefone sem fio, por exemplo, não tem). */
+function matchScores(s: RoomState): Record<string, number> | null {
+  const sc = (s.match?.state as { scores?: Record<string, number> } | undefined)?.scores;
+  if (!sc || !Object.values(sc).some((v) => v > 0)) return null;
+  return sc;
+}
+
+function finishMatch(s: RoomState, ctx: RoomCtx): RoomState {
+  if (!s.match) return s;
+  const scores = matchScores(s);
+  const present = s.match.state.players.map((p) => p.id).filter((id) => s.players.some((p) => p.id === id && !p.left));
+  const night: RoomNight = { scores: { ...(s.night?.scores ?? {}) }, matches: [...(s.night?.matches ?? [])] };
+  let winners: string[] = [];
+  let last: string | null = null;
+  if (scores) {
+    // Colocação com empate: quem empata divide a mesma medalha.
+    const values = [...new Set(present.map((id) => scores[id] ?? 0))].sort((a, b) => b - a);
+    present.forEach((id) => {
+      const place = values.indexOf(scores[id] ?? 0);
+      const medal = NIGHT_MEDALS[place] ?? 0;
+      if (medal > 0 && (scores[id] ?? 0) > 0) night.scores[id] = (night.scores[id] ?? 0) + medal;
+    });
+    winners = present.filter((id) => (scores[id] ?? 0) === values[0]);
+    const min = Math.min(...present.map((id) => scores[id] ?? 0));
+    const lows = present.filter((id) => (scores[id] ?? 0) === min);
+    if (present.length >= 3 && lows.length < present.length) last = lows[Math.floor(ctx.rng() * lows.length)] ?? null;
+  }
+  const game = s.match.game as RoomGame;
+  const line = isExtraGame(game) ? (EXTRA[game].highlight?.(s.match.state as ExtraState) ?? null) : null;
+  night.matches = [...night.matches, { game, at: ctx.now, winners, last, line }].slice(-30);
+  const penalty = !s.penaltiesOff && last ? { playerId: last, text: PENALTIES[Math.floor(ctx.rng() * PENALTIES.length)]!, n: (s.penalty?.n ?? 0) + 1 } : null;
+  return { ...s, night, penalty };
+}
+
 export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
+  const next = reduceRoomInner(raw, actorId, a, ctx);
+  // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
+  if (raw.status !== "ended" && next.status === "ended") return finishMatch(next, ctx);
+  return next;
+}
+
+function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
   const s = withDefaults(raw);
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   const me = member(s, actorId);
   switch (a.type) {
+    case "react": {
+      assertRule((REACTIONS as readonly string[]).includes(a.emoji), "emoji", "Reação desconhecida.");
+      const recent = (s.reactions ?? []).filter((r) => ctx.now - r.at < REACTION_TTL_MS);
+      // Dedo nervoso: no máximo uma reação a cada 300 ms por pessoa.
+      if (recent.some((r) => r.by === actorId && ctx.now - r.at < 300)) return s;
+      const n = (s.reactions?.[s.reactions.length - 1]?.n ?? 0) + 1;
+      return { ...s, reactions: [...recent, { n, by: actorId, e: a.emoji, at: ctx.now }].slice(-16) };
+    }
+
+    case "set-look":
+      assertRule(s.status === "lobby", "phase", "Dá para trocar a peça só no lobby.");
+      assertRule(a.accessory !== "coroa", "accessory", "A coroa é de quem lidera o placar da noite.");
+      return { ...s, players: s.players.map((p) => (p.id === me.id ? { ...p, ...(a.piece ? { piece: a.piece } : {}), ...(a.accessory !== undefined ? { accessory: a.accessory } : {}) } : p)) };
+
+    case "reset-night":
+      requireHost(s, actorId);
+      return { ...s, night: { scores: {}, matches: [] }, penalty: null };
+
+    case "reroll-penalty": {
+      requireHost(s, actorId);
+      assertRule(s.penalty, "none", "Não tem prenda para sortear.");
+      const others = PENALTIES.filter((t) => t !== s.penalty!.text);
+      return { ...s, penalty: { ...s.penalty, text: others[Math.floor(ctx.rng() * others.length)]!, n: s.penalty.n + 1 } };
+    }
+
+    case "set-penalties":
+      requireHost(s, actorId);
+      return { ...s, penaltiesOff: !a.on, penalty: a.on ? s.penalty : null };
+
     case "set-ready":
       assertRule(s.status === "lobby", "phase", "A partida já começou.");
       return { ...s, players: s.players.map((p) => (p.id === me.id ? { ...p, ready: a.ready } : p)) };
@@ -764,6 +867,10 @@ export interface RoomView {
   serverNow: number;
   /** Partida já filtrada para este participante. Nunca contém segredos alheios. */
   match: RoomMatchView | null;
+  reactions: RoomReaction[];
+  night: RoomNight;
+  penalty: { playerId: string; text: string; n: number } | null;
+  penaltiesOn: boolean;
 }
 
 export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Record<string, number>>, now: number): RoomView {
@@ -800,5 +907,9 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     deadline: s.deadline,
     serverNow: now,
     match,
+    reactions: (s.reactions ?? []).filter((r) => now - r.at < REACTION_TTL_MS),
+    night: s.night ?? { scores: {}, matches: [] },
+    penalty: s.status === "ended" ? (s.penalty ?? null) : null,
+    penaltiesOn: !s.penaltiesOff,
   };
 }

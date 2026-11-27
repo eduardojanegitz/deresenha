@@ -12,6 +12,6 @@ export function POST(req: Request, { params }: { params: Promise<{ code: string 
     rateLimit(req, "join");
     const code = codeSchema.parse((await params).code);
     const body = await parse(req, joinRoomBody);
-    return json(await joinRoomByCode(code, { nickname: body.nickname, piece: body.piece as PieceKind }, bearer(req)));
+    return json(await joinRoomByCode(code, { nickname: body.nickname, piece: body.piece as PieceKind, accessory: body.accessory ?? null }, bearer(req)));
   });
 }
