@@ -378,6 +378,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               </div>
             </div>
           )}
+          {!(isExtraGame(view.game) && EXTRA_UI[view.game].noThemes) && (
           <ChipGroup
             label={view.game === "quem-sou-eu" && qsc.source === "amigos" ? "Temas, se o app precisar sortear" : "Temas"}
             multi
@@ -390,14 +391,27 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               room.act({ type: "configure", themes: [...others, ...nextSel] }, { quiet: true });
             }}
           />
+          )}
           {isExtraGame(view.game) ? (
-            <Stepper
-              label={EXTRA_UI[view.game].roundsLabel}
-              value={Number(view.config.extra?.[view.game]?.rounds ?? EXTRA_UI[view.game].min)}
-              min={EXTRA_UI[view.game].min}
-              max={EXTRA_UI[view.game].max}
-              onChange={(rounds) => room.act({ type: "configure", extra: { rounds } }, { quiet: true })}
-            />
+            <>
+              {EXTRA_UI[view.game].max > 0 && (
+                <Stepper
+                  label={EXTRA_UI[view.game].roundsLabel}
+                  value={Number(view.config.extra?.[view.game]?.rounds ?? EXTRA_UI[view.game].min)}
+                  min={EXTRA_UI[view.game].min}
+                  max={EXTRA_UI[view.game].max}
+                  onChange={(rounds) => room.act({ type: "configure", extra: { rounds } }, { quiet: true })}
+                />
+              )}
+              {EXTRA_UI[view.game].seconds && (
+                <ChipGroup
+                  label="Tempo por desenho"
+                  options={EXTRA_UI[view.game].seconds!.map((v) => ({ value: v, label: v ? `${v} s` : "Sem tempo" }))}
+                  value={[Number(view.config.extra?.[view.game]?.seconds ?? 0)]}
+                  onToggle={(seconds) => room.act({ type: "configure", extra: { seconds } }, { quiet: true })}
+                />
+              )}
+            </>
           ) : view.game === "nota" ? (
             <>
               <Stepper label="Rodadas" value={nc.rounds} min={1} max={12} onChange={(rounds) => room.act({ type: "configure", config: { rounds } }, { quiet: true })} />

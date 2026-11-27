@@ -13,13 +13,24 @@ import type { RoomView } from "@/rooms/room";
 import type { PieceKind } from "@/engine/core";
 import { ErrorNote, PhaseStage, Podium, Progress, PromptCard, Scoreboard, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { DesenhaRoom, TelefoneRoom } from "./DrawRooms";
 import type { Room } from "./RoomScreen";
 
 /** Nome, peça, configuração e resumo de cada jogo extra no lobby. */
-export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string }> = {
+export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; noThemes?: boolean }> = {
   provavel: { name: "Quem é mais provável?", piece: "pino", roundsLabel: "Perguntas", min: 3, max: 20, summary: (c) => `${c.rounds} perguntas, quem pensar igual à turma pontua` },
   "eu-nunca": { name: "Eu Nunca", piece: "bolota", roundsLabel: "Frases", min: 3, max: 30, summary: (c) => `${c.rounds} frases, cada "já fiz" soma um ponto` },
   complete: { name: "Complete a frase", piece: "capsula", roundsLabel: "Frases", min: 2, max: 15, summary: (c) => `${c.rounds} frases, a resposta mais votada pontua` },
+  desenha: {
+    name: "Desenha Aí",
+    piece: "meialua",
+    roundsLabel: "Vezes que cada um desenha",
+    min: 1,
+    max: 3,
+    seconds: [60, 80, 120, 0],
+    summary: (c) => `cada um desenha ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds ? `${c.seconds} s por desenho` : "sem tempo"}`,
+  },
+  telefone: { name: "Telefone sem fio desenhado", piece: "estrela", roundsLabel: "", min: 0, max: 0, noThemes: true, summary: () => "frase, desenho, frase… até o fim da roda" },
 };
 
 type Act = { type: string } & Record<string, unknown>;
@@ -503,6 +514,8 @@ export function CompleteRoom({ view, room }: Common) {
 
 export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
+  if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
+  if (g === "telefone") return <TelefoneRoom view={view} room={room} />;
   if (g === "provavel") return <ProvavelRoom view={view} room={room} />;
   if (g === "eu-nunca") return <EuNuncaRoom view={view} room={room} />;
   return <CompleteRoom key={(view.match!.state as CompleteView).round} view={view} room={room} />;

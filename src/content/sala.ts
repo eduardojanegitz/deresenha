@@ -384,3 +384,14 @@ export const PENALTIES: string[] = [
   "Mande um 'saudades' para a última pessoa com quem você conversou no WhatsApp.",
   "Responda a próxima pergunta só com mímica.",
 ];
+
+const d = make("desenha");
+/** Palavras do Desenha Aí: coisas que dá para desenhar em um minuto, do fácil ao desafiador. */
+export const DESENHA_WORDS: PromptItem[] = [
+  ...d("animais", ["Girafa", "Polvo", "Pinguim", "Tartaruga", "Cobra", "Caracol", "Borboleta", "Tubarão", "Elefante", "Coruja", "Abelha", "Cavalo-marinho", "Caranguejo", "Jacaré", "Morcego", "Canguru", "Flamingo", "Porco", "Galinha", "Aranha", "Baleia", "Camelo", "Pavão", "Formiga", "Capivara"]),
+  ...d("objetos", ["Guarda-chuva", "Óculos", "Tesoura", "Bicicleta", "Violão", "Relógio", "Lâmpada", "Chave", "Escada", "Mochila", "Vela", "Cadeira", "Celular", "Avião", "Foguete", "Martelo", "Âncora", "Balão", "Coroa", "Pipa", "Ventilador", "Torneira", "Microfone", "Controle remoto", "Mala"]),
+  ...d("comida", ["Pizza", "Hambúrguer", "Sorvete", "Banana", "Melancia", "Ovo frito", "Pipoca", "Bolo de aniversário", "Coxinha", "Cachorro-quente", "Abacaxi", "Cenoura", "Pão", "Brigadeiro", "Sushi", "Morango", "Uva", "Taco", "Espaguete", "Donut", "Milho", "Queijo", "Pirulito", "Café", "Churrasco"]),
+  ...d("lugares", ["Praia", "Castelo", "Igreja", "Farol", "Ilha", "Vulcão", "Pirâmide", "Montanha", "Cachoeira", "Deserto", "Estádio", "Hospital", "Escola", "Circo", "Zoológico", "Cemitério", "Fazenda", "Cinema", "Piscina", "Torre Eiffel", "Cristo Redentor", "Parque de diversões", "Aeroporto", "Barraca de camping", "Iglu"]),
+  ...d("profissoes", ["Bombeiro", "Astronauta", "Pirata", "Palhaço", "Médico", "Cozinheiro", "Policial", "Pescador", "Mágico", "Dentista", "Pintor", "Jardineiro", "Detetive", "Carteiro", "Fazendeiro", "Cientista", "Rei", "Bailarina", "Mergulhador", "Super-herói"]),
+  ...d("esportes", ["Futebol", "Basquete", "Natação", "Surfe", "Skate", "Boxe", "Tênis", "Vôlei", "Golfe", "Pesca", "Corrida", "Esqui", "Ciclismo", "Boliche", "Karatê", "Xadrez", "Arco e flecha", "Patinação", "Paraquedas", "Halterofilismo"]),
+];

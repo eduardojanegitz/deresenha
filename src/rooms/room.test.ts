@@ -545,3 +545,73 @@ describe("jogos extras em sala", () => {
     expect(() => g(s, "a", { type: "write", text: "x" })).toThrow(/Ação inválida/);
   });
 });
+
+describe("jogos de desenho em sala", () => {
+  const g = (s: RoomState, who: string, action: Record<string, unknown>, c: Partial<RoomCtx> = {}) => act(s, who, { type: "game", action: action as never }, c);
+  const st = (s: RoomState) => s.match!.state as unknown as Record<string, unknown> & { phase: string };
+  const view = (s: RoomState, id: string) => viewRoom(s, id, presence, clock).match!.state as Record<string, unknown>;
+  const stroke = (id: string, g2 = id) => ({ id, g: g2, c: 0, w: 1, p: [10, 10, 200, 200, 300, 120] });
+
+  it("Desenha Aí: só quem desenha vê a palavra, o desenho chega para todos e o chute certo pontua", () => {
+    let s = act(lobby(3), "a", { type: "set-game", game: "desenha" });
+    s = act(s, "a", { type: "configure", extra: { rounds: 1, seconds: 60 } });
+    s = act(s, "a", { type: "start" });
+    const drawer = st(s).drawerId as string;
+    const others = ["a", "b", "c"].filter((id) => id !== drawer);
+    expect((view(s, others[0]!).options as string[]).length).toBe(0);
+    expect((view(s, drawer).options as string[]).length).toBe(3);
+    s = g(s, drawer, { type: "choose", index: 0 });
+    expect(s.deadline).toBe(clock + 60_000);
+    const word = st(s).word as string;
+    expect(view(s, others[0]!).word).toBeNull();
+    expect(JSON.stringify(view(s, others[0]!))).not.toContain(`"${word}"`);
+    s = g(s, drawer, { type: "draw", strokes: [stroke("s1"), stroke("s2", "s1")] });
+    expect((view(s, others[0]!).strokes as unknown[]).length).toBe(2);
+    expect(() => g(s, others[0]!, { type: "draw", strokes: [stroke("x")] })).toThrow(/Só quem está desenhando/);
+    s = g(s, drawer, { type: "undo" });
+    expect((st(s).strokes as unknown[]).length).toBe(0);
+    s = g(s, others[0]!, { type: "guess", text: "nada a ver" });
+    expect((st(s).feed as { text: string }[])[0]!.text).toBe("nada a ver");
+    s = g(s, others[0]!, { type: "guess", text: word.toUpperCase() });
+    expect(view(s, others[0]!).word).toBe(word);
+    expect(view(s, others[1]!).word).toBeNull();
+    s = g(s, others[1]!, { type: "guess", text: word });
+    expect(st(s).phase).toBe("reveal");
+    expect((st(s).scores as Record<string, number>)[others[0]!]).toBe(5);
+    expect((st(s).scores as Record<string, number>)[drawer]).toBe(2);
+  });
+
+  it("Desenha Aí: o tempo acabando revela a palavra", () => {
+    let s = act(lobby(3), "a", { type: "set-game", game: "desenha" });
+    s = act(s, "a", { type: "start" });
+    s = g(s, st(s).drawerId as string, { type: "choose", index: 1 });
+    expect(() => act(s, "a", { type: "time-up" })).toThrow(/ainda não acabou/);
+    s = act(s, "a", { type: "time-up" }, { now: s.deadline! + 1 });
+    expect(st(s).phase).toBe("reveal");
+    expect(s.deadline).toBeNull();
+  });
+
+  it("Telefone sem fio: cada etapa vê só o passo anterior e no fim todas as sequências aparecem", () => {
+    let s = act(lobby(3), "a", { type: "set-game", game: "telefone" });
+    s = act(s, "a", { type: "start" });
+    for (const id of ["a", "b", "c"]) s = g(s, id, { type: "submit", text: `frase de ${id}` });
+    expect(st(s).step).toBe(1);
+    const task = view(s, "a").task as { kind: string; prompt: { kind: string; text: string } };
+    expect(task.kind).toBe("drawing");
+    expect(task.prompt.text).toMatch(/^frase de [bc]$/);
+    expect(JSON.stringify(view(s, "a"))).not.toContain("frase de a");
+    for (const id of ["a", "b", "c"]) s = g(s, id, { type: "submit", strokes: [stroke(`d-${id}`)] });
+    const t2 = view(s, "b").task as { kind: string; prompt: { kind: string } };
+    expect(t2.kind).toBe("text");
+    expect(t2.prompt.kind).toBe("drawing");
+    s = g(s, "a", { type: "submit", text: "um gato" });
+    s = act(s, "c", { type: "leave" });
+    expect(st(s).phase).toBe("play");
+    s = g(s, "b", { type: "submit", text: "um cachorro" });
+    expect(st(s).phase).toBe("show");
+    expect(view(s, "b").chains).toHaveLength(1);
+    for (let i = 0; i < 20 && st(s).phase === "show"; i++) s = g(s, "a", { type: "show-next" });
+    expect(st(s).phase).toBe("end");
+    expect(view(s, "b").chains).toHaveLength(3);
+  });
+});

@@ -12,7 +12,7 @@ let lastSweep = Date.now();
 export const LIMITS = {
   create: { max: 10, windowMs: 60_000 },
   join: { max: 30, windowMs: 60_000 },
-  action: { max: 240, windowMs: 60_000 },
+  action: { max: 400, windowMs: 60_000 },
   read: { max: 400, windowMs: 60_000 },
 } as const;
 
@@ -23,7 +23,10 @@ export function clientIp(req: Request) {
 export function rateLimit(req: Request, kind: keyof typeof LIMITS) {
   const { max, windowMs } = LIMITS[kind];
   const now = Date.now();
-  const key = `${kind}:${clientIp(req)}`;
+  // Com credencial (quem já está na sala), o limite é por pessoa: numa festa, todo mundo no
+  // mesmo Wi-Fi sai pelo mesmo IP, e o limite por IP travaria a turma inteira.
+  const auth = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").slice(0, 24);
+  const key = `${kind}:${clientIp(req)}${auth ? `:${auth}` : ""}`;
   const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
   if (list.length >= max) throw new RoomError(429, "rate-limited", "Muitas tentativas seguidas. Espere um minuto e tente de novo.");
   list.push(now);

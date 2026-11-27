@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { COMPLETE_PROMPTS, EU_NUNCA_PROMPTS, PROVAVEL_PROMPTS } from "@/content/sala";
+import { COMPLETE_PROMPTS, DESENHA_WORDS, EU_NUNCA_PROMPTS, PROVAVEL_PROMPTS } from "@/content/sala";
 import { assertRule, type Player, type Rng } from "@/engine/core";
 import { COMPLETE_MIN, completeVoters, createComplete, DEFAULT_COMPLETE_CONFIG, reduceComplete, viewCompleteFor, type CompleteState } from "@/engine/complete";
 import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, viewEuNuncaFor, type EuNuncaState } from "@/engine/eununca";
+import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
+import { strokesSchema } from "@/engine/draw";
+import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTelefoneFor, type TelefoneState } from "@/engine/telefone";
 import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, viewProvavelFor, type PromptItem, type ProvavelState } from "@/engine/provavel";
 
 /**
@@ -10,8 +13,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -164,10 +167,99 @@ const complete: ExtraDef<CompleteState> = {
   },
 };
 
+/* ---------- Desenha Aí ---------- */
+
+const desenhaPool = (ctx: ExtraCtx) => promptsFor(DESENHA_WORDS, ctx);
+const desenha: ExtraDef<DesenhaState> = {
+  min: DESENHA_MIN,
+  defaults: { ...DEFAULT_DESENHA_CONFIG },
+  config(c) {
+    const rounds = c.rounds;
+    const seconds = c.seconds;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= 3, "rounds", "Cada um desenha de 1 a 3 vezes.");
+    assertRule(typeof seconds === "number" && DESENHA_SECONDS.includes(seconds), "seconds", "Tempo por desenho inválido.");
+    return { rounds, seconds };
+  },
+  themes: themesOf(DESENHA_WORDS),
+  create: (c, players, ctx) => createDesenha({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, desenhaPool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({
+        type: z.enum(["choose", "draw", "undo", "clear", "guess", "end-turn", "next"]),
+        index: z.number().int().min(0).max(2).optional(),
+        strokes: strokesSchema.optional(),
+        text: z.string().max(80).optional(),
+      }),
+      raw,
+    );
+    const pool = desenhaPool(ctx);
+    const me = ctx.actorId;
+    switch (a.type) {
+      case "choose":
+        return reduceDesenha(s, { type: "choose", playerId: me, index: a.index ?? -1, now: ctx.now }, pool, ctx.rng);
+      case "draw":
+        return reduceDesenha(s, { type: "draw", playerId: me, strokes: a.strokes ?? [] }, pool, ctx.rng);
+      case "undo":
+      case "clear":
+        return reduceDesenha(s, { type: a.type, playerId: me }, pool, ctx.rng);
+      case "guess":
+        return reduceDesenha(s, { type: "guess", playerId: me, text: a.text ?? "" }, pool, ctx.rng);
+      case "end-turn":
+      case "next":
+        // Quem desenha encerra a própria vez; quem comanda pode destravar qualquer uma.
+        assertRule(ctx.isHost || me === s.drawerId, "host-only", "Só quem desenha ou quem comanda pode fazer isso.");
+        return reduceDesenha(s, { type: a.type }, pool, ctx.rng);
+    }
+  },
+  auto(s, ctx) {
+    let next = s;
+    // Quem ia desenhar saiu: a vez passa.
+    for (let i = 0; i < next.order.length && (next.phase === "choose" || next.phase === "draw") && ctx.absent.has(next.drawerId); i++) {
+      next = next.phase === "draw" ? desenhaReveal(next) : reduceDesenha(next, { type: "end-turn" }, desenhaPool(ctx), ctx.rng);
+    }
+    if (next.phase === "draw" && next.solved.length > 0 && everyoneSolved(next, ctx.absent)) next = desenhaReveal(next);
+    return next;
+  },
+  view: (s, viewer) => viewDesenhaFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "draw" ? s.deadline : null),
+  timeUp: (s) => (s.phase === "draw" ? desenhaReveal(s) : s),
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "mandou" : "mandaram"} melhor no Desenha Aí.` : null;
+  },
+};
+
+/* ---------- Telefone sem fio desenhado ---------- */
+
+const telefone: ExtraDef<TelefoneState> = {
+  min: TELEFONE_MIN,
+  defaults: {},
+  config: () => ({}),
+  themes: [],
+  create: (_c, players, ctx) => createTelefone(players, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["submit", "skip-missing", "show-next"]), text: z.string().max(200).optional(), strokes: strokesSchema.optional() }), raw);
+    if (a.type === "submit") return reduceTelefone(s, { type: "submit", playerId: ctx.actorId, text: a.text, strokes: a.strokes });
+    hostOnly(ctx);
+    return reduceTelefone(s, { type: a.type });
+  },
+  auto(s, ctx) {
+    // Se só falta quem saiu da sala, a etapa segue sem essa pessoa.
+    if (s.phase === "play" && s.submitted.length > 0 && telefonePending(s, ctx.absent).length === 0) return reduceTelefone(s, { type: "skip-missing" });
+    return s;
+  },
+  view: (s, viewer) => viewTelefoneFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight: (s) => `${s.chains.length} ${s.chains.length === 1 ? "sequência" : "sequências"} no Telefone sem fio desenhado.`,
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
   complete: complete as unknown as ExtraDef,
+  desenha: desenha as unknown as ExtraDef,
+  telefone: telefone as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;
