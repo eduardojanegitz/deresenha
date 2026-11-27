@@ -96,6 +96,15 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("react"), emoji: z.string().max(8) }),
+  z.object({
+    type: z.literal("upload-custom"),
+    set: z.object({
+      id: z.string().min(1).max(40),
+      name: z.string().max(40),
+      game: z.enum(["nota-secreta", "nota-avaliacao", "mimica", "infiltrado", "ranking", "prefere", "quem", "provavel", "eu-nunca", "complete"]),
+      lines: z.array(z.string().max(140)).max(200),
+    }),
+  }),
   z.object({ type: z.literal("set-look"), piece: pieceSchema.optional(), accessory: accessorySchema }),
   z.object({ type: z.literal("reset-night") }),
   z.object({ type: z.literal("reroll-penalty") }),

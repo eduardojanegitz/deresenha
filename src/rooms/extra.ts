@@ -65,8 +65,9 @@ const roundsConfig = (min: number, max: number, label: string) => (c: ExtraConfi
   return { rounds };
 };
 const promptsFor = (all: PromptItem[], ctx: ExtraCtx) => {
-  const inThemes = all.filter((p) => ctx.themes.includes(p.theme));
-  return [...(inThemes.length > 0 ? inThemes : all), ...ctx.custom];
+  // Temas oficiais e pacotes da turma passam pelo mesmo filtro de temas escolhidos.
+  const chosen = [...all, ...ctx.custom].filter((p) => ctx.themes.includes(p.theme));
+  return chosen.length > 0 ? chosen : all;
 };
 const themesOf = (all: PromptItem[]) => [...new Set(all.map((p) => p.theme))];
 const nameOf = (s: ExtraState, id: string) => s.players.find((p) => p.id === id)?.name ?? "?";

@@ -16,12 +16,13 @@ import { guessersOf } from "@/engine/nota";
 import { EndPhase, RevealPhase } from "@/games/nota/NotaGame";
 import { usePip, useStartAlert } from "@/rooms/alerts";
 import { useRoom } from "@/rooms/client";
-import { minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatchView, type RoomView } from "@/rooms/room";
+import { customGameFor, minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatchView, type RoomView } from "@/rooms/room";
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
 import { QuemRoom } from "./QuemRoom";
 import { NightCard, PenaltyCard, PenaltyToggle, Reactions } from "./RoomExtras";
+import { customThemeId, loadSets, validateSet, type CustomSet } from "@/custom/customSets";
 import { EXTRA_UI, ExtraRoom } from "./ExtraRooms";
 import { EXTRA_GAMES, EXTRA_THEMES, isExtraGame } from "@/rooms/extra";
 import { PipButton, PipPlaceholder, PushCard, SoundTapBanner, useEmbedMode } from "./RoomAlerts";
@@ -273,7 +274,20 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
   const lc = view.config.limite;
   const mc = view.config.mentira;
   const qsc = view.config.quem;
-  const gameThemes = view.game === "nota" ? allThemes[nc.mode] : allThemes[view.game];
+  // Pacotes da turma: os que já estão na sala e, para quem comanda, os do próprio celular.
+  const customKind = customGameFor(view.game, nc.mode);
+  const [localSets, setLocalSets] = useState<CustomSet[]>([]);
+  useEffect(() => {
+    const load = () => setLocalSets(loadSets());
+    load();
+    window.addEventListener("deresenha:temas", load);
+    return () => window.removeEventListener("deresenha:temas", load);
+  }, []);
+  const mySets = amHost && customKind ? localSets.filter((x) => x.game === customKind && !validateSet(x)) : [];
+  const roomCustom = view.customThemes.filter((c) => c.game === customKind);
+  const customIds = customKind ? [...new Set([...roomCustom.map((c) => c.id), ...mySets.map((x) => customThemeId(x))])] : [];
+  const customName = (id: string) => roomCustom.find((c) => c.id === id)?.name ?? mySets.find((x) => customThemeId(x) === id)?.name ?? id;
+  const gameThemes = [...(view.game === "nota" ? allThemes[nc.mode] : allThemes[view.game]), ...customIds];
   const current = view.themes[view.game];
   const selected = current.filter((t) => gameThemes.includes(t));
   const { play } = useSound();
@@ -390,10 +404,16 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
           <ChipGroup
             label={view.game === "quem-sou-eu" && qsc.source === "amigos" ? "Temas, se o app precisar sortear" : "Temas"}
             multi
-            options={gameThemes.map((id) => ({ value: id, label: themeLabel(id) }))}
+            options={gameThemes.map((id) => ({ value: id, label: id.startsWith("meu-") ? `★ ${customName(id)}` : themeLabel(id) }))}
             value={selected}
-            onToggle={(id) => {
+            onToggle={async (id) => {
               const nextSel = current.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+              // Pacote do celular de quem comanda: sobe para a sala antes de entrar nos temas.
+              const local = mySets.find((x) => customThemeId(x) === id);
+              if (local && !current.includes(id)) {
+                const ok = await room.act({ type: "upload-custom", set: { id: local.id, name: local.name, game: local.game, lines: local.lines } }, { quiet: true });
+                if (!ok) return;
+              }
               if (nextSel.length === 0) return;
               const others = current.filter((x) => !gameThemes.includes(x));
               room.act({ type: "configure", themes: [...others, ...nextSel] }, { quiet: true });

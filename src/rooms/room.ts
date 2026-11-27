@@ -7,6 +7,7 @@
  * Cada jogo jogável em sala tem um bloco próprio aqui (Jogo da Nota, Infiltrado, Quiz, Você Prefere?, Limite, Mentira Sincera, Quem Sou Eu?).
  */
 import type { Accessory } from "@/engine/core";
+import { toChallenges, toPrompts, validateSet, type CustomGame } from "@/custom/customSets";
 import type { InfiltradoChallenge, LimiteChallenge, MentiraChallenge, NotaChallenge, PrefereChallenge, QuemChallenge, QuizChallenge } from "@/content/types";
 import { assertRule, PIECE_KINDS, type PieceKind, type Player, type Rng } from "@/engine/core";
 import {
@@ -87,6 +88,37 @@ export interface RoomState {
   penalty?: { playerId: string; text: string; n: number } | null;
   /** Quem comanda pode desligar as prendas. Ausente = ligadas. */
   penaltiesOff?: boolean;
+  /** Pacotes da turma que quem comanda trouxe do celular dele (tema "meu-..."). */
+  custom?: Record<string, RoomCustomSet>;
+}
+
+export interface RoomCustomSet {
+  game: CustomGame;
+  name: string;
+  lines: string[];
+}
+const MAX_ROOM_CUSTOM = 10;
+
+/** Que tipo de pacote da turma serve para cada jogo da sala (nada = o jogo não aceita). */
+export function customGameFor(game: RoomGame, notaMode: NotaConfig["mode"]): CustomGame | null {
+  if (game === "nota") return notaMode === "secreta" ? "nota-secreta" : "nota-avaliacao";
+  const map: Partial<Record<RoomGame, CustomGame>> = { infiltrado: "infiltrado", "voce-prefere": "prefere", "quem-sou-eu": "quem", provavel: "provavel", "eu-nunca": "eu-nunca", complete: "complete", desenha: "mimica" };
+  return map[game] ?? null;
+}
+
+/** Junta os pacotes da turma ao conteúdo oficial. O filtro por tema escolhe o que entra. */
+function withCustomPools(s: RoomState, pools: RoomPools): RoomPools {
+  const sets = Object.entries(s.custom ?? {});
+  if (sets.length === 0) return pools;
+  const extra = sets.flatMap(([id, c]) => toChallenges({ id: id.replace(/^meu-/, ""), name: c.name, game: c.game, lines: c.lines, updatedAt: 0 }));
+  const of = <G extends string>(g: G) => extra.filter((c) => c.game === g) as never[];
+  return {
+    ...pools,
+    nota: [...pools.nota, ...of("nota")],
+    infiltrado: [...pools.infiltrado, ...of("infiltrado")],
+    prefere: [...pools.prefere, ...of("voce-prefere")],
+    quem: [...pools.quem, ...of("quem-sou-eu")],
+  };
 }
 
 export interface RoomReaction {
@@ -156,6 +188,7 @@ export type RoomAction =
   | { type: "start" }
   | { type: "react"; emoji: string }
   | { type: "set-look"; piece?: PieceKind; accessory?: Accessory | null }
+  | { type: "upload-custom"; set: { id: string; name: string; game: CustomGame; lines: string[] } }
   | { type: "reset-night" }
   | { type: "reroll-penalty" }
   | { type: "set-penalties"; on: boolean }
@@ -599,7 +632,12 @@ function applyQuem(s: RoomState, m: QuemSalaState, actorId: string, a: QuemRoomA
 /* ---------- Jogos extras (./extra.ts) ---------- */
 
 function extraCtx(s: RoomState, actorId: string, ctx: RoomCtx): ExtraCtx {
-  return { rng: ctx.rng, now: ctx.now, actorId, isHost: isHost(s, actorId), absent: absentIds(s), themes: s.themes[s.game] ?? [], custom: [] };
+  const game = (s.match?.game ?? s.game) as RoomGame;
+  const want = customGameFor(game, s.config.nota.mode);
+  const custom = Object.entries(s.custom ?? {})
+    .filter(([, c]) => c.game === want)
+    .flatMap(([id, c]) => toPrompts({ id: id.replace(/^meu-/, ""), lines: c.lines }));
+  return { rng: ctx.rng, now: ctx.now, actorId, isHost: isHost(s, actorId), absent: absentIds(s), themes: s.themes[game] ?? [], custom };
 }
 
 function extraAuto(s: RoomState, game: ExtraGame, m: ExtraState, c: ExtraCtx): RoomState {
@@ -666,8 +704,9 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
   return next;
 }
 
-function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
+function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: RoomCtx): RoomState {
   const s = withDefaults(raw);
+  const ctx = { ...base, pools: withCustomPools(s, base.pools) };
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   const me = member(s, actorId);
   switch (a.type) {
@@ -684,6 +723,16 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, ctx: Ro
       assertRule(s.status === "lobby", "phase", "Dá para trocar a peça só no lobby.");
       assertRule(a.accessory !== "coroa", "accessory", "A coroa é de quem lidera o placar da noite.");
       return { ...s, players: s.players.map((p) => (p.id === me.id ? { ...p, ...(a.piece ? { piece: a.piece } : {}), ...(a.accessory !== undefined ? { accessory: a.accessory } : {}) } : p)) };
+
+    case "upload-custom": {
+      requireHost(s, actorId);
+      assertRule(s.status === "lobby", "phase", "Dá para trazer temas só no lobby.");
+      const problem = validateSet({ name: a.set.name, game: a.set.game, lines: a.set.lines });
+      assertRule(!problem, "custom", problem ?? "");
+      const id = `meu-${a.set.id}`;
+      const entries = Object.entries({ ...(s.custom ?? {}), [id]: { game: a.set.game, name: a.set.name.trim(), lines: a.set.lines.map((l) => l.trim()).filter(Boolean) } });
+      return { ...s, custom: Object.fromEntries(entries.slice(-MAX_ROOM_CUSTOM)) };
+    }
 
     case "reset-night":
       requireHost(s, actorId);
@@ -871,6 +920,7 @@ export interface RoomView {
   night: RoomNight;
   penalty: { playerId: string; text: string; n: number } | null;
   penaltiesOn: boolean;
+  customThemes: { id: string; name: string; game: CustomGame }[];
 }
 
 export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Record<string, number>>, now: number): RoomView {
@@ -911,5 +961,6 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     night: s.night ?? { scores: {}, matches: [] },
     penalty: s.status === "ended" ? (s.penalty ?? null) : null,
     penaltiesOn: !s.penaltiesOff,
+    customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
   };
 }

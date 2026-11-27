@@ -663,3 +663,29 @@ describe("recursos da sala", () => {
     expect(() => act(s, "b", { type: "set-look", accessory: "coroa" })).toThrow(/coroa/);
   });
 });
+
+describe("pacotes da turma na sala", () => {
+  it("quem comanda traz um pacote do celular e ele vira tema da partida", () => {
+    let s = act(lobby(3), "a", { type: "set-game", game: "provavel" });
+    const set = { id: "abc", name: "Faculdade", game: "provavel" as const, lines: ["Quem é mais provável de dormir na aula do Paulo?"] };
+    expect(() => act(s, "b", { type: "upload-custom", set })).toThrow(/Só quem comanda/);
+    s = act(s, "a", { type: "upload-custom", set });
+    expect(viewRoom(s, "b", presence, clock).customThemes).toEqual([{ id: "meu-abc", name: "Faculdade", game: "provavel" }]);
+    s = act(s, "a", { type: "configure", themes: ["meu-abc"] });
+    s = act(s, "a", { type: "start" });
+    expect((s.match!.state as unknown as { prompt: { text: string } }).prompt.text).toBe("Quem é mais provável de dormir na aula do Paulo?");
+  });
+
+  it("pacote do Infiltrado entra no sorteio de pares", () => {
+    let s = act(lobby(4), "a", { type: "set-game", game: "infiltrado" });
+    s = act(s, "a", { type: "upload-custom", set: { id: "x1", name: "Bares", game: "infiltrado", lines: ["Bar do Zé / Boteco da esquina"] } });
+    s = act(s, "a", { type: "configure", themes: ["meu-x1"] });
+    s = act(s, "a", { type: "start" });
+    expect(inf(s).pair.major).toBe("Bar do Zé");
+  });
+
+  it("recusa pacote inválido", () => {
+    const s = act(lobby(3), "a", { type: "set-game", game: "infiltrado" });
+    expect(() => act(s, "a", { type: "upload-custom", set: { id: "y", name: "Ruim", game: "infiltrado", lines: ["sem barra"] } })).toThrow(/barra/);
+  });
+});

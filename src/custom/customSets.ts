@@ -6,7 +6,7 @@ import type { Challenge, Theme } from "@/content/types";
  * O formato já é o mesmo da tabela `challenges` (origin = "comunidade") para permitir,
  * no futuro, compartilhar, moderar e publicar.
  */
-export type CustomGame = "nota-secreta" | "nota-avaliacao" | "mimica" | "infiltrado" | "ranking" | "prefere" | "quem";
+export type CustomGame = "nota-secreta" | "nota-avaliacao" | "mimica" | "infiltrado" | "ranking" | "prefere" | "quem" | "provavel" | "eu-nunca" | "complete";
 
 export interface CustomSet {
   id: string;
@@ -25,6 +25,9 @@ export const CUSTOM_GAME_LABEL: Record<CustomGame, string> = {
   ranking: "Ranking às Cegas",
   prefere: "Você Prefere?",
   quem: "Quem Sou Eu?",
+  provavel: "Quem é mais provável? (sala)",
+  "eu-nunca": "Eu Nunca (sala)",
+  complete: "Complete a frase (sala)",
 };
 
 export const CUSTOM_HELP: Record<CustomGame, { placeholder: string; hint: string; min: number }> = {
@@ -35,6 +38,9 @@ export const CUSTOM_HELP: Record<CustomGame, { placeholder: string; hint: string
   ranking: { placeholder: "Pastel da cantina\nMarmita da Duda\nCoxinha do posto\nPão de queijo da padaria\nSalgado da festa", hint: "O nome do tema vira o título do ranking. Um item por linha, de 5 a 20.", min: 5 },
   prefere: { placeholder: "Pagar a conta de todo mundo / Lavar a louça de todo mundo", hint: "Duas opções por linha, separadas por barra.", min: 1 },
   quem: { placeholder: "Tia Cida\nO cachorro do Beto\nO professor de física", hint: "Uma identidade por linha: gente da turma, personagens, o que vocês quiserem.", min: 3 },
+  provavel: { placeholder: "Quem é mais provável de esquecer a carteira no rolê?\nQuem é mais provável de virar sócio do bar do Zé?", hint: "Uma pergunta por linha. Funciona no Modo Sala.", min: 1 },
+  "eu-nunca": { placeholder: "Eu nunca dormi na aula do professor Paulo.\nEu nunca comi o pastel da cantina inteiro.", hint: "Uma frase por linha, começando com \"Eu nunca\". Funciona no Modo Sala.", min: 1 },
+  complete: { placeholder: "O próximo rolê da turma vai ser em ___.\nO Beto só chega atrasado porque ___.", hint: "Uma frase por linha, com ___ no lugar da lacuna. Funciona no Modo Sala.", min: 1 },
 };
 
 const clean = (lines: string[]) => lines.map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean);
@@ -91,11 +97,19 @@ export function toChallenges(s: CustomSet): Challenge[] {
       });
     case "quem":
       return lines.map((name, i) => ({ ...base(s, i), game: "quem-sou-eu" as const, name }));
+    // Jogos só de sala: o conteúdo vira pergunta pela própria sala (ver toPrompts).
+    case "provavel":
+    case "eu-nunca":
+    case "complete":
+      return [];
   }
 }
 
+/** Linhas de um conjunto como perguntas simples (jogos só de sala e palavras do Desenha Aí). */
+export const toPrompts = (s: Pick<CustomSet, "id" | "lines">) => clean(s.lines).map((text, i) => ({ id: `${customThemeId(s)}-${i}`, theme: customThemeId(s), text }));
+
 /** Jogo do conteúdo a que um conjunto pertence. */
-export const contentGameOf = (g: CustomGame): Challenge["game"] => (g.startsWith("nota") ? "nota" : g === "prefere" ? "voce-prefere" : g === "quem" ? "quem-sou-eu" : (g as Challenge["game"]));
+export const contentGameOf = (g: CustomGame): string => (g.startsWith("nota") ? "nota" : g === "prefere" ? "voce-prefere" : g === "quem" ? "quem-sou-eu" : (g as Challenge["game"]));
 
 /* ---------- armazenamento no navegador ---------- */
 
