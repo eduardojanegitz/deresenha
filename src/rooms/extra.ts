@@ -5,6 +5,8 @@ import { COMPLETE_MIN, completeVoters, createComplete, DEFAULT_COMPLETE_CONFIG, 
 import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, viewEuNuncaFor, type EuNuncaState } from "@/engine/eununca";
 import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
 import { strokesSchema } from "@/engine/draw";
+import { SEXO_ITEMS } from "@/content/sexo";
+import { createSexo, DEFAULT_SEXO_CONFIG, reduceSexo, SEXO_MIN, viewSexoFor, type SexoState } from "@/engine/sexo";
 import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTelefoneFor, type TelefoneState } from "@/engine/telefone";
 import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, viewProvavelFor, type PromptItem, type ProvavelState } from "@/engine/provavel";
 
@@ -13,8 +15,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -255,12 +257,41 @@ const telefone: ExtraDef<TelefoneState> = {
   highlight: (s) => `${s.chains.length} ${s.chains.length === 1 ? "sequência" : "sequências"} no Telefone sem fio desenhado.`,
 };
 
+/* ---------- É sexo ou não é? ---------- */
+
+const sexoPool = (ctx: ExtraCtx) => promptsFor(SEXO_ITEMS, ctx);
+const sexo: ExtraDef<SexoState> = {
+  min: SEXO_MIN,
+  defaults: { ...DEFAULT_SEXO_CONFIG },
+  config: roundsConfig(3, 30, "coisas para julgar"),
+  themes: themesOf(SEXO_ITEMS),
+  create: (c, players, ctx) => createSexo({ rounds: Number(c.rounds) }, players, sexoPool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["vote", "swap", "reveal", "next"]), yes: z.boolean().optional() }), raw);
+    if (a.type === "vote") return reduceSexo(s, { type: "vote", playerId: ctx.actorId, yes: !!a.yes }, sexoPool(ctx), ctx.rng);
+    hostOnly(ctx);
+    return reduceSexo(s, { type: a.type }, sexoPool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase !== "vote" || Object.keys(s.votes).length === 0) return s;
+    const pending = s.players.filter((p) => s.votes[p.id] === undefined && !ctx.absent.has(p.id));
+    return pending.length === 0 ? reduceSexo(s, { type: "reveal" }, sexoPool(ctx), ctx.rng) : s;
+  },
+  view: (s, viewer) => viewSexoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const best = [...s.judged].sort((a, b) => b.pct - a.pct)[0];
+    return best && best.pct > 0 ? `"${best.text}" foi o mais sexo da noite (${best.pct}%).` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
   complete: complete as unknown as ExtraDef,
   desenha: desenha as unknown as ExtraDef,
   telefone: telefone as unknown as ExtraDef,
+  sexo: sexo as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;

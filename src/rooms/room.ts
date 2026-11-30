@@ -102,7 +102,7 @@ const MAX_ROOM_CUSTOM = 10;
 /** Que tipo de pacote da turma serve para cada jogo da sala (nada = o jogo não aceita). */
 export function customGameFor(game: RoomGame, notaMode: NotaConfig["mode"]): CustomGame | null {
   if (game === "nota") return notaMode === "secreta" ? "nota-secreta" : "nota-avaliacao";
-  const map: Partial<Record<RoomGame, CustomGame>> = { infiltrado: "infiltrado", "voce-prefere": "prefere", "quem-sou-eu": "quem", provavel: "provavel", "eu-nunca": "eu-nunca", complete: "complete", desenha: "mimica" };
+  const map: Partial<Record<RoomGame, CustomGame>> = { infiltrado: "infiltrado", "voce-prefere": "prefere", "quem-sou-eu": "quem", provavel: "provavel", "eu-nunca": "eu-nunca", complete: "complete", desenha: "mimica", sexo: "sexo" };
   return map[game] ?? null;
 }
 

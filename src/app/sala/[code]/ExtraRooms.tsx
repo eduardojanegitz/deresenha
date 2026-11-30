@@ -8,6 +8,7 @@ import type { Player } from "@/engine/core";
 import type { CompleteView } from "@/engine/complete";
 import type { EuNuncaView } from "@/engine/eununca";
 import type { ProvavelView } from "@/engine/provavel";
+import type { SexoView } from "@/engine/sexo";
 import type { ExtraConfig, ExtraGame } from "@/rooms/extra";
 import type { RoomView } from "@/rooms/room";
 import type { PieceKind } from "@/engine/core";
@@ -30,6 +31,7 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
     seconds: [60, 80, 120, 0],
     summary: (c) => `cada um desenha ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds ? `${c.seconds} s por desenho` : "sem tempo"}`,
   },
+  sexo: { name: "É sexo ou não é?", piece: "bolota", roundsLabel: "Coisas para julgar", min: 3, max: 30, summary: (c) => `${c.rounds} coisas para julgar, quem vota com a maioria pontua` },
   telefone: { name: "Telefone sem fio desenhado", piece: "estrela", roundsLabel: "", min: 0, max: 0, noThemes: true, summary: () => "frase, desenho, frase… até o fim da roda" },
 };
 
@@ -512,8 +514,188 @@ export function CompleteRoom({ view, room }: Common) {
   );
 }
 
+/* ---------- É sexo ou não é? ---------- */
+
+const VERDICT = {
+  sexo: { label: "É SEXO", emoji: "🔥", bg: "var(--color-chiclete)", shadow: "var(--color-chiclete-d)" },
+  nao: { label: "NÃO É", emoji: "🧊", bg: "var(--color-ceu)", shadow: "var(--color-ceu-d)" },
+  empate: { label: "POLÊMICA", emoji: "🤔", bg: "var(--color-gema)", shadow: "var(--color-gema-d)" },
+} as const;
+
+export function SexoRoom({ view, room }: Common) {
+  const s = view.match!.state as SexoView;
+  const { amHost, offline, game } = useCommon({ view, room });
+  const { play } = useSound();
+  const reduce = useReducedMotion();
+  useTone(s.phase === "reveal" ? "noite" : null);
+  const P = (id: string) => s.players.find((p) => p.id === id) ?? ({ id, name: "?", piece: "bolota" } as Player);
+  const yes = s.players.filter((p) => s.votes[p.id] === true);
+  const no = s.players.filter((p) => s.votes[p.id] === false);
+  const total = Math.max(1, yes.length + no.length);
+  const itemCard = (
+    <div className="grid justify-items-center gap-2 rounded-[28px] bg-[var(--card)] px-5 py-7 text-center shadow-[inset_0_0_0_2.5px_var(--line)]">
+      <span className="text-[13.5px] font-bold text-[var(--fg-2)]">{themeLabel(s.item.theme)}</span>
+      <p className="font-display text-[clamp(28px,8.5vw,42px)] leading-[1.08] font-black text-balance">{s.item.text}</p>
+      <span className="font-display text-lg font-extrabold text-[var(--color-chiclete-d)]">é sexo ou não é?</span>
+    </div>
+  );
+
+  let body: React.ReactNode;
+  if (s.phase === "vote") {
+    body = (
+      <>
+        <Progress round={s.round} total={s.config.rounds} label="Julgamento" />
+        {itemCard}
+        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Seu voto">
+          {(
+            [
+              [true, "É sexo", "🔥", "chiclete"],
+              [false, "Não é", "🧊", "ceu"],
+            ] as const
+          ).map(([value, label, emoji, color]) => {
+            const on = s.myVote === value;
+            return (
+              <motion.button
+                key={label}
+                role="radio"
+                aria-checked={on}
+                disabled={room.pending}
+                whileTap={reduce ? undefined : { scale: 0.92, rotate: value ? -3 : 3 }}
+                onClick={() => game({ type: "vote", yes: value }).then((ok) => ok && play("confirm"))}
+                className="grid justify-items-center gap-1 rounded-[26px] border-[3px] p-5"
+                style={{
+                  background: on ? `var(--color-${color})` : "var(--card)",
+                  borderColor: on ? `var(--color-${color}-d)` : "var(--line)",
+                  boxShadow: on ? `0 5px 0 var(--color-${color}-d)` : "none",
+                  color: on ? "var(--color-tinta)" : undefined,
+                }}
+              >
+                <span className="text-[44px] leading-none" aria-hidden="true">
+                  {emoji}
+                </span>
+                <b className="font-display text-[22px] font-black">{label}</b>
+              </motion.button>
+            );
+          })}
+        </div>
+        <p className="muted text-center text-[15px]">{s.myVote === null ? "Ninguém vê seu voto até todo mundo votar." : "Voto registrado. Dá para mudar de ideia até a revelação."}</p>
+        <Status players={s.players} done={s.voted} offline={offline} label="Quem já votou" me={view.me} />
+        {amHost && (
+          <div className="grid gap-2">
+            {s.voted.length > 0 && s.voted.length < s.players.length && (
+              <button className="btn btn-ghost" onClick={() => game({ type: "reveal" })}>
+                Revelar com quem já votou
+              </button>
+            )}
+            {s.voted.length === 0 && (
+              <button className="py-2 text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4" onClick={() => game({ type: "swap" })}>
+                Pular esta
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  } else if (s.phase === "reveal" && s.verdict) {
+    const v = VERDICT[s.verdict];
+    const pctYes = Math.round((yes.length / total) * 100);
+    const group = (list: Player[], title: string) => (
+      <div className="grid content-start gap-1.5">
+        <b className="text-[14px]">{title}</b>
+        {list.length === 0 ? (
+          <span className="text-[14px] text-[var(--fg-2)]">Ninguém</span>
+        ) : (
+          list.map((p) => (
+            <span key={p.id} className="inline-flex items-center gap-1.5 text-[15px] font-semibold">
+              <Piece kind={p.piece} size={24} accessory={p.accessory} mood={s.gained[p.id] ? "happy" : "sus"} />
+              {p.id === view.me ? "Você" : p.name}
+            </span>
+          ))
+        )}
+      </div>
+    );
+    body = (
+      <>
+        <Progress round={s.round} total={s.config.rounds} label="Julgamento" />
+        <p className="text-center font-display text-[clamp(22px,6vw,28px)] leading-tight font-black text-balance">{s.item.text}</p>
+        <motion.div
+          initial={reduce ? false : { scale: 2.4, rotate: -18, opacity: 0 }}
+          animate={{ scale: 1, rotate: -4, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 13 }}
+          className="justify-self-center rounded-[22px] px-7 py-4 text-center text-[var(--color-tinta)]"
+          style={{ background: v.bg, boxShadow: `0 6px 0 ${v.shadow}` }}
+          role="status"
+        >
+          <span className="font-display block text-[clamp(34px,11vw,52px)] leading-none font-black tracking-tight">
+            {v.label} {v.emoji}
+          </span>
+        </motion.div>
+        <div className="grid gap-1.5">
+          <div className="flex h-5 overflow-hidden rounded-full bg-[var(--color-ceu)]" aria-hidden="true">
+            <motion.div className="h-full bg-[var(--color-chiclete)]" initial={{ width: "50%" }} animate={{ width: `${pctYes}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
+          </div>
+          <div className="flex justify-between text-[14px] font-bold">
+            <span>🔥 {pctYes}% é sexo</span>
+            <span>{100 - pctYes}% não é 🧊</span>
+          </div>
+        </div>
+        <div className="card grid grid-cols-2 gap-3 rounded-[22px] p-4">
+          {group(yes, "🔥 Acharam sexo")}
+          {group(no, "🧊 Acharam que não")}
+        </div>
+        <p className="text-center text-[15px] text-[var(--fg-2)]">
+          {s.verdict === "empate" ? "Empate: a turma está rachada. Ninguém pontua, mas a discussão está liberada." : `Sintonia com a turma: ${Object.keys(s.gained).map((id) => (id === view.me ? "você" : P(id).name)).join(", ")} (+1)`}
+        </p>
+        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
+      </>
+    );
+  } else {
+    const hall = s.judged.filter((j) => j.verdict === "sexo").sort((a, b) => b.pct - a.pct);
+    const not = s.judged.filter((j) => j.verdict !== "sexo");
+    const entries = s.players.map((p) => ({ id: p.id, name: p.name, piece: p.piece, score: s.scores[p.id] ?? 0 }));
+    body = (
+      <>
+        <h1 className="text-center">Hall do Sexo 🔥</h1>
+        {hall.length === 0 ? (
+          <p className="muted text-center">A turma não aprovou nada. Exigentes!</p>
+        ) : (
+          <ol className="grid gap-2">
+            {hall.map((j, i) => (
+              <motion.li key={j.text} initial={reduce ? false : { x: -16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.08 }} className="flex items-center justify-between gap-3 rounded-[18px] bg-[var(--color-chiclete)] px-4 py-3 text-[var(--color-tinta)]">
+                <b className="text-[16px] leading-snug">{j.text}</b>
+                <span className="font-display shrink-0 font-black">{j.pct}%</span>
+              </motion.li>
+            ))}
+          </ol>
+        )}
+        {not.length > 0 && (
+          <details className="card rounded-[20px] p-4">
+            <summary className="cursor-pointer font-bold">Não é sexo, nem de longe ({not.length})</summary>
+            <ul className="mt-2 grid gap-1 text-[15px]">
+              {not.map((j) => (
+                <li key={j.text}>
+                  {j.verdict === "empate" ? "🤔" : "🧊"} {j.text} <span className="text-[var(--fg-2)]">({j.pct}% achou que sim)</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <h2 className="mt-2 text-center">Quem tem mais sintonia com a turma</h2>
+        <Podium entries={entries} />
+        <EndButtons view={view} room={room} />
+      </>
+    );
+  }
+  return (
+    <Shell view={view} room={room} phaseKey={`${s.round}-${s.phase}`}>
+      {body}
+    </Shell>
+  );
+}
+
 export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
+  if (g === "sexo") return <SexoRoom view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;
   if (g === "provavel") return <ProvavelRoom view={view} room={room} />;

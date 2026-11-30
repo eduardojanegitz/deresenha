@@ -689,3 +689,34 @@ describe("pacotes da turma na sala", () => {
     expect(() => act(s, "a", { type: "upload-custom", set: { id: "y", name: "Ruim", game: "infiltrado", lines: ["sem barra"] } })).toThrow(/barra/);
   });
 });
+
+describe("É sexo ou não é? em sala", () => {
+  const g = (s: RoomState, who: string, action: Record<string, unknown>) => act(s, who, { type: "game", action: action as never });
+  const st = (s: RoomState) => s.match!.state as unknown as { phase: string; verdict: string | null; scores: Record<string, number>; judged: { text: string; verdict: string; pct: number }[] };
+
+  it("voto secreto até todos votarem, veredito da maioria e Hall no fim", () => {
+    let s = act(lobby(3), "a", { type: "set-game", game: "sexo" });
+    s = act(s, "a", { type: "configure", extra: { rounds: 3 } });
+    s = act(s, "a", { type: "start" });
+    s = g(s, "a", { type: "vote", yes: true });
+    expect((viewRoom(s, "b", presence, clock).match!.state as { votes: object }).votes).toEqual({});
+    s = g(s, "b", { type: "vote", yes: true });
+    s = g(s, "c", { type: "vote", yes: false });
+    expect(st(s).phase).toBe("reveal");
+    expect(st(s).verdict).toBe("sexo");
+    expect(st(s).scores).toMatchObject({ a: 1, b: 1, c: 0 });
+    expect(st(s).judged[0]!.pct).toBe(67);
+    s = g(s, "a", { type: "next" });
+    s = g(s, "a", { type: "vote", yes: true });
+    s = g(s, "b", { type: "vote", yes: false });
+    s = act(s, "c", { type: "leave" });
+    expect(st(s).verdict).toBe("empate");
+    expect(st(s).scores).toMatchObject({ a: 1, b: 1 });
+    s = g(s, "a", { type: "next" });
+    s = g(s, "a", { type: "vote", yes: false });
+    s = g(s, "b", { type: "vote", yes: false });
+    s = g(s, "a", { type: "next" });
+    expect(s.status).toBe("ended");
+    expect(st(s).judged.map((j) => j.verdict)).toEqual(["sexo", "empate", "nao"]);
+  });
+});

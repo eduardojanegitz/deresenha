@@ -6,7 +6,7 @@ import type { Challenge, Theme } from "@/content/types";
  * O formato já é o mesmo da tabela `challenges` (origin = "comunidade") para permitir,
  * no futuro, compartilhar, moderar e publicar.
  */
-export type CustomGame = "nota-secreta" | "nota-avaliacao" | "mimica" | "infiltrado" | "ranking" | "prefere" | "quem" | "provavel" | "eu-nunca" | "complete";
+export type CustomGame = "nota-secreta" | "nota-avaliacao" | "mimica" | "infiltrado" | "ranking" | "prefere" | "quem" | "provavel" | "eu-nunca" | "complete" | "sexo";
 
 export interface CustomSet {
   id: string;
@@ -28,6 +28,7 @@ export const CUSTOM_GAME_LABEL: Record<CustomGame, string> = {
   provavel: "Quem é mais provável? (sala)",
   "eu-nunca": "Eu Nunca (sala)",
   complete: "Complete a frase (sala)",
+  sexo: "É sexo ou não é? (sala)",
 };
 
 export const CUSTOM_HELP: Record<CustomGame, { placeholder: string; hint: string; min: number }> = {
@@ -41,6 +42,7 @@ export const CUSTOM_HELP: Record<CustomGame, { placeholder: string; hint: string
   provavel: { placeholder: "Quem é mais provável de esquecer a carteira no rolê?\nQuem é mais provável de virar sócio do bar do Zé?", hint: "Uma pergunta por linha. Funciona no Modo Sala.", min: 1 },
   "eu-nunca": { placeholder: "Eu nunca dormi na aula do professor Paulo.\nEu nunca comi o pastel da cantina inteiro.", hint: "Uma frase por linha, começando com \"Eu nunca\". Funciona no Modo Sala.", min: 1 },
   complete: { placeholder: "O próximo rolê da turma vai ser em ___.\nO Beto só chega atrasado porque ___.", hint: "Uma frase por linha, com ___ no lugar da lacuna. Funciona no Modo Sala.", min: 1 },
+  sexo: { placeholder: "Coxinha da cantina da faculdade\nO churrasco do Beto", hint: "Uma coisa boa por linha, para a turma julgar se é sexo ou não é. Funciona no Modo Sala.", min: 1 },
 };
 
 const clean = (lines: string[]) => lines.map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean);
@@ -101,6 +103,7 @@ export function toChallenges(s: CustomSet): Challenge[] {
     case "provavel":
     case "eu-nunca":
     case "complete":
+    case "sexo":
       return [];
   }
 }

@@ -19,6 +19,7 @@ const PIECE_OF: Record<CustomGame, "tijolo" | "capsula" | "pino" | "meialua" | "
   provavel: "pino",
   "eu-nunca": "bolota",
   complete: "capsula",
+  sexo: "bolota",
 };
 
 /** Temas da turma: criados aqui, guardados neste aparelho, usados nas partidas num celular só. */
