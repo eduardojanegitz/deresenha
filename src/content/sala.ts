@@ -131,6 +131,22 @@ export const PROVAVEL_PROMPTS: PromptItem[] = [
     "Quem é mais provável de levar uma multa por andar devagar demais?",
     "Quem é mais provável de cair num golpe de pirâmide?",
   ]),
+  ...p("natal", [
+    "Quem é mais provável de abrir o presente antes da meia-noite?",
+    "Quem é mais provável de dormir antes da ceia acabar?",
+    "Quem é mais provável de dar um presente comprado no posto de gasolina?",
+    "Quem é mais provável de esquecer quem tirou no amigo secreto?",
+    "Quem é mais provável de comer uva-passa sem reclamar?",
+    "Quem é mais provável de se vestir de Papai Noel?",
+    "Quem é mais provável de chorar no especial de Natal da TV?",
+    "Quem é mais provável de repetir o pavê três vezes?",
+    "Quem é mais provável de fazer a piada do 'é pavê ou pacomê'?",
+    "Quem é mais provável de montar a árvore em novembro?",
+    "Quem é mais provável de reclamar do presente na frente de todo mundo?",
+    "Quem é mais provável de passar a virada dormindo?",
+    "Quem é mais provável de fazer promessa de Ano Novo e esquecer no dia 2?",
+    "Quem é mais provável de pular sete ondas e cair na quinta?",
+  ]),
 ];
 
 const n = make("eununca");
@@ -255,6 +271,20 @@ export const EU_NUNCA_PROMPTS: PromptItem[] = [
     "Eu nunca fiquei preso no trânsito por mais de três horas.",
     "Eu nunca perdi a chave de casa.",
   ]),
+  ...n("natal", [
+    "Eu nunca dei de presente algo que eu ganhei.",
+    "Eu nunca fingi que gostei do presente.",
+    "Eu nunca troquei o presente do amigo secreto.",
+    "Eu nunca acreditei no Papai Noel depois dos 8 anos.",
+    "Eu nunca tirei uva-passa do arroz.",
+    "Eu nunca dormi antes da meia-noite no Natal.",
+    "Eu nunca comprei presente na véspera.",
+    "Eu nunca briguei com alguém da família na ceia.",
+    "Eu nunca esqueci quem eu tinha tirado no amigo secreto.",
+    "Eu nunca vesti branco no Ano Novo só por superstição.",
+    "Eu nunca cumpri uma promessa de Ano Novo.",
+    "Eu nunca comi panetone no café da manhã de janeiro.",
+  ]),
 ];
 
 const c = make("complete");
@@ -359,6 +389,18 @@ export const COMPLETE_PROMPTS: PromptItem[] = [
     "A pior coisa para esquecer em casa antes de uma viagem: ___.",
     "Meu plano de fuga se a festa ficar chata: ___.",
   ]),
+  ...c("natal", [
+    "O pior presente de amigo secreto que alguém pode dar é ___.",
+    "Na ceia de Natal, o tio sempre fala ___.",
+    "Papai Noel atrasou este ano porque ___.",
+    "Minha promessa de Ano Novo que nunca vai acontecer: ___.",
+    "O que realmente tem dentro do panetone da minha família: ___.",
+    "A rena que ninguém conhece se chama ___.",
+    "Se o pavê falasse, ele diria ___.",
+    "A música que deveria substituir 'Então é Natal': ___.",
+    "No amigo secreto da firma eu ganhei ___.",
+    "Na virada do ano, em vez de pular sete ondas, eu ___.",
+  ]),
 ];
 
 /** Prendas para quem ficar em último. Leves, para todo mundo rir junto. */
@@ -394,4 +436,21 @@ export const DESENHA_WORDS: PromptItem[] = [
   ...d("lugares", ["Praia", "Castelo", "Igreja", "Farol", "Ilha", "Vulcão", "Pirâmide", "Montanha", "Cachoeira", "Deserto", "Estádio", "Hospital", "Escola", "Circo", "Zoológico", "Cemitério", "Fazenda", "Cinema", "Piscina", "Torre Eiffel", "Cristo Redentor", "Parque de diversões", "Aeroporto", "Barraca de camping", "Iglu"]),
   ...d("profissoes", ["Bombeiro", "Astronauta", "Pirata", "Palhaço", "Médico", "Cozinheiro", "Policial", "Pescador", "Mágico", "Dentista", "Pintor", "Jardineiro", "Detetive", "Carteiro", "Fazendeiro", "Cientista", "Rei", "Bailarina", "Mergulhador", "Super-herói"]),
   ...d("esportes", ["Futebol", "Basquete", "Natação", "Surfe", "Skate", "Boxe", "Tênis", "Vôlei", "Golfe", "Pesca", "Corrida", "Esqui", "Ciclismo", "Boliche", "Karatê", "Xadrez", "Arco e flecha", "Patinação", "Paraquedas", "Halterofilismo"]),
+  ...d("natal", [
+    "Árvore de Natal",
+    "Papai Noel",
+    "Rena",
+    "Boneco de neve",
+    "Presente",
+    "Panetone",
+    "Trenó",
+    "Estrela de Natal",
+    "Pisca-pisca",
+    "Meia de Natal",
+    "Gorro de Papai Noel",
+    "Fogos de artifício",
+    "Peru de Natal",
+    "Sino",
+    "Chaminé",
+  ]),
 ];

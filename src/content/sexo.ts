@@ -23,6 +23,7 @@ export const SEXO_THEMES: Theme[] = [
   { id: "sx-nostalgia", label: "Nostalgia" },
   { id: "sx-brasil", label: "Bem brasileiro" },
   { id: "sx-esporte", label: "Esporte e futebol" },
+  { id: "sx-natal", label: "Natal e Ano Novo" },
 ];
 
 const s = (theme: string, texts: string[]): PromptItem[] => texts.map((text, i) => ({ id: `sexo-${theme}-${i + 1}`, theme, text }));
@@ -261,5 +262,23 @@ export const SEXO_ITEMS: PromptItem[] = [
     "Assistir futebol com petisco",
     "Completar a primeira corrida de 5 km",
     "Gol de bicicleta na pelada",
+  ]),
+  ...s("sx-natal", [
+    "Ceia de Natal com a família toda",
+    "Panetone de chocolate",
+    "Pavê de bolacha",
+    "Rabanada quentinha",
+    "Peru de Natal suculento",
+    "Abrir presente no Natal",
+    "Ganhar exatamente o que pediu no amigo secreto",
+    "Sobra da ceia no dia 25",
+    "Árvore de Natal montada e piscando",
+    "Pular sete ondas na virada",
+    "Fogos à meia-noite do Ano Novo",
+    "Recesso de fim de ano",
+    "Chester com farofa",
+    "Salpicão (com uva-passa)",
+    "Dormir até meio-dia no dia 1º",
+    "Especial de Natal na TV",
   ]),
 ];

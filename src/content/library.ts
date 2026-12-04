@@ -55,6 +55,7 @@ export const THEMES: Theme[] = [
   ...LIMITE_THEMES.filter((t) => !["cultura-pop", "esportes"].includes(t.id)),
   // Temas da Mentira Sincera que ainda não existiam (ver ./mentira.ts).
   ...MENTIRA_THEMES.filter((t) => !TURMA_THEMES.some((x) => x.id === t.id)),
+  { id: "natal", label: "Natal e Ano Novo" },
   ...SEXO_THEMES,
 ];
 

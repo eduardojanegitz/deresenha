@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Piece } from "@/brand/Piece";
+import { SEASONS } from "@/brand/seasons";
 import { Signature } from "@/brand/Signature";
 import { GamePieceTable } from "./GamePieceTable";
 import { InstallApp } from "./InstallApp";
@@ -16,7 +17,12 @@ export default function Home() {
         <div className="grid content-start gap-6">
           <Signature className="block h-auto w-full max-w-[640px] cursor-pointer select-none" />
           <p className="max-w-[34ch] text-[clamp(18px,4.4vw,23px)] leading-[1.45] text-[var(--color-tinta-2)]">
-            Juntou a turma e ninguém sabe o que jogar? Escolhe um jogo, coloca os nomes e começa. Sem cadastro.
+            <span data-season-default="greeting">Juntou a turma e ninguém sabe o que jogar? Escolhe um jogo, coloca os nomes e começa. Sem cadastro.</span>
+            {SEASONS.filter((s) => s.greeting).map((s) => (
+              <span key={s.id} data-season-only={s.id}>
+                {s.greeting}
+              </span>
+            ))}
           </p>
           <div className="grid max-w-[560px] gap-2.5 sm:grid-cols-2">
             <Link href="/jogos" className="btn">

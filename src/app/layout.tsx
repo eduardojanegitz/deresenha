@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { M_PLUS_Rounded_1c, Onest } from "next/font/google";
+import { SeasonDecor } from "@/brand/SeasonDecor";
+import { seasonCss, seasonScript } from "@/brand/seasons";
 import { SoundProvider } from "@/ui/sound";
 import { TopBar } from "@/ui/TopBar";
 import "./globals.css";
@@ -23,13 +25,19 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${rounded.variable} ${onest.variable}`}>
+    // O script do tema põe `data-season` no <html> antes do React carregar (ver seasons.ts).
+    <html lang="pt-BR" className={`${rounded.variable} ${onest.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: seasonScript() }} />
+        <style dangerouslySetInnerHTML={{ __html: seasonCss() }} />
+      </head>
       {/* Extensões do navegador (ColorZilla, gerenciadores de senha, tradutores) põem atributos
           no <body> antes do React carregar. Isso só ignora os atributos do próprio body. */}
       <body suppressHydrationWarning>
         <SoundProvider>
           <TopBar />
           <main id="conteudo">{children}</main>
+          <SeasonDecor />
         </SoundProvider>
       </body>
     </html>

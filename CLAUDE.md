@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 115 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 120 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -59,26 +59,26 @@ Telefone sem fio desenhado, É sexo ou não é?.
 
 ## Pendências
 
-- Branch **`apelido-bigode`** (apelido de até 24 letras + bigode) pronto e testado, **ainda não juntado no master**.
 - Produção: o Eduardo ainda precisa rodar, com o banco de produção,
   `node --env-file=.env.production scripts/migrate.mjs` e `node --env-file=.env.production scripts/seed-content.ts`
   (perguntas novas do Quiz, Limite e pares do Infiltrado), e cadastrar na Vercel as chaves VAPID
   (`npm run push:keys`) para o aviso push.
 - Não abertos no navegador (só testados): telas de Eu Nunca, Complete a frase e Telefone sem fio desenhado.
 
-## Próximo pedido: tema natalino (com espaço para outros temas)
+## Temas sazonais (Natal pronto)
 
-O Eduardo quer o site com cara de Natal agora e poder trocar por outros temas no futuro
-(ex.: Carnaval, Festa Junina, Halloween). Plano combinado:
-
-1. **Sistema de temas sazonais** em um lugar só, por exemplo `src/brand/seasons.ts`: cada tema tem
-   `id`, nome, período em que liga sozinho (datas), sobreposição de cores (variáveis CSS),
-   enfeite das peças (ex.: gorro de Papai Noel) e decoração (ex.: neve caindo, pisca-pisca no topo).
-2. **Aplicação**: um atributo `data-season="natal"` no `<html>` (definido no `layout.tsx`, pela data,
-   com opção de forçar), e regras `[data-season="natal"] { ... }` no `globals.css` sobrescrevendo tokens.
-   Sem mexer nas telas dos jogos.
-3. **Natal**: paleta com vermelho e verde de Natal, neve leve (respeitando `prefers-reduced-motion`),
-   gorro de Papai Noel como enfeite automático/opcional das peças, textos de boas-vindas natalinos
-   na página inicial, e talvez temas de conteúdo natalinos (ex.: itens de "É sexo ou não é?" e Mímica de Natal).
-4. **Futuro**: para um tema novo, só adicionar uma entrada em `seasons.ts` e o bloco de CSS correspondente.
-   Opcional: chave no painel admin ou variável de ambiente para forçar um tema.
+- Tudo num lugar só: `src/brand/seasons.ts` (lista `SEASONS`). Cada tema tem período em que liga
+  sozinho, cores (variáveis CSS), `themeColor`, enfeite automático das peças (`hat`, ex.: gorro),
+  coisas caindo (`fall`: neve/confete), luzinhas no topo (`lights`) e frase de boas-vindas (`greeting`).
+- Um script inline no `layout.tsx` põe `data-season` no `<html>` antes da página aparecer, pelo relógio
+  de quem abre. O CSS de cada tema é gerado por `seasonCss()`; neve e luzinhas ficam em
+  `src/brand/SeasonDecor.tsx` + estilos `.season-*` no `globals.css`.
+- Elementos só do tema usam `data-season-only="<id>"` (embrulhos sem classe de display); o que o tema
+  substitui usa `data-season-default="greeting" | "hat"`.
+- Forçar: `?tema=natal` (fica guardado no aparelho), `?tema=nenhum` desliga, `?tema=auto` volta à data;
+  ou `NEXT_PUBLIC_SEASON` na Vercel para todo mundo.
+- Natal: 1/dez a 6/jan, botões vermelhos, tom escuro verde-pinheiro, neve, pisca-pisca, gorro.
+  Conteúdo: tema "Natal e Ano Novo" (`natal`) em Quem é mais provável?, Eu Nunca, Complete a frase e
+  Desenha Aí, e `sx-natal` no É sexo ou não é?.
+- Tema novo (Carnaval, Festa Junina...): nova entrada em `SEASONS`; se precisar de enfeite novo,
+  um caso em `Hat` no `Piece.tsx` e em `SeasonHat`/`HAT_NAME`.

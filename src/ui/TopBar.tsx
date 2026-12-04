@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Monogram } from "@/brand/Monogram";
+import { SeasonLights } from "@/brand/SeasonDecor";
 import { IconBack, IconSound } from "./Icons";
 import { useSound } from "./sound";
 // Carregado em toda página para guardar o aviso de instalação do Chrome assim que ele vier.
@@ -48,6 +49,7 @@ export function TopBar() {
           <IconSound muted={muted} />
         </button>
       </nav>
+      <SeasonLights />
     </header>
   );
 }

@@ -1,4 +1,5 @@
 import type { Accessory, PieceKind } from "@/engine/core";
+import { SEASONS, type SeasonHat } from "./seasons";
 
 export type Mood = "neutral" | "happy" | "wow" | "sus" | "sad" | "sleep";
 
@@ -134,6 +135,23 @@ function Extra({ kind, accessory }: { kind: PieceKind; accessory: Accessory }) {
   }
 }
 
+/** Enfeite dos temas sazonais (o gorro do Natal), usado quando a peça não tem enfeite próprio. */
+function Hat({ kind, hat }: { kind: PieceKind; hat: SeasonHat }) {
+  const top = TOP[kind];
+  const ink = "var(--color-tinta)";
+  switch (hat) {
+    case "gorro":
+      // Gorro de Papai Noel: ponta caída para o lado, pompom e barra branca.
+      return (
+        <g transform={`rotate(-8 32 ${top})`} stroke={ink} strokeWidth={1.7} strokeLinejoin="round">
+          <path d={`M20.5 ${top + 1}C21 ${top - 13} 33 ${top - 21} 46 ${top - 12}C43.5 ${top - 9.5} 42.5 ${top - 5} 43.5 ${top + 1}Z`} fill="#d93a36" />
+          <circle cx={47} cy={top - 12} r={3.6} fill="#fff" />
+          <rect x={18.5} y={top - 2} width={27} height={6.5} rx={3.25} fill="#fff" />
+        </g>
+      );
+  }
+}
+
 /** Uma peça: forma sólida com espessura colorida e um rosto. Puramente decorativa. */
 export function Piece({
   kind,
@@ -169,7 +187,15 @@ export function Piece({
         <Shape kind={kind} />
       </g>
       <Face x={p.face[0]} y={p.face[1]} mood={mood} />
-      {accessory && <Extra kind={kind} accessory={accessory} />}
+      {accessory ? (
+        <Extra kind={kind} accessory={accessory} />
+      ) : (
+        SEASONS.filter((s) => s.hat).map((s) => (
+          <g key={s.id} data-season-only={s.id}>
+            <Hat kind={kind} hat={s.hat!} />
+          </g>
+        ))
+      )}
     </svg>
   );
 }

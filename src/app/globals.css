@@ -333,3 +333,88 @@
 html[data-embed] [data-topbar] {
   display: none;
 }
+
+/* ---------- temas sazonais (ver src/brand/seasons.ts) ---------- */
+/* Coisas caindo pela tela: neve no Natal, confete num tema futuro. */
+.season-fall {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.season-flake,
+.season-confetti {
+  position: absolute;
+  top: -12px;
+  display: block;
+  animation: season-fall linear infinite;
+  will-change: transform;
+}
+.season-flake {
+  border-radius: 50%;
+  /* Brilho azulado e borda macia para o floco branco aparecer também no fundo claro. */
+  box-shadow: 0 0 4px 1px rgba(110, 160, 210, 0.45);
+  filter: blur(0.4px);
+}
+.season-confetti {
+  border-radius: 2px;
+}
+@keyframes season-fall {
+  0% {
+    transform: translate3d(0, -2vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--sway, 0px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0) rotate(360deg);
+  }
+}
+
+/* Luzinhas penduradas embaixo da barra do topo. */
+.season-lights {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -14px;
+  height: 22px;
+  pointer-events: none;
+}
+.season-bulb {
+  position: absolute;
+  top: 8px;
+  width: 7px;
+  height: 10px;
+  margin-left: -3.5px;
+  border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%;
+  box-shadow: 0 0 7px 1px currentColor;
+  animation: season-blink 1.8s ease-in-out infinite;
+}
+.season-bulb::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 1.5px;
+  width: 4px;
+  height: 3.5px;
+  border-radius: 1px;
+  background: #2f4a3c;
+}
+@keyframes season-blink {
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 8px 1px currentColor;
+  }
+  50% {
+    filter: brightness(0.62) saturate(0.8);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-fall {
+    display: none;
+  }
+}

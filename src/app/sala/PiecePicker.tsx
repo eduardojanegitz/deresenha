@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { ACCESSORY_NAME, Piece, PIECES } from "@/brand/Piece";
+import { HAT_NAME, SEASONS } from "@/brand/seasons";
 import { PICKABLE_ACCESSORIES, PIECE_KINDS, type Accessory, type PieceKind } from "@/engine/core";
 
 /**
@@ -86,7 +87,19 @@ export function PiecePicker({
                   className={`grid place-items-center gap-0.5 rounded-[16px] border-[2.5px] px-0.5 py-1.5 text-[11.5px] font-bold transition-transform active:scale-95 ${on ? "border-[var(--color-tinta)] bg-white text-[var(--color-tinta)]" : "border-[var(--line)] bg-[var(--card)] text-[var(--fg-2)]"}`}
                 >
                   <Piece kind={value} size={34} accessory={a} />
-                  {a ? ACCESSORY_NAME[a].split(" ")[0] : "Nenhum"}
+                  {a ? (
+                    ACCESSORY_NAME[a].split(" ")[0]
+                  ) : (
+                    // No Natal, "sem enfeite" mostra o gorro do tema.
+                    <span>
+                      <span data-season-default="hat">Nenhum</span>
+                      {SEASONS.filter((s) => s.hat).map((s) => (
+                        <span key={s.id} data-season-only={s.id}>
+                          {HAT_NAME[s.hat!]}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </button>
               );
             })}
