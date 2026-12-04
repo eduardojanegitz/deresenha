@@ -263,7 +263,7 @@ export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece:
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   assertRule(s.status === "lobby", "started", "A partida já começou. Peça para quem comanda voltar ao lobby para você entrar.");
   const nick = normalizeNickname(p.nickname);
-  assertRule(nick.length >= 1 && nick.length <= 16, "nickname", "O apelido precisa ter de 1 a 16 letras.");
+  assertRule(nick.length >= 1 && nick.length <= 24, "nickname", "O apelido precisa ter de 1 a 24 letras.");
   assertRule(activePlayers(s).length < MAX_ROOM_PLAYERS, "full", `A sala está cheia (máximo de ${MAX_ROOM_PLAYERS}).`);
   const same = activePlayers(s).find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
   assertRule(!same, "nickname-taken", `Já tem alguém chamado ${same?.nickname} na sala. Escolha outro apelido.`);

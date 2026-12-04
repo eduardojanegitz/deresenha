@@ -720,3 +720,13 @@ describe("É sexo ou não é? em sala", () => {
     expect(st(s).judged.map((j) => j.verdict)).toEqual(["sexo", "empate", "nao"]);
   });
 });
+
+describe("apelido e enfeites", () => {
+  it("aceita apelido de até 24 letras e bigode como enfeite", () => {
+    let s = lobby(1);
+    s = joinRoom(s, { id: "z", nickname: "Maria Eduarda Fernandes", piece: "estrela", accessory: "bigode" }, clock);
+    expect(s.players.find((p) => p.id === "z")?.nickname).toBe("Maria Eduarda Fernandes");
+    expect(s.players.find((p) => p.id === "z")?.accessory).toBe("bigode");
+    expect(() => joinRoom(s, { id: "y", nickname: "x".repeat(25), piece: "pino" }, clock)).toThrow(/1 a 24 letras/);
+  });
+});

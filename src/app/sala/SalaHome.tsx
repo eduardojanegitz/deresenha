@@ -84,7 +84,7 @@ export function SalaHome() {
         </div>
         <label className="grid gap-2">
           <span className="label">Seu apelido</span>
-          <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={16} autoComplete="nickname" placeholder="Como a turma te chama" />
+          <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={24} autoComplete="nickname" placeholder="Como a turma te chama" />
         </label>
         <PiecePicker value={piece} onChange={setPiece} accessory={accessory} onAccessory={setAccessory} />
         <p role="alert" className="text-[15px] font-semibold text-[var(--color-erro)] empty:hidden">

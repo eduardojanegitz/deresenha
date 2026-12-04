@@ -34,7 +34,7 @@ export const toPlayers = (names: string[]): Player[] => names.map((name, i) => (
 
 export function validateName(name: string, existing: string[]): string | null {
   if (!name) return "Escreva um nome antes de adicionar.";
-  if (name.length > 16) return "Use até 16 letras.";
+  if (name.length > 24) return "Use até 24 letras.";
   if (existing.some((n) => n.toLowerCase() === name.toLowerCase())) return `Já tem alguém chamado ${name}. Use um apelido diferente.`;
   if (existing.length >= MAX_PLAYERS) return `O limite é de ${MAX_PLAYERS} pessoas por partida.`;
   return null;
@@ -74,7 +74,7 @@ export function PlayersEditor({ names, onChange, min }: { names: string[]; onCha
         <label className="sr-only" htmlFor={`${id}-i`}>
           Nome de quem joga
         </label>
-        <input id={`${id}-i`} className="input w-full min-w-0 flex-1" size={1} maxLength={16} autoComplete="off" placeholder="Nome de quem joga" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={full} />
+        <input id={`${id}-i`} className="input w-full min-w-0 flex-1" size={1} maxLength={24} autoComplete="off" placeholder="Nome de quem joga" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={full} />
         <button className="btn btn-ghost btn-small" type="submit" disabled={full}>
           Adicionar
         </button>

@@ -11,8 +11,8 @@ export type Rng = () => number;
 export type PieceKind = "bolota" | "tijolo" | "pino" | "meialua" | "capsula" | "estrela";
 export const PIECE_KINDS: readonly PieceKind[] = ["bolota", "tijolo", "pino", "meialua", "capsula", "estrela"];
 /** Enfeite da peça. A coroa não se escolhe: é de quem lidera o placar da noite. */
-export type Accessory = "oculos" | "chapeu" | "laco" | "coroa";
-export const PICKABLE_ACCESSORIES: readonly Accessory[] = ["oculos", "chapeu", "laco"];
+export type Accessory = "oculos" | "chapeu" | "laco" | "bigode" | "coroa";
+export const PICKABLE_ACCESSORIES: readonly Accessory[] = ["oculos", "chapeu", "laco", "bigode"];
 
 export interface Player {
   id: string;

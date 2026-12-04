@@ -70,7 +70,7 @@ export function PiecePicker({
           <span className="label" id="enfeite-l">
             Enfeite
           </span>
-          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="enfeite-l">
+          <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-labelledby="enfeite-l">
             {([null, ...PICKABLE_ACCESSORIES] as (Accessory | null)[]).map((a) => {
               const on = accessory === a;
               return (
@@ -83,7 +83,7 @@ export function PiecePicker({
                     onAccessory(a);
                     setHops((n) => n + 1);
                   }}
-                  className={`grid place-items-center gap-0.5 rounded-[16px] border-[2.5px] px-1 py-1.5 text-[12.5px] font-bold transition-transform active:scale-95 ${on ? "border-[var(--color-tinta)] bg-white text-[var(--color-tinta)]" : "border-[var(--line)] bg-[var(--card)] text-[var(--fg-2)]"}`}
+                  className={`grid place-items-center gap-0.5 rounded-[16px] border-[2.5px] px-0.5 py-1.5 text-[11.5px] font-bold transition-transform active:scale-95 ${on ? "border-[var(--color-tinta)] bg-white text-[var(--color-tinta)]" : "border-[var(--line)] bg-[var(--card)] text-[var(--fg-2)]"}`}
                 >
                   <Piece kind={value} size={34} accessory={a} />
                   {a ? ACCESSORY_NAME[a].split(" ")[0] : "Nenhum"}

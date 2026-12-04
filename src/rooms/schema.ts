@@ -13,9 +13,9 @@ export const codeSchema = z
   .refine((c) => c.length === CODE_LENGTH && [...c].every((ch) => CODE_ALPHABET.includes(ch)), "Código inválido. São 4 letras e números.");
 
 export const pieceSchema = z.enum(PIECE_KINDS as unknown as [string, ...string[]]);
-export const nicknameSchema = z.string().trim().min(1, "Escolha um apelido.").max(16, "Use até 16 letras.");
+export const nicknameSchema = z.string().trim().min(1, "Escolha um apelido.").max(24, "Use até 24 letras.");
 
-export const accessorySchema = z.enum(["oculos", "chapeu", "laco"]).nullable().optional();
+export const accessorySchema = z.enum(["oculos", "chapeu", "laco", "bigode"]).nullable().optional();
 export const createRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema, accessory: accessorySchema, game: z.literal("nota").default("nota") });
 export const joinRoomBody = z.object({ nickname: nicknameSchema, piece: pieceSchema, accessory: accessorySchema });
 

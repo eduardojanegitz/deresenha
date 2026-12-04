@@ -89,7 +89,7 @@ function Face({ x, y, mood }: { x: number; y: number; mood: Mood }) {
 /** Topo de cada forma (y), para chapéu, coroa e laço ficarem em cima da cabeça. */
 const TOP: Record<PieceKind, number> = { bolota: 5, tijolo: 7, pino: 6, meialua: 24, capsula: 4, estrela: 5 };
 
-export const ACCESSORY_NAME: Record<Accessory, string> = { oculos: "Óculos", chapeu: "Chapéu de festa", laco: "Laço", coroa: "Coroa" };
+export const ACCESSORY_NAME: Record<Accessory, string> = { oculos: "Óculos", chapeu: "Chapéu de festa", laco: "Laço", bigode: "Bigode", coroa: "Coroa" };
 
 function Extra({ kind, accessory }: { kind: PieceKind; accessory: Accessory }) {
   const [fx, fy] = PIECES[kind].face;
@@ -119,6 +119,15 @@ function Extra({ kind, accessory }: { kind: PieceKind; accessory: Accessory }) {
           <path d="M0 0L9 -6L9 6Z" />
           <circle r={2.8} fill="var(--color-chiclete-d)" />
         </g>
+      );
+    case "bigode":
+      // Bigodão de vilão de novela: duas voltas que sobem nas pontas, logo acima da boca.
+      return (
+        <path
+          d={`M${fx} ${fy + 2.6}c-2.2-2.6-6-3-8.4-1.2-1.6 1.2-2.9 1.4-4.2.4 0.6 3.4 3.6 4.9 6.8 3.9 2.4-.8 4.2-2 5.8-3.1 1.6 1.1 3.4 2.3 5.8 3.1 3.2 1 6.2-.5 6.8-3.9-1.3 1-2.6.8-4.2-.4-2.4-1.8-6.2-1.4-8.4 1.2z`}
+          fill="var(--color-tinta)"
+          transform={`translate(${fx} ${fy + 3}) scale(1.35) translate(${-fx} ${-(fy + 3)})`}
+        />
       );
     case "coroa":
       return <path d={`M21 ${top + 2}V${top - 9}L26.5 ${top - 3.5}L32 ${top - 12}L37.5 ${top - 3.5}L43 ${top - 9}V${top + 2}Z`} fill="var(--color-gema)" stroke={ink} strokeWidth={1.8} strokeLinejoin="round" />;
