@@ -16,6 +16,7 @@ import { ErrorNote, PhaseStage, Podium, Progress, PromptCard, Scoreboard, useTon
 import { useSound } from "@/ui/sound";
 import { DesenhaRoom, TelefoneRoom } from "./DrawRooms";
 import { BombaRoom, ConcordoRoom, EmojiRoom, FakeFatoRoom } from "./FestaRooms";
+import { PensaRoom, TabuRoom, VerdadeRoom } from "./JogosRooms";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
 
@@ -64,6 +65,19 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
   bomba: { name: "Bomba-relógio", piece: "bolota", roundsLabel: "Bombas", min: 3, max: 10, noThemes: true, summary: (c) => `${c.rounds} bombas, não deixe explodir na sua mão` },
   fakefato: { name: "Fake ou fato", piece: "tijolo", roundsLabel: "Curiosidades", min: 5, max: 25, noThemes: true, summary: (c) => `${c.rounds} curiosidades, descubra o que é verdade` },
   concordo: { name: "Concordo ou discordo", piece: "capsula", roundsLabel: "Frases", min: 3, max: 20, summary: (c) => `${c.rounds} frases, adivinhe quantos concordam` },
+  pensa: { name: "Pensou igual", piece: "pino", roundsLabel: "Pedidos", min: 3, max: 20, summary: (c) => `${c.rounds} pedidos, pontua quem escrever igual à turma` },
+  tabu: {
+    name: "Palavra proibida",
+    piece: "meialua",
+    roundsLabel: "Vezes que cada um descreve",
+    min: 1,
+    max: 3,
+    noThemes: true,
+    seconds: [45, 60, 90],
+    secondsLabel: "Tempo por vez",
+    summary: (c) => `cada um descreve ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds} s por vez`,
+  },
+  verdade: { name: "Verdade ou desafio", piece: "estrela", roundsLabel: "Vezes de cada um", min: 1, max: 5, summary: (c) => `cada um joga ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, desafio vale o dobro` },
 };
 
 type Act = { type: string } & Record<string, unknown>;
@@ -734,6 +748,9 @@ export function ExtraRoom({ view, room }: Common) {
   if (g === "emoji") return <EmojiRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "bomba") return <BombaRoom view={view} room={room} />;
   if (g === "fakefato") return <FakeFatoRoom view={view} room={room} />;
+  if (g === "pensa") return <PensaRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "tabu") return <TabuRoom view={view} room={room} />;
+  if (g === "verdade") return <VerdadeRoom view={view} room={room} />;
   if (g === "concordo") return <ConcordoRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;

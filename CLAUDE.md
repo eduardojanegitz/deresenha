@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 139 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 149 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -35,7 +35,9 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - `src/engine/*`: motores puros `create/reduce/viewFor` de cada jogo (testáveis sem tela).
 - Telas dos jogos extras: `ExtraRooms.tsx` (registro `EXTRA_UI` com nome, peça, rodadas, tempo e rótulos),
   `DrawRooms.tsx`, `MoreRooms.tsx` (Stop, Quem disse isso?, Dicionário maluco, Termômetro) e
-  `FestaRooms.tsx` (Emoji Charada, Bomba-relógio, Fake ou fato, Concordo ou discordo).
+  `FestaRooms.tsx` (Emoji Charada, Bomba-relógio, Fake ou fato, Concordo ou discordo) e `JogosRooms.tsx`
+  (Pensou igual, Palavra proibida, Verdade ou desafio). `defaultThemes` no `ExtraDef` escolhe os temas
+  que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado).
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
@@ -44,16 +46,16 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,
-  `mentira.ts`, `sala.ts`, `sala-mais.ts`, `sala-festa.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
+  `mentira.ts`, `sala.ts`, `sala-mais.ts`, `sala-festa.ts`, `sala-jogos.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
   os jogos só de sala (Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí, É sexo ou não é?,
   Stop, Quem disse isso?, Dicionário maluco, Termômetro, Emoji Charada, Bomba-relógio, Fake ou fato,
-  Concordo ou discordo) usam só o conteúdo embutido.
+  Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio) usam só o conteúdo embutido.
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (23)
+## Jogos prontos (26)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
@@ -63,7 +65,9 @@ Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha, com STOP e 3 s 
 Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez),
 Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora secreta de 20 a 45 s; o prazo
 não toca tique-taque), Fake ou fato (o tema é só o assunto, para não entregar a resposta), Concordo ou discordo
-(só o total de quem concorda aparece, nunca quem votou o quê).
+(só o total de quem concorda aparece, nunca quem votou o quê), Pensou igual (pontua quem escreve igual à
+turma), Palavra proibida (Tabu: só quem descreve vê a carta, toca no nome de quem acertou),
+Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado).
 
 ## Pendências
 

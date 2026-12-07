@@ -19,6 +19,7 @@ import { INFILTRADO_EXTRA } from "./infiltrado.ts";
 import { QUIZ_MAIS } from "./quiz-mais.ts";
 import { QUIZ_MAIS_2 } from "./quiz-mais-2.ts";
 import { MENTIRA, MENTIRA_THEMES } from "./mentira.ts";
+import { VD_THEMES } from "./sala-jogos.ts";
 import { SEXO_THEMES } from "./sexo.ts";
 import { TURMA_MIMICA, TURMA_NOTA_AVALIACAO, TURMA_NOTA_SECRETA, TURMA_QUEM, TURMA_THEMES } from "./turma.ts";
 
@@ -57,6 +58,7 @@ export const THEMES: Theme[] = [
   ...MENTIRA_THEMES.filter((t) => !TURMA_THEMES.some((x) => x.id === t.id)),
   { id: "natal", label: "Natal e Ano Novo" },
   ...SEXO_THEMES,
+  ...VD_THEMES,
 ];
 
 const extraLabels = new Map<string, string>();

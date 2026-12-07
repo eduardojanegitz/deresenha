@@ -21,7 +21,7 @@ const entriesOf = (players: Player[], scores: Record<string, number>) => players
 const linkBtn = "py-2 text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4";
 
 /** Formulário de uma resposta curta, com "trocar minha resposta" depois de mandar. */
-function WriteBox({ mine, label, placeholder, max, onSend, pending }: { mine: string | null; label: string; placeholder: string; max: number; onSend: (t: string) => Promise<boolean>; pending: boolean }) {
+export function WriteBox({ mine, label, placeholder, max, onSend, pending }: { mine: string | null; label: string; placeholder: string; max: number; onSend: (t: string) => Promise<boolean>; pending: boolean }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(true);
   const { play } = useSound();

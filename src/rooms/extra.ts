@@ -7,7 +7,11 @@ import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, de
 import { strokesSchema } from "@/engine/draw";
 import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS } from "@/content/sala-mais";
 import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/sala-festa";
+import { PENSA_PROMPTS, TABU_CARDS, VD_CARDS } from "@/content/sala-jogos";
 import { SEXO_ITEMS } from "@/content/sexo";
+import { createPensa, DEFAULT_PENSA_CONFIG, PENSA_MIN, reducePensa, viewPensaFor, type PensaState } from "@/engine/pensa";
+import { createTabu, DEFAULT_TABU_CONFIG, reduceTabu, TABU_MIN, TABU_SECONDS, viewTabuFor, type TabuState } from "@/engine/tabu";
+import { closeVerdade, createVerdade, DEFAULT_VERDADE_CONFIG, reduceVerdade, VERDADE_MIN, verdadeAllVoted, viewVerdadeFor, type VerdadeState } from "@/engine/verdade";
 import { BOMBA_MIN, createBomba, DEFAULT_BOMBA_CONFIG, reduceBomba, viewBombaFor, type BombaState } from "@/engine/bomba";
 import { CONCORDO_MIN, createConcordo, DEFAULT_CONCORDO_CONFIG, reduceConcordo, viewConcordoFor, type ConcordoState } from "@/engine/concordo";
 import { createEmoji, DEFAULT_EMOJI_CONFIG, EMOJI_MIN, EMOJI_SECONDS, reduceEmoji, viewEmojiFor, type EmojiState } from "@/engine/emoji";
@@ -25,8 +29,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -51,6 +55,8 @@ export interface ExtraDef<S extends ExtraState = ExtraState> {
   /** Confere e completa a configuração; lança RuleError com mensagem amigável. */
   config(c: ExtraConfig): ExtraConfig;
   themes: string[];
+  /** Temas que já vêm marcados numa sala nova (padrão: todos). */
+  defaultThemes?: string[];
   create(config: ExtraConfig, players: Player[], ctx: ExtraCtx): S;
   act(s: S, a: ExtraAction, ctx: ExtraCtx): S;
   /** Avanços automáticos (todo mundo respondeu, alguém saiu...). */
@@ -573,6 +579,122 @@ const concordo: ExtraDef<ConcordoState> = {
   },
 };
 
+/* ---------- Pensou igual ---------- */
+
+const pensaPool = (ctx: ExtraCtx) => promptsFor(PENSA_PROMPTS, ctx);
+const pensa: ExtraDef<PensaState> = {
+  min: PENSA_MIN,
+  defaults: { ...DEFAULT_PENSA_CONFIG },
+  config: roundsConfig(3, 20, "pedidos"),
+  themes: themesOf(PENSA_PROMPTS),
+  create: (c, players, ctx) => createPensa({ rounds: Number(c.rounds) }, players, pensaPool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["write", "reveal", "swap", "next"]), text: z.string().max(80).optional() }), raw);
+    if (a.type === "write") return reducePensa(s, { type: "write", playerId: ctx.actorId, text: a.text ?? "" }, pensaPool(ctx), ctx.rng);
+    hostOnly(ctx);
+    return reducePensa(s, { type: a.type }, pensaPool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase !== "write" || Object.keys(s.answers).length < 2) return s;
+    const pending = s.players.filter((p) => s.answers[p.id] === undefined && !ctx.absent.has(p.id));
+    return pending.length === 0 ? reducePensa(s, { type: "reveal" }, pensaPool(ctx), ctx.rng) : s;
+  },
+  view: (s, viewer) => viewPensaFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "pensou" : "pensaram"} igual à turma no Pensou igual.` : null;
+  },
+};
+
+/* ---------- Palavra proibida ---------- */
+
+const tabu: ExtraDef<TabuState> = {
+  min: TABU_MIN,
+  defaults: { ...DEFAULT_TABU_CONFIG },
+  config(c) {
+    const rounds = c.rounds;
+    const seconds = c.seconds;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= 3, "rounds", "Cada um descreve de 1 a 3 vezes.");
+    assertRule(typeof seconds === "number" && TABU_SECONDS.includes(seconds), "seconds", "Tempo por vez inválido.");
+    return { rounds, seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createTabu({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, TABU_CARDS, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["start", "hit", "skip", "buzz", "next", "pass-turn"]), guesserId: z.string().max(64).optional() }), raw);
+    const absent = [...ctx.absent];
+    if (a.type === "buzz") {
+      assertRule(s.deadline !== null && ctx.now <= s.deadline + 1000, "phase", "O tempo acabou.");
+      return reduceTabu(s, { type: "buzz", playerId: ctx.actorId }, TABU_CARDS, ctx.rng);
+    }
+    if (a.type === "start") {
+      assertRule(ctx.actorId === s.describerId || ctx.isHost, "forbidden", "Só quem vai descrever começa.");
+      return reduceTabu(s, { type: "start", now: ctx.now }, TABU_CARDS, ctx.rng);
+    }
+    if (a.type === "hit" || a.type === "skip") {
+      assertRule(ctx.actorId === s.describerId, "forbidden", "Só quem está descrevendo marca.");
+      assertRule(s.deadline !== null && ctx.now <= s.deadline + 1000, "phase", "O tempo acabou.");
+      return reduceTabu(s, a.type === "hit" ? { type: "hit", guesserId: a.guesserId ?? "" } : { type: "skip" }, TABU_CARDS, ctx.rng);
+    }
+    hostOnly(ctx);
+    if (a.type === "pass-turn") return reduceTabu(s, { type: "pass-turn", absent }, TABU_CARDS, ctx.rng);
+    return reduceTabu(s, { type: "next", absent }, TABU_CARDS, ctx.rng);
+  },
+  auto(s, ctx) {
+    // Quem ia descrever saiu antes de começar: passa a vez.
+    if (s.phase === "ready" && ctx.absent.has(s.describerId)) return reduceTabu(s, { type: "pass-turn", absent: [...ctx.absent] }, TABU_CARDS, ctx.rng);
+    return s;
+  },
+  view: (s, viewer) => viewTabuFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "play" ? s.deadline : null),
+  timeUp: (s) => reduceTabu(s, { type: "time-up" }, TABU_CARDS, () => 0),
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "mandou" : "mandaram"} bem na Palavra proibida.` : null;
+  },
+};
+
+/* ---------- Verdade ou desafio ---------- */
+
+const verdadePool = (ctx: ExtraCtx) => {
+  const chosen = VD_CARDS.filter((c) => ctx.themes.includes(c.theme));
+  return chosen.some((c) => c.kind === "verdade") && chosen.some((c) => c.kind === "desafio") ? chosen : VD_CARDS.filter((c) => c.theme === "vd-leve");
+};
+const verdade: ExtraDef<VerdadeState> = {
+  min: VERDADE_MIN,
+  defaults: { ...DEFAULT_VERDADE_CONFIG },
+  config: roundsConfig(1, 5, "vezes"),
+  themes: ["vd-leve", "vd-ousado"],
+  defaultThemes: ["vd-leve"],
+  create: (c, players, ctx) => createVerdade({ rounds: Number(c.rounds) }, players, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["choose", "swap", "vote", "close", "next", "pass-turn"]), kind: z.enum(["verdade", "desafio"]).optional(), ok: z.boolean().optional() }), raw);
+    const absent = [...ctx.absent];
+    if (a.type === "vote") return reduceVerdade(s, { type: "vote", playerId: ctx.actorId, ok: !!a.ok }, verdadePool(ctx), ctx.rng);
+    if (a.type === "choose" || a.type === "swap") {
+      assertRule(ctx.actorId === s.playerId || ctx.isHost, "forbidden", "Só quem está na vez escolhe.");
+      return reduceVerdade(s, a.type === "choose" ? { type: "choose", kind: a.kind ?? "verdade" } : { type: "swap" }, verdadePool(ctx), ctx.rng);
+    }
+    hostOnly(ctx);
+    if (a.type === "close") return reduceVerdade(s, { type: "close" }, verdadePool(ctx), ctx.rng);
+    if (a.type === "pass-turn") return reduceVerdade(s, { type: "pass-turn", absent }, verdadePool(ctx), ctx.rng);
+    return reduceVerdade(s, { type: "next", absent }, verdadePool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    if (verdadeAllVoted(s, ctx.absent)) return closeVerdade(s);
+    if (s.phase === "choose" && ctx.absent.has(s.playerId)) return reduceVerdade(s, { type: "pass-turn", absent: [...ctx.absent] }, verdadePool(ctx), ctx.rng);
+    return s;
+  },
+  view: (s, viewer) => viewVerdadeFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} não ${top.length === 1 ? "amarelou" : "amarelaram"} no Verdade ou desafio.` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -588,10 +710,15 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   bomba: bomba as unknown as ExtraDef,
   fakefato: fakefato as unknown as ExtraDef,
   concordo: concordo as unknown as ExtraDef,
+  pensa: pensa as unknown as ExtraDef,
+  tabu: tabu as unknown as ExtraDef,
+  verdade: verdade as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;
 export const EXTRA_THEMES = Object.fromEntries(EXTRA_GAMES.map((g) => [g, EXTRA[g].themes])) as Record<ExtraGame, string[]>;
+/** Temas marcados quando a sala é criada (o "Ousado" do Verdade ou desafio começa desligado). */
+export const EXTRA_DEFAULT_THEMES = Object.fromEntries(EXTRA_GAMES.map((g) => [g, EXTRA[g].defaultThemes ?? EXTRA[g].themes])) as Record<ExtraGame, string[]>;
 
 /** Ações de jogo dos jogos extras: o formato fino é conferido por cada jogo. */
 export const extraActionSchema = z.object({ type: z.string().min(1).max(30) }).passthrough();

@@ -34,7 +34,7 @@ import {
   type QuemSalaView,
 } from "@/engine/quem-sala";
 import { PENALTIES } from "@/content/sala";
-import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_GAMES, EXTRA_THEMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
+import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, viewPrefereFor, type PrefereConfig, type PrefereState, type PrefereView } from "@/engine/prefere";
@@ -255,7 +255,7 @@ export const withDefaults = (s: RoomState): RoomState =>
           quem: s.config.quem ?? { ...DEFAULT_QUEM_SALA_CONFIG },
           extra: Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.config.extra?.[g] ?? { ...EXTRA_DEFAULT_CONFIG[g] }])),
         },
-        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [], ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.themes[g] ?? [...EXTRA_THEMES[g]]])) },
+        themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [], ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.themes[g] ?? [...EXTRA_DEFAULT_THEMES[g]]])) },
       };
 
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */

@@ -96,7 +96,7 @@ export default function Home() {
 
       <nav className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Atalhos">
         {[
-          { href: "/jogos", title: "Todos os jogos", text: "Vinte e três jogos prontos, da Mímica à Bomba-relógio.", piece: "pino" as const },
+          { href: "/jogos", title: "Todos os jogos", text: "Vinte e seis jogos prontos, da Mímica ao Verdade ou desafio.", piece: "pino" as const },
           { href: "/temas", title: "Meus temas", text: "Desafios com as histórias da sua turma.", piece: "bolota" as const },
           { href: "/historico", title: "Histórico", text: "Partidas e quem mais ganhou neste aparelho.", piece: "tijolo" as const },
         ].map((l) => (
