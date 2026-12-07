@@ -4,7 +4,7 @@
  * status de publicação e idioma. O motor só recebe desafios publicados.
  */
 
-export type GameId = "nota" | "mimica" | "infiltrado" | "ranking" | "quem-sou-eu" | "voce-prefere" | "quiz" | "limite" | "mentira" | "musica" | "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco";
+export type GameId = "nota" | "mimica" | "infiltrado" | "ranking" | "quem-sou-eu" | "voce-prefere" | "quiz" | "limite" | "mentira" | "musica" | "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "digita";
 export type Difficulty = "facil" | "medio" | "dificil";
 export type PublishStatus = "published" | "draft" | "archived";
 

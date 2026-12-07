@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 167 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 184 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -39,6 +39,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   (Pensou igual, Palavra proibida, Verdade ou desafio). `defaultThemes` no `ExtraDef` escolhe os temas
   que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado). O Truco tem tela própria (no computador, a partir de 1024 px, a mesa fica grande à esquerda e placar, mão e botões à direita),
   `TrucoRoom.tsx`, e `EXTRA_UI.options` cria escolhas extras no lobby (Paulista ou Mineiro).
+  Duelo de guitarra e Corrida de digitação ficam em `RitmoRooms.tsx` (motores `guitarra.ts` e `digita.ts`,
+  conteúdo em `sala-ritmo.ts`): o próprio aparelho julga a jogada e manda o placar parcial a cada segundo;
+  o servidor só confere se os números são possíveis. Laços com `setInterval` usam ação e relógio em `ref`
+  (`useGame`), porque `room` e `game` mudam a cada desenho da tela e reiniciariam os temporizadores.
+  A largura extra no computador fica no mapa `WIDE` do `RoomScreen.tsx`.
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
@@ -50,13 +55,14 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `mentira.ts`, `sala.ts`, `sala-mais.ts`, `sala-festa.ts`, `sala-jogos.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
   os jogos só de sala (Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí, É sexo ou não é?,
   Stop, Quem disse isso?, Dicionário maluco, Termômetro, Emoji Charada, Bomba-relógio, Fake ou fato,
-  Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio) usam só o conteúdo embutido.
+  Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio, Duelo de guitarra, Corrida de digitação)
+  usam só o conteúdo embutido.
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (27)
+## Jogos prontos (29)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
@@ -71,7 +77,11 @@ turma), Palavra proibida (Tabu: só quem descreve vê a carta, toca no nome de q
 Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista com vira ou Mineiro;
 1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
 parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
-os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu).
+os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu),
+Duelo de guitarra (notas caindo em 4 trilhas, teclas D F J K no computador; X1 "quem ganha fica" com
+plateia mandando 🔥 e 🍅, ou todo mundo junto; riff gerado na hora por semente, som sintetizado),
+Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúscula/pontuação não contam,
+20 s depois do primeiro chegar, colar é barrado pelo tempo mínimo por letra).
 
 ## Pendências
 

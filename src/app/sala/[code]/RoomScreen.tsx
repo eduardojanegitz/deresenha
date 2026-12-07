@@ -39,6 +39,9 @@ const GAME_PIECE: Record<RoomGame, PieceKind> = { nota: "tijolo", infiltrado: "p
 export type Room = ReturnType<typeof useRoom>;
 
 /** `embed`: a sala aberta dentro da janelinha flutuante (sem barra do topo, sem novo botão de janelinha). */
+/** Jogos que ganham mais largura no computador. */
+const WIDE: Record<string, string> = { truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", digita: "lg:max-w-[960px]" };
+
 export function RoomScreen({ code, embed = false }: { code: string; embed?: boolean }) {
   const pip = usePip(code);
   // Com a sala na janelinha, a aba principal sai da sala (para não ficarem dois celulares virtuais).
@@ -60,8 +63,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   if (view.status === "closed") return <Gone code={code} message="Quem comandava encerrou esta sala." closed />;
 
   return (
-    // O Truco usa a tela toda no computador (mesa grande à esquerda, mão e botões à direita).
-    <div className={`mx-auto px-4 pt-1 pb-16 ${view.status === "playing" && view.match?.game === "truco" ? "max-w-[560px] lg:max-w-[1180px]" : "max-w-[560px]"}`}>
+    // Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase.
+    <div className={`mx-auto px-4 pt-1 pb-16 max-w-[560px] ${view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}>
       {needsTap && <SoundTapBanner />}
       <ConnectionBanner conn={conn} />
       {view.status === "lobby" || !view.match ? (
@@ -521,7 +524,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
                   : view.game === "limite"
                     ? `${lc.rounds} ${lc.rounds === 1 ? "pergunta" : "perguntas"}, quem chegar mais perto leva`
                   : `${MODE_INFO[modeOf(ic)].label}, ${ic.rounds} ${ic.rounds === 1 ? "rodada" : "rodadas"}, ${ic.hintRounds} ${ic.hintRounds === 1 ? "volta" : "voltas"} de dicas`}
-              . Temas: {selected.map(themeLabel).join(", ")}.
+              {selected.length > 0 ? `. Temas: ${selected.map(themeLabel).join(", ")}.` : "."}
             </span>
           </div>
           <button className={`btn ${me.ready ? "btn-ghost" : "btn-gema"}`} onClick={() => room.act({ type: "set-ready", ready: !me.ready })}>

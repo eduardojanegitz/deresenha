@@ -9,6 +9,9 @@ import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS
 import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/sala-festa";
 import { PENSA_PROMPTS, TABU_CARDS, VD_CARDS } from "@/content/sala-jogos";
 import { SEXO_ITEMS } from "@/content/sexo";
+import { RACE_TEXTS, SONG_NAMES } from "@/content/sala-ritmo";
+import { createDigita, DEFAULT_DIGITA_CONFIG, digitaDeadline, DIGITA_MIN, reduceDigita, viewDigitaFor, type DigitaState } from "@/engine/digita";
+import { createGuitarra, DEFAULT_GUITARRA_CONFIG, GUITARRA_MIN, guitarraDeadline, reduceGuitarra, viewGuitarraFor, type GuitarraState } from "@/engine/guitarra";
 import { createTruco, DEFAULT_TRUCO_CONFIG, reduceTruco, TRUCO_MIN, TRUCO_SAYS, TRUCO_SECONDS, TRUCO_SIGNALS, viewTrucoFor, type TrucoState } from "@/engine/truco";
 import { createPensa, DEFAULT_PENSA_CONFIG, PENSA_MIN, reducePensa, viewPensaFor, type PensaState } from "@/engine/pensa";
 import { createTabu, DEFAULT_TABU_CONFIG, reduceTabu, TABU_MIN, TABU_SECONDS, viewTabuFor, type TabuState } from "@/engine/tabu";
@@ -30,8 +33,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "digita";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "digita"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -752,6 +755,89 @@ const truco: ExtraDef<TrucoState> = {
   },
 };
 
+/* ---------- Duelo de guitarra ---------- */
+
+const guitarra: ExtraDef<GuitarraState> = {
+  min: GUITARRA_MIN,
+  defaults: { ...DEFAULT_GUITARRA_CONFIG },
+  config(c) {
+    const { rounds, level, mode } = c;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= 15, "rounds", "Escolha de 1 a 15 músicas.");
+    assertRule(level === "facil" || level === "medio" || level === "dificil", "level", "Dificuldade inválida.");
+    assertRule(mode === "x1" || mode === "todos", "mode", "Modo inválido.");
+    return { rounds, level, mode };
+  },
+  themes: [],
+  create: (c, players, ctx) =>
+    createGuitarra({ rounds: Number(c.rounds), level: c.level as GuitarraState["config"]["level"], mode: c.mode === "todos" ? "todos" : "x1" }, players, SONG_NAMES, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const n = z.number().int().min(0).max(1_000_000);
+    const a = parse(
+      z.object({
+        type: z.enum(["progress", "cheer", "next"]),
+        score: n.optional(),
+        combo: n.optional(),
+        best: n.optional(),
+        hits: n.optional(),
+        perfect: n.optional(),
+        misses: n.optional(),
+        done: z.boolean().optional(),
+        target: z.string().max(64).optional(),
+        kind: z.enum(["fire", "tomato"]).optional(),
+        n: z.number().int().min(1).max(20).optional(),
+      }),
+      raw,
+    );
+    if (a.type === "progress") {
+      const live = { score: a.score ?? 0, combo: a.combo ?? 0, best: a.best ?? 0, hits: a.hits ?? 0, perfect: a.perfect ?? 0, misses: a.misses ?? 0, done: a.done };
+      return reduceGuitarra(s, { type: "progress", playerId: ctx.actorId, now: ctx.now, live }, SONG_NAMES, ctx.rng);
+    }
+    if (a.type === "cheer") return reduceGuitarra(s, { type: "cheer", playerId: ctx.actorId, target: a.target ?? "", kind: a.kind ?? "fire", n: a.n ?? 1 }, SONG_NAMES, ctx.rng);
+    hostOnly(ctx);
+    return reduceGuitarra(s, { type: "next", now: ctx.now, absent: [...ctx.absent] }, SONG_NAMES, ctx.rng);
+  },
+  auto: (s, ctx) => reduceGuitarra(s, { type: "auto", now: ctx.now, absent: [...ctx.absent] }, SONG_NAMES, ctx.rng),
+  view: (s, viewer) => viewGuitarraFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: guitarraDeadline,
+  timeUp: (s, ctx) => reduceGuitarra(s, { type: "time-up", now: ctx.now, absent: [...ctx.absent] }, SONG_NAMES, ctx.rng),
+  highlight(s) {
+    if (s.config.mode === "x1") {
+      const king = Object.keys(s.wins).sort((a, b) => (s.wins[b] ?? 0) - (s.wins[a] ?? 0) || (s.bestStreak[b] ?? 0) - (s.bestStreak[a] ?? 0))[0];
+      if (!king || !s.wins[king]) return null;
+      const st = s.bestStreak[king] ?? 0;
+      return `${nameOf(s, king)} foi o rei da guitarra com ${s.wins[king]} ${s.wins[king] === 1 ? "duelo vencido" : "duelos vencidos"}${st >= 3 ? ` (${st} seguidos 🔥)` : ""}.`;
+    }
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "detonou" : "detonaram"} no Duelo de guitarra.` : null;
+  },
+};
+
+/* ---------- Corrida de digitação ---------- */
+
+const digita: ExtraDef<DigitaState> = {
+  min: DIGITA_MIN,
+  defaults: { ...DEFAULT_DIGITA_CONFIG },
+  config: roundsConfig(1, 10, "corridas"),
+  themes: [],
+  create: (c, players, ctx) => createDigita({ rounds: Number(c.rounds) }, players, RACE_TEXTS, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["progress", "next"]), words: z.number().int().min(0).max(500).optional(), errors: z.number().int().min(0).max(9999).optional() }), raw);
+    if (a.type === "progress") return reduceDigita(s, { type: "progress", playerId: ctx.actorId, now: ctx.now, words: a.words ?? 0, errors: a.errors ?? 0 }, RACE_TEXTS, ctx.rng);
+    hostOnly(ctx);
+    return reduceDigita(s, { type: "next", now: ctx.now }, RACE_TEXTS, ctx.rng);
+  },
+  auto: (s, ctx) => reduceDigita(s, { type: "auto", now: ctx.now, absent: [...ctx.absent] }, RACE_TEXTS, ctx.rng),
+  view: (s, viewer) => viewDigitaFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: digitaDeadline,
+  timeUp: (s, ctx) => reduceDigita(s, { type: "time-up", now: ctx.now }, RACE_TEXTS, ctx.rng),
+  highlight(s) {
+    const fast = Object.keys(s.best).sort((a, b) => (s.best[b] ?? 0) - (s.best[a] ?? 0))[0];
+    return fast && s.best[fast] ? `${nameOf(s, fast)} foi o dedo mais rápido da Corrida de digitação: ${s.best[fast]} palavras por minuto.` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -771,6 +857,8 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   tabu: tabu as unknown as ExtraDef,
   verdade: verdade as unknown as ExtraDef,
   truco: truco as unknown as ExtraDef,
+  guitarra: guitarra as unknown as ExtraDef,
+  digita: digita as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;
