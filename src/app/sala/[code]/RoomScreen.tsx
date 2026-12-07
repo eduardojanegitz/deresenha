@@ -60,7 +60,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   if (view.status === "closed") return <Gone code={code} message="Quem comandava encerrou esta sala." closed />;
 
   return (
-    <div className="mx-auto max-w-[560px] px-4 pt-1 pb-16">
+    // O Truco usa a tela toda no computador (mesa grande à esquerda, mão e botões à direita).
+    <div className={`mx-auto px-4 pt-1 pb-16 ${view.status === "playing" && view.match?.game === "truco" ? "max-w-[560px] lg:max-w-[1180px]" : "max-w-[560px]"}`}>
       {needsTap && <SoundTapBanner />}
       <ConnectionBanner conn={conn} />
       {view.status === "lobby" || !view.match ? (

@@ -49,11 +49,24 @@ function useClock(view: RoomView, room: Room, tickForMe: boolean) {
   return { now, left };
 }
 
+/** Tela de computador (a partir de 1024 px): mesa grande e lado a lado. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 /* ---------- cartas ---------- */
 
 const RANK_LABEL: Record<string, string> = { Q: "Q", J: "J", K: "K", A: "A" };
-function Card({ card, size = "md", glow, tag, covered, onClick, lifted, dim, label }: { card: string | null; size?: "sm" | "md" | "lg"; glow?: boolean; tag?: string | null; covered?: boolean; onClick?: () => void; lifted?: boolean; dim?: boolean; label?: string }) {
-  const dims = size === "lg" ? "w-[88px] h-[128px] rounded-[14px]" : size === "md" ? "w-[56px] h-[82px] rounded-[10px]" : "w-[40px] h-[58px] rounded-[8px]";
+function Card({ card, size = "md", glow, tag, covered, onClick, lifted, dim, label }: { card: string | null; size?: "sm" | "md" | "lg" | "xl"; glow?: boolean; tag?: string | null; covered?: boolean; onClick?: () => void; lifted?: boolean; dim?: boolean; label?: string }) {
+  const dims = size === "xl" ? "w-[104px] h-[150px] rounded-[16px]" : size === "lg" ? "w-[88px] h-[128px] rounded-[14px]" : size === "md" ? "w-[56px] h-[82px] rounded-[10px]" : "w-[40px] h-[58px] rounded-[8px]";
   const face = card && !covered;
   const red = face && (card[1] === "c" || card[1] === "o");
   const rank = face ? (RANK_LABEL[card[0]!] ?? card[0]) : "";
@@ -73,11 +86,11 @@ function Card({ card, size = "md", glow, tag, covered, onClick, lifted, dim, lab
     >
       {face && (
         <>
-          <span className={`absolute top-1 left-1.5 leading-none font-black ${size === "lg" ? "text-[24px]" : size === "md" ? "text-[17px]" : "text-[13px]"}`} style={{ color: red ? "#d22b3c" : "#1d1d24", fontFamily: "var(--font-display)" }}>
+          <span className={`absolute top-1 left-1.5 leading-none font-black ${size === "xl" ? "text-[28px]" : size === "lg" ? "text-[24px]" : size === "md" ? "text-[17px]" : "text-[13px]"}`} style={{ color: red ? "#d22b3c" : "#1d1d24", fontFamily: "var(--font-display)" }}>
             {rank}
             <span className="block text-[0.8em]">{suit}</span>
           </span>
-          <span className={`absolute inset-0 grid place-items-center ${size === "lg" ? "text-[46px]" : size === "md" ? "text-[28px]" : "text-[20px]"}`} style={{ color: red ? "#d22b3c" : "#1d1d24" }}>
+          <span className={`absolute inset-0 grid place-items-center ${size === "xl" ? "text-[54px]" : size === "lg" ? "text-[46px]" : size === "md" ? "text-[28px]" : "text-[20px]"}`} style={{ color: red ? "#d22b3c" : "#1d1d24" }}>
             {suit}
           </span>
         </>
@@ -127,6 +140,7 @@ export function TrucoRoom({ view, room }: Common) {
   const { game } = useCommon({ view, room });
   const { play } = useSound();
   const reduce = useReducedMotion();
+  const wide = useWide();
   useTone("noite");
   const P = finder([...s.players, ...s.audience]);
   const n = s.seats.length;
@@ -187,6 +201,7 @@ export function TrucoRoom({ view, room }: Common) {
     ].filter((a) => a.r);
     return (
       <Shell view={view} room={room} phaseKey="end">
+        <div className="mx-auto grid w-full max-w-[560px] gap-5">
         <div className="grid justify-items-center gap-2 text-center">
           <p className="font-display text-[clamp(34px,11vw,52px)] leading-none font-black">{s.myTeam === null ? `${teamName(win)} venceram!` : win === s.myTeam ? "Nós ganhamos!" : "Eles ganharam!"}</p>
           <p className="num text-[28px]">
@@ -222,6 +237,7 @@ export function TrucoRoom({ view, room }: Common) {
           </ul>
         )}
         <EndButtons view={view} room={room} />
+        </div>
       </Shell>
     );
   }
@@ -248,13 +264,13 @@ export function TrucoRoom({ view, room }: Common) {
   const fading = s.table.length === 0 && !!lastRound;
   const roundNote = fading && lastRound ? (lastRound.winner === null ? "Cangou!" : `${lastRound.topId === view.me ? "Você" : P(lastRound.topId).name} levou`) : null;
   const table = (
-    <div className="relative mx-auto aspect-square w-full max-w-[420px] rounded-[36px] p-[10px]" style={{ background: RIM, boxShadow: "inset 0 -6px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.25)" }}>
-      <div className="relative size-full overflow-hidden rounded-[28px]" style={{ background: FELT, boxShadow: "inset 0 0 0 2px rgba(255,255,255,.07), inset 0 0 40px rgba(0,0,0,.35)" }}>
+    <div className="relative mx-auto aspect-square w-full max-w-[420px] rounded-[36px] p-[10px] lg:max-w-[min(760px,calc(100dvh-140px))] lg:rounded-[48px] lg:p-[16px]" style={{ background: RIM, boxShadow: "inset 0 -6px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.25)" }}>
+      <div className="relative size-full overflow-hidden rounded-[28px] lg:rounded-[36px]" style={{ background: FELT, boxShadow: "inset 0 0 0 2px rgba(255,255,255,.07), inset 0 0 40px rgba(0,0,0,.35)" }}>
         {/* vira / manilha */}
         <div className="absolute top-1/2 left-1/2 grid -translate-x-1/2 -translate-y-1/2 justify-items-center gap-1 opacity-90">
           {s.vira ? (
             <>
-              <Card card={s.vira} size="sm" label={`Vira: ${s.vira}`} />
+              <Card card={s.vira} size={wide ? "md" : "sm"} label={`Vira: ${s.vira}`} />
               <span className="rounded-full bg-black/30 px-2 text-[11px] font-bold whitespace-nowrap text-white">manilha {s.manilha}</span>
             </>
           ) : (
@@ -282,13 +298,13 @@ export function TrucoRoom({ view, room }: Common) {
                 exit={{ opacity: 0, scale: 0.8 }}
                 transition={{ type: "spring", stiffness: 320, damping: 24 }}
               >
-                <Card card={p.card} covered={p.covered} glow={!!p.card && manilhaOf(p.card)} tag={p.covered ? null : tagOf(p.card)} />
+                <Card card={p.card} size={wide ? "lg" : "md"} covered={p.covered} glow={!!p.card && manilhaOf(p.card)} tag={p.covered ? null : tagOf(p.card)} />
               </motion.div>
             );
           })}
         </AnimatePresence>
         {roundNote && s.phase === "play" && (
-          <motion.span key={`note-${roundsLen}-${s.hand}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="absolute top-1/2 left-1/2 z-[15] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffd34d] px-3.5 py-1.5 text-[16px] font-black whitespace-nowrap text-[#3a2600] shadow-lg">
+          <motion.span key={`note-${roundsLen}-${s.hand}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="absolute top-1/2 left-1/2 z-[15] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffd34d] px-3.5 py-1.5 text-[16px] font-black lg:px-5 lg:py-2 lg:text-[22px] whitespace-nowrap text-[#3a2600] shadow-lg">
             {roundNote}
           </motion.span>
         )}
@@ -305,17 +321,17 @@ export function TrucoRoom({ view, room }: Common) {
           return (
             <div key={id} className="absolute grid -translate-x-1/2 -translate-y-1/2 justify-items-center" style={{ left: `${x}%`, top: `${y}%`, zIndex: 20 }}>
               <div className={`relative grid place-items-center rounded-full p-0.5 ${turn ? "bg-[#ffd34d]" : ""}`} style={{ boxShadow: turn ? "0 0 14px 2px rgba(255,211,77,.7)" : undefined }}>
-                <Piece kind={p.piece} accessory={p.accessory} size={rel(id) === 0 ? 30 : 36} mood={s.last?.ranId === id ? "sad" : turn ? "sus" : "neutral"} alive={turn} />
+                <Piece kind={p.piece} accessory={p.accessory} size={wide ? (rel(id) === 0 ? 44 : 56) : rel(id) === 0 ? 30 : 36} mood={s.last?.ranId === id ? "sad" : turn ? "sus" : "neutral"} alive={turn} />
                 {turn && left !== null && <span className="num absolute -right-3 -bottom-1 rounded-full bg-[#1c2420] px-1.5 text-[11px] text-white">{left}</span>}
               </div>
-              <span className="max-w-[86px] truncate rounded-full bg-black/35 px-2 text-[11.5px] font-bold text-white">
+              <span className="max-w-[86px] truncate rounded-full bg-black/35 px-2 text-[11.5px] font-bold text-white lg:max-w-[140px] lg:px-3 lg:text-[15px]">
                 {id === view.me ? "Você" : p.name}
                 {n > 2 && <span className="ml-1 opacity-70">{s.seats.indexOf(id) % 2 === (s.myTeam ?? 0) ? "●" : "○"}</span>}
               </span>
               {rel(id) !== 0 && (
                 <div className="mt-0.5 flex gap-[2px]">
                   {Array.from({ length: s.counts[id] ?? 0 }, (_, k) => (
-                    <span key={k} className="h-[14px] w-[10px] rounded-[2px] border border-white/80" style={{ background: "repeating-linear-gradient(45deg,#c8304a 0 3px,#e04a62 3px 6px)" }} />
+                    <span key={k} className="h-[14px] w-[10px] rounded-[2px] border border-white/80 lg:h-[22px] lg:w-[16px] lg:rounded-[3px]" style={{ background: "repeating-linear-gradient(45deg,#c8304a 0 3px,#e04a62 3px 6px)" }} />
                   ))}
                 </div>
               )}
@@ -327,7 +343,7 @@ export function TrucoRoom({ view, room }: Common) {
                     initial={{ scale: 0.3, opacity: 0, y: 6 }}
                     animate={{ scale: 1, opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className={`absolute bottom-full mb-1 max-w-[150px] rounded-[14px] px-2.5 py-1 text-center text-[12.5px] leading-tight font-bold shadow-lg`}
+                    className={`absolute bottom-full mb-1 max-w-[150px] rounded-[14px] px-2.5 py-1 text-center text-[12.5px] leading-tight font-bold shadow-lg lg:max-w-[220px] lg:px-3.5 lg:py-1.5 lg:text-[15px]`}
                     style={{ background: showSay ? "#fffdf7" : "#2b2440", color: showSay ? "#1d1d24" : "#fff", top: y < 30 ? "100%" : undefined, bottom: y < 30 ? "auto" : undefined, marginTop: y < 30 ? 4 : undefined }}
                   >
                     {showSay ? TRUCO_SAYS[say!.idx] : sig!.idx >= 0 ? `🤫 ${TRUCO_SIGNALS[sig!.idx]}` : "🤫👀 fez um sinal"}
@@ -451,7 +467,7 @@ export function TrucoRoom({ view, room }: Common) {
           <motion.div key={`${s.hand}-${c ?? i}-${i}`} initial={reduce ? false : { y: 60, opacity: 0, rotate: (i - 1) * 8 }} animate={{ y: 0, opacity: 1, rotate: (i - 1) * 5 }} transition={{ delay: i * 0.06, type: "spring", stiffness: 260, damping: 20 }}>
             <Card
               card={c}
-              size="lg"
+              size={wide ? "xl" : "lg"}
               glow={manilhaOf(c)}
               tag={tagOf(c)}
               lifted={picked === i}
@@ -556,15 +572,20 @@ export function TrucoRoom({ view, room }: Common) {
   return (
     <Shell view={view} room={room} phaseKey={`truco-${s.hand > 0 ? "on" : "start"}`}>
       {flash}
-      {score}
-      {table}
-      {banner}
-      {answerBox}
-      {elevenBox}
-      {mySeat < 0 && <p className="text-center text-[15px] font-semibold text-[var(--fg-2)]">Você está na plateia desta partida. Provoque à vontade!</p>}
-      {hand}
-      {tools}
-      {audience}
+      {/* Celular: tudo numa coluna. Computador: mesa grande à esquerda; placar, mão e botões à direita. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
+        <div className="lg:col-start-2 lg:row-start-1">{score}</div>
+        <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">{table}</div>
+        <div className="grid gap-5 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-2">
+          {banner}
+          {answerBox}
+          {elevenBox}
+          {mySeat < 0 && <p className="text-center text-[15px] font-semibold text-[var(--fg-2)]">Você está na plateia desta partida. Provoque à vontade!</p>}
+          {hand}
+          {tools}
+          {audience}
+        </div>
+      </div>
     </Shell>
   );
 }

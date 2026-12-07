@@ -37,7 +37,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `DrawRooms.tsx`, `MoreRooms.tsx` (Stop, Quem disse isso?, Dicionário maluco, Termômetro) e
   `FestaRooms.tsx` (Emoji Charada, Bomba-relógio, Fake ou fato, Concordo ou discordo) e `JogosRooms.tsx`
   (Pensou igual, Palavra proibida, Verdade ou desafio). `defaultThemes` no `ExtraDef` escolhe os temas
-  que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado). O Truco tem tela própria,
+  que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado). O Truco tem tela própria (no computador, a partir de 1024 px, a mesa fica grande à esquerda e placar, mão e botões à direita),
   `TrucoRoom.tsx`, e `EXTRA_UI.options` cria escolhas extras no lobby (Paulista ou Mineiro).
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
