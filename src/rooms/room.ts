@@ -785,7 +785,9 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
       const quem = { ...s.config.quem, ...a.quem };
       assertRule(quem.source === "amigos" || quem.source === "app", "source", "Escolha quem decide os personagens.");
       const themes = a.themes ?? s.themes[s.game];
-      assertRule(themes.length > 0, "themes", "Escolha pelo menos um tema.");
+      // Jogos sem temas (Stop, Emoji Charada, Truco...) não precisam de tema marcado.
+      const themeless = isExtraGame(s.game) && EXTRA[s.game].themes.length === 0;
+      assertRule(themeless || themes.length > 0, "themes", "Escolha pelo menos um tema.");
       return { ...s, config: { nota, infiltrado, quiz, prefere, limite, mentira, quem, extra }, themes: { ...s.themes, [s.game]: themes } };
     }
 

@@ -9,6 +9,7 @@ import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS
 import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/sala-festa";
 import { PENSA_PROMPTS, TABU_CARDS, VD_CARDS } from "@/content/sala-jogos";
 import { SEXO_ITEMS } from "@/content/sexo";
+import { createTruco, DEFAULT_TRUCO_CONFIG, reduceTruco, TRUCO_MIN, TRUCO_SAYS, TRUCO_SECONDS, TRUCO_SIGNALS, viewTrucoFor, type TrucoState } from "@/engine/truco";
 import { createPensa, DEFAULT_PENSA_CONFIG, PENSA_MIN, reducePensa, viewPensaFor, type PensaState } from "@/engine/pensa";
 import { createTabu, DEFAULT_TABU_CONFIG, reduceTabu, TABU_MIN, TABU_SECONDS, viewTabuFor, type TabuState } from "@/engine/tabu";
 import { closeVerdade, createVerdade, DEFAULT_VERDADE_CONFIG, reduceVerdade, VERDADE_MIN, verdadeAllVoted, viewVerdadeFor, type VerdadeState } from "@/engine/verdade";
@@ -29,8 +30,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -695,6 +696,62 @@ const verdade: ExtraDef<VerdadeState> = {
   },
 };
 
+/* ---------- Truco ---------- */
+
+const truco: ExtraDef<TrucoState> = {
+  min: TRUCO_MIN,
+  defaults: { ...DEFAULT_TRUCO_CONFIG },
+  config(c) {
+    const variant = c.variant;
+    const seconds = c.seconds;
+    assertRule(variant === "paulista" || variant === "mineiro", "variant", "Escolha Paulista ou Mineiro.");
+    assertRule(typeof seconds === "number" && TRUCO_SECONDS.includes(seconds), "seconds", "Tempo por jogada inválido.");
+    return { variant, seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createTruco({ variant: c.variant === "mineiro" ? "mineiro" : "paulista", seconds: Number(c.seconds) }, players, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({
+        type: z.enum(["play", "truco", "answer", "eleven", "signal", "say"]),
+        index: z.number().int().min(0).max(2).optional(),
+        covered: z.boolean().optional(),
+        choice: z.enum(["accept", "run", "raise"]).optional(),
+        play: z.boolean().optional(),
+        idx: z.number().int().min(0).max(Math.max(TRUCO_SAYS.length, TRUCO_SIGNALS.length)).optional(),
+      }),
+      raw,
+    );
+    const base = { playerId: ctx.actorId, now: ctx.now };
+    switch (a.type) {
+      case "play":
+        return reduceTruco(s, { type: "play", ...base, index: a.index ?? 0, covered: !!a.covered }, ctx.rng);
+      case "truco":
+        return reduceTruco(s, { type: "truco", ...base }, ctx.rng);
+      case "answer":
+        return reduceTruco(s, { type: "answer", ...base, choice: a.choice ?? "accept" }, ctx.rng);
+      case "eleven":
+        return reduceTruco(s, { type: "eleven", ...base, play: !!a.play }, ctx.rng);
+      case "signal":
+        return reduceTruco(s, { type: "signal", ...base, idx: a.idx ?? 0 }, ctx.rng);
+      case "say":
+        return reduceTruco(s, { type: "say", ...base, idx: a.idx ?? 0 }, ctx.rng);
+    }
+  },
+  auto: (s, ctx) => reduceTruco(s, { type: "auto", now: ctx.now, absent: [...ctx.absent] }, ctx.rng),
+  view: (s, viewer) => viewTrucoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "end" ? null : s.deadline),
+  timeUp: (s, ctx) => reduceTruco(s, { type: "time-up", now: ctx.now }, ctx.rng),
+  highlight(s) {
+    const win = s.teamScores[0] >= s.teamScores[1] ? 0 : 1;
+    const names = s.seats.filter((_, i) => i % 2 === win).map((id) => nameOf(s, id));
+    const maxRun = Math.max(0, ...Object.values(s.stats.runs));
+    const chicken = maxRun > 0 ? Object.keys(s.stats.runs).find((id) => s.stats.runs[id] === maxRun) : null;
+    return `${names.join(" e ")} ${names.length === 1 ? "ganhou" : "ganharam"} o truco por ${s.teamScores[win]} a ${s.teamScores[win === 0 ? 1 : 0]}.${chicken ? ` ${nameOf(s, chicken)} correu ${maxRun} ${maxRun === 1 ? "vez" : "vezes"} 🐔` : ""}`;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -713,6 +770,7 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   pensa: pensa as unknown as ExtraDef,
   tabu: tabu as unknown as ExtraDef,
   verdade: verdade as unknown as ExtraDef,
+  truco: truco as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;

@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 149 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 167 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -37,7 +37,8 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `DrawRooms.tsx`, `MoreRooms.tsx` (Stop, Quem disse isso?, Dicionário maluco, Termômetro) e
   `FestaRooms.tsx` (Emoji Charada, Bomba-relógio, Fake ou fato, Concordo ou discordo) e `JogosRooms.tsx`
   (Pensou igual, Palavra proibida, Verdade ou desafio). `defaultThemes` no `ExtraDef` escolhe os temas
-  que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado).
+  que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado). O Truco tem tela própria,
+  `TrucoRoom.tsx`, e `EXTRA_UI.options` cria escolhas extras no lobby (Paulista ou Mineiro).
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
@@ -55,7 +56,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (26)
+## Jogos prontos (27)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
@@ -67,7 +68,10 @@ Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora
 não toca tique-taque), Fake ou fato (o tema é só o assunto, para não entregar a resposta), Concordo ou discordo
 (só o total de quem concorda aparece, nunca quem votou o quê), Pensou igual (pontua quem escreve igual à
 turma), Palavra proibida (Tabu: só quem descreve vê a carta, toca no nome de quem acertou),
-Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado).
+Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista com vira ou Mineiro;
+1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
+parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
+os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu).
 
 ## Pendências
 

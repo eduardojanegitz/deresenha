@@ -17,11 +17,12 @@ import { useSound } from "@/ui/sound";
 import { DesenhaRoom, TelefoneRoom } from "./DrawRooms";
 import { BombaRoom, ConcordoRoom, EmojiRoom, FakeFatoRoom } from "./FestaRooms";
 import { PensaRoom, TabuRoom, VerdadeRoom } from "./JogosRooms";
+import { TrucoRoom } from "./TrucoRoom";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
 
 /** Nome, peça, configuração e resumo de cada jogo extra no lobby. */
-export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; secondsLabel?: string; noThemes?: boolean }> = {
+export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; secondsLabel?: string; noThemes?: boolean; options?: { key: string; label: string; values: { value: string; label: string }[] }[] }> = {
   provavel: { name: "Quem é mais provável?", piece: "pino", roundsLabel: "Perguntas", min: 3, max: 20, summary: (c) => `${c.rounds} perguntas, quem pensar igual à turma pontua` },
   "eu-nunca": { name: "Eu Nunca", piece: "bolota", roundsLabel: "Frases", min: 3, max: 30, summary: (c) => `${c.rounds} frases, cada "já fiz" soma um ponto` },
   complete: { name: "Complete a frase", piece: "capsula", roundsLabel: "Frases", min: 2, max: 15, summary: (c) => `${c.rounds} frases, a resposta mais votada pontua` },
@@ -76,6 +77,18 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
     seconds: [45, 60, 90],
     secondsLabel: "Tempo por vez",
     summary: (c) => `cada um descreve ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds} s por vez`,
+  },
+  truco: {
+    name: "Truco",
+    piece: "tijolo",
+    roundsLabel: "",
+    min: 0,
+    max: 0,
+    noThemes: true,
+    seconds: [15, 25, 40, 0],
+    secondsLabel: "Tempo por jogada",
+    options: [{ key: "variant", label: "Regra", values: [{ value: "paulista", label: "Paulista (com vira)" }, { value: "mineiro", label: "Mineiro (manilha fixa)" }] }],
+    summary: (c) => `${c.variant === "mineiro" ? "Mineiro" : "Paulista"}, até 12 pontos, ${c.seconds ? `${c.seconds} s por jogada` : "sem tempo"}`,
   },
   verdade: { name: "Verdade ou desafio", piece: "estrela", roundsLabel: "Vezes de cada um", min: 1, max: 5, summary: (c) => `cada um joga ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, desafio vale o dobro` },
 };
@@ -751,6 +764,7 @@ export function ExtraRoom({ view, room }: Common) {
   if (g === "pensa") return <PensaRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "tabu") return <TabuRoom view={view} room={room} />;
   if (g === "verdade") return <VerdadeRoom view={view} room={room} />;
+  if (g === "truco") return <TrucoRoom view={view} room={room} />;
   if (g === "concordo") return <ConcordoRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;

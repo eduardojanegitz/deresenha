@@ -59,6 +59,15 @@ describe("permissões", () => {
     expect(act(s, "a", { type: "configure", config: { rounds: 2 } }).config.nota.rounds).toBe(2);
   });
 
+  it("jogos sem tema também aceitam configuração (tempo do Emoji, regra do Truco)", () => {
+    let s = act(lobby(4), "a", { type: "set-game", game: "emoji" });
+    s = act(s, "a", { type: "configure", extra: { seconds: 90 } });
+    expect(s.config.extra?.emoji?.seconds).toBe(90);
+    s = act(s, "a", { type: "set-game", game: "truco" });
+    s = act(s, "a", { type: "configure", extra: { variant: "mineiro", seconds: 0 } });
+    expect(s.config.extra?.truco).toMatchObject({ variant: "mineiro", seconds: 0 });
+  });
+
   it("cada um registra só o próprio palpite, e quem pensa não chuta", () => {
     let s = act(lobby(4), "a", { type: "start" });
     s = act(s, "a", { type: "game", action: { type: "begin-round" } });

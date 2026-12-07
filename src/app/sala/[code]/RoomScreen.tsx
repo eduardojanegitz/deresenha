@@ -431,6 +431,15 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
                   onChange={(rounds) => room.act({ type: "configure", extra: { rounds } }, { quiet: true })}
                 />
               )}
+              {EXTRA_UI[view.game].options?.map((o) => (
+                <ChipGroup
+                  key={o.key}
+                  label={o.label}
+                  options={o.values}
+                  value={[String(view.config.extra?.[view.game as "truco"]?.[o.key] ?? o.values[0]!.value)]}
+                  onToggle={(v) => room.act({ type: "configure", extra: { [o.key]: v } }, { quiet: true })}
+                />
+              ))}
               {EXTRA_UI[view.game].seconds && (
                 <ChipGroup
                   label={EXTRA_UI[view.game].secondsLabel ?? "Tempo"}
