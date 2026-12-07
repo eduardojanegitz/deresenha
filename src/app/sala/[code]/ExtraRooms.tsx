@@ -15,6 +15,7 @@ import type { PieceKind } from "@/engine/core";
 import { ErrorNote, PhaseStage, Podium, Progress, PromptCard, Scoreboard, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { DesenhaRoom, TelefoneRoom } from "./DrawRooms";
+import { BombaRoom, ConcordoRoom, EmojiRoom, FakeFatoRoom } from "./FestaRooms";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
 
@@ -49,6 +50,20 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
   "quem-disse": { name: "Quem disse isso?", piece: "pino", roundsLabel: "Perguntas", min: 2, max: 12, summary: (c) => `${c.rounds} perguntas, acerte quem escreveu cada resposta` },
   dicionario: { name: "Dicionário maluco", piece: "tijolo", roundsLabel: "Palavras", min: 2, max: 15, noThemes: true, summary: (c) => `${c.rounds} palavras difíceis, invente e engane a turma` },
   termometro: { name: "Termômetro", piece: "meialua", roundsLabel: "Assuntos", min: 3, max: 20, summary: (c) => `${c.rounds} assuntos, adivinhe a nota de 0 a 10 da pessoa da vez` },
+  emoji: {
+    name: "Emoji Charada",
+    piece: "estrela",
+    roundsLabel: "Charadas",
+    min: 3,
+    max: 20,
+    noThemes: true,
+    seconds: [30, 45, 60, 90],
+    secondsLabel: "Tempo por charada",
+    summary: (c) => `${c.rounds} charadas de ${c.seconds} s, quem decifra primeiro ganha mais`,
+  },
+  bomba: { name: "Bomba-relógio", piece: "bolota", roundsLabel: "Bombas", min: 3, max: 10, noThemes: true, summary: (c) => `${c.rounds} bombas, não deixe explodir na sua mão` },
+  fakefato: { name: "Fake ou fato", piece: "tijolo", roundsLabel: "Curiosidades", min: 5, max: 25, noThemes: true, summary: (c) => `${c.rounds} curiosidades, descubra o que é verdade` },
+  concordo: { name: "Concordo ou discordo", piece: "capsula", roundsLabel: "Frases", min: 3, max: 20, summary: (c) => `${c.rounds} frases, adivinhe quantos concordam` },
 };
 
 type Act = { type: string } & Record<string, unknown>;
@@ -716,6 +731,10 @@ export function ExtraRoom({ view, room }: Common) {
   if (g === "quem-disse") return <QuemDisseRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "dicionario") return <DicionarioRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "termometro") return <TermometroRoom view={view} room={room} />;
+  if (g === "emoji") return <EmojiRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "bomba") return <BombaRoom view={view} room={room} />;
+  if (g === "fakefato") return <FakeFatoRoom view={view} room={room} />;
+  if (g === "concordo") return <ConcordoRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;
   if (g === "provavel") return <ProvavelRoom view={view} room={room} />;

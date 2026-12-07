@@ -6,7 +6,12 @@ import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, vi
 import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
 import { strokesSchema } from "@/engine/draw";
 import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS } from "@/content/sala-mais";
+import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/sala-festa";
 import { SEXO_ITEMS } from "@/content/sexo";
+import { BOMBA_MIN, createBomba, DEFAULT_BOMBA_CONFIG, reduceBomba, viewBombaFor, type BombaState } from "@/engine/bomba";
+import { CONCORDO_MIN, createConcordo, DEFAULT_CONCORDO_CONFIG, reduceConcordo, viewConcordoFor, type ConcordoState } from "@/engine/concordo";
+import { createEmoji, DEFAULT_EMOJI_CONFIG, EMOJI_MIN, EMOJI_SECONDS, reduceEmoji, viewEmojiFor, type EmojiState } from "@/engine/emoji";
+import { createFakeFato, DEFAULT_FAKEFATO_CONFIG, FAKEFATO_MIN, reduceFakeFato, viewFakeFatoFor, type FakeFatoState } from "@/engine/fakefato";
 import { createDicionario, DEFAULT_DICIONARIO_CONFIG, DICIONARIO_MIN, reduceDicionario, viewDicionarioFor, type DicionarioState } from "@/engine/dicionario";
 import { createQuemDisse, DEFAULT_QUEM_DISSE_CONFIG, guessedAll, QUEM_DISSE_MIN, reduceQuemDisse, viewQuemDisseFor, type QuemDisseState } from "@/engine/quemdisse";
 import { createStop, DEFAULT_STOP_CONFIG, reduceStop, STOP_GRACE_MS, STOP_MIN, STOP_SECONDS, viewStopFor, type StopState } from "@/engine/stop";
@@ -20,8 +25,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -448,6 +453,126 @@ const termometro: ExtraDef<TermometroState> = {
   },
 };
 
+/* ---------- Emoji Charada ---------- */
+
+const emoji: ExtraDef<EmojiState> = {
+  min: EMOJI_MIN,
+  defaults: { ...DEFAULT_EMOJI_CONFIG },
+  config(c) {
+    const rounds = c.rounds;
+    const seconds = c.seconds;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 3 && rounds <= 20, "rounds", "Escolha de 3 a 20 charadas.");
+    assertRule(typeof seconds === "number" && EMOJI_SECONDS.includes(seconds), "seconds", "Tempo por charada inválido.");
+    return { rounds, seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createEmoji({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, EMOJI_PUZZLES, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["guess", "reveal", "swap", "next"]), text: z.string().max(120).optional() }), raw);
+    if (a.type === "guess") return reduceEmoji(s, { type: "guess", playerId: ctx.actorId, text: a.text ?? "", now: ctx.now }, EMOJI_PUZZLES, ctx.rng);
+    hostOnly(ctx);
+    if (a.type === "reveal") return reduceEmoji(s, { type: "reveal" }, EMOJI_PUZZLES, ctx.rng);
+    return reduceEmoji(s, { type: a.type, now: ctx.now }, EMOJI_PUZZLES, ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase !== "guess" || s.solved.length === 0) return s;
+    const pending = s.players.filter((p) => !s.solved.includes(p.id) && !ctx.absent.has(p.id));
+    return pending.length === 0 ? reduceEmoji(s, { type: "reveal" }, EMOJI_PUZZLES, ctx.rng) : s;
+  },
+  view: (s, viewer) => viewEmojiFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "guess" ? s.deadline : null),
+  timeUp: (s) => (s.phase === "guess" ? { ...s, phase: "reveal" } : s),
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "decifrou" : "decifraram"} mais emojis na Emoji Charada.` : null;
+  },
+};
+
+/* ---------- Bomba-relógio ---------- */
+
+const bomba: ExtraDef<BombaState> = {
+  min: BOMBA_MIN,
+  defaults: { ...DEFAULT_BOMBA_CONFIG },
+  config: roundsConfig(3, 10, "bombas"),
+  themes: [],
+  create: (c, players, ctx) => createBomba({ rounds: Number(c.rounds) }, players, BOMBA_TOPICS, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["pass", "next"]) }), raw);
+    if (a.type === "pass") return reduceBomba(s, { type: "pass", playerId: ctx.actorId, now: ctx.now, absent: [...ctx.absent] }, BOMBA_TOPICS, ctx.rng);
+    hostOnly(ctx);
+    return reduceBomba(s, { type: "next", now: ctx.now, absent: [...ctx.absent] }, BOMBA_TOPICS, ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase === "play" && ctx.absent.has(s.holderId)) return reduceBomba(s, { type: "skip-holder", now: ctx.now, absent: [...ctx.absent] }, BOMBA_TOPICS, ctx.rng);
+    return s;
+  },
+  view: (s) => viewBombaFor(s),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "play" ? s.explodesAt : null),
+  timeUp: (s) => reduceBomba(s, { type: "explode" }, BOMBA_TOPICS, () => 0),
+  highlight(s) {
+    const max = Math.max(0, ...Object.values(s.losses));
+    const worst = Object.keys(s.losses).filter((id) => s.losses[id] === max);
+    return max > 0 ? `${worst.map((id) => nameOf(s, id)).join(" e ")} ${worst.length === 1 ? "explodiu" : "explodiram"} ${max} ${max === 1 ? "vez" : "vezes"} na Bomba-relógio.` : null;
+  },
+};
+
+/* ---------- Fake ou fato ---------- */
+
+const fakefato: ExtraDef<FakeFatoState> = {
+  min: FAKEFATO_MIN,
+  defaults: { ...DEFAULT_FAKEFATO_CONFIG },
+  config: roundsConfig(5, 25, "curiosidades"),
+  themes: [],
+  create: (c, players, ctx) => createFakeFato({ rounds: Number(c.rounds) }, players, FACTS, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["vote", "reveal", "swap", "next"]), fact: z.boolean().optional() }), raw);
+    if (a.type === "vote") return reduceFakeFato(s, { type: "vote", playerId: ctx.actorId, fact: !!a.fact }, FACTS, ctx.rng);
+    hostOnly(ctx);
+    return reduceFakeFato(s, { type: a.type }, FACTS, ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase !== "vote" || Object.keys(s.votes).length === 0) return s;
+    const pending = s.players.filter((p) => s.votes[p.id] === undefined && !ctx.absent.has(p.id));
+    return pending.length === 0 ? reduceFakeFato(s, { type: "reveal" }, FACTS, ctx.rng) : s;
+  },
+  view: (s, viewer) => viewFakeFatoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} não ${top.length === 1 ? "caiu" : "caíram"} em fake nenhum no Fake ou fato.` : null;
+  },
+};
+
+/* ---------- Concordo ou discordo ---------- */
+
+const concordoPool = (ctx: ExtraCtx) => promptsFor(CONCORDO_PROMPTS, ctx);
+const concordo: ExtraDef<ConcordoState> = {
+  min: CONCORDO_MIN,
+  defaults: { ...DEFAULT_CONCORDO_CONFIG },
+  config: roundsConfig(3, 20, "frases"),
+  themes: themesOf(CONCORDO_PROMPTS),
+  create: (c, players, ctx) => createConcordo({ rounds: Number(c.rounds) }, players, concordoPool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["answer", "reveal", "swap", "next"]), agree: z.boolean().optional(), guess: z.number().int().min(0).max(50).optional() }), raw);
+    if (a.type === "answer") return reduceConcordo(s, { type: "answer", playerId: ctx.actorId, agree: !!a.agree, guess: a.guess ?? -1 }, concordoPool(ctx), ctx.rng);
+    hostOnly(ctx);
+    return reduceConcordo(s, { type: a.type }, concordoPool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    if (s.phase !== "vote" || Object.keys(s.opinions).length === 0) return s;
+    const pending = s.players.filter((p) => s.opinions[p.id] === undefined && !ctx.absent.has(p.id));
+    return pending.length === 0 ? reduceConcordo(s, { type: "reveal" }, concordoPool(ctx), ctx.rng) : s;
+  },
+  view: (s, viewer) => viewConcordoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "leu" : "leram"} a turma como ninguém no Concordo ou discordo.` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -459,6 +584,10 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   "quem-disse": quemDisse as unknown as ExtraDef,
   dicionario: dicionario as unknown as ExtraDef,
   termometro: termometro as unknown as ExtraDef,
+  emoji: emoji as unknown as ExtraDef,
+  bomba: bomba as unknown as ExtraDef,
+  fakefato: fakefato as unknown as ExtraDef,
+  concordo: concordo as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;
