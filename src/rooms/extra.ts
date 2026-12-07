@@ -5,7 +5,12 @@ import { COMPLETE_MIN, completeVoters, createComplete, DEFAULT_COMPLETE_CONFIG, 
 import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, viewEuNuncaFor, type EuNuncaState } from "@/engine/eununca";
 import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
 import { strokesSchema } from "@/engine/draw";
+import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS } from "@/content/sala-mais";
 import { SEXO_ITEMS } from "@/content/sexo";
+import { createDicionario, DEFAULT_DICIONARIO_CONFIG, DICIONARIO_MIN, reduceDicionario, viewDicionarioFor, type DicionarioState } from "@/engine/dicionario";
+import { createQuemDisse, DEFAULT_QUEM_DISSE_CONFIG, guessedAll, QUEM_DISSE_MIN, reduceQuemDisse, viewQuemDisseFor, type QuemDisseState } from "@/engine/quemdisse";
+import { createStop, DEFAULT_STOP_CONFIG, reduceStop, STOP_GRACE_MS, STOP_MIN, STOP_SECONDS, viewStopFor, type StopState } from "@/engine/stop";
+import { createTermometro, DEFAULT_TERMOMETRO_CONFIG, reduceTermometro, TERMOMETRO_MIN, viewTermometroFor, type TermometroState } from "@/engine/termometro";
 import { createSexo, DEFAULT_SEXO_CONFIG, reduceSexo, SEXO_MIN, viewSexoFor, type SexoState } from "@/engine/sexo";
 import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTelefoneFor, type TelefoneState } from "@/engine/telefone";
 import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, viewProvavelFor, type PromptItem, type ProvavelState } from "@/engine/provavel";
@@ -15,8 +20,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -285,6 +290,164 @@ const sexo: ExtraDef<SexoState> = {
   },
 };
 
+/* ---------- Stop ---------- */
+
+const stop: ExtraDef<StopState> = {
+  min: STOP_MIN,
+  defaults: { ...DEFAULT_STOP_CONFIG },
+  config(c) {
+    const rounds = c.rounds;
+    const seconds = c.seconds;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 2 && rounds <= 12, "rounds", "Escolha de 2 a 12 letras.");
+    assertRule(typeof seconds === "number" && STOP_SECONDS.includes(seconds), "seconds", "Tempo por letra inválido.");
+    return { rounds, seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createStop({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, STOP_CATEGORIES, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({ type: z.enum(["write", "stop", "mark", "close", "next"]), answers: z.array(z.string().max(80)).max(12).optional(), targetId: z.string().max(64).optional(), field: z.number().int().min(0).max(11).optional() }),
+      raw,
+    );
+    switch (a.type) {
+      case "write":
+        return reduceStop(s, { type: "write", playerId: ctx.actorId, answers: a.answers ?? [], now: ctx.now }, ctx.rng);
+      case "stop":
+        return reduceStop(s, { type: "stop", playerId: ctx.actorId, now: ctx.now }, ctx.rng);
+      case "mark":
+        return reduceStop(s, { type: "mark", playerId: ctx.actorId, targetId: a.targetId ?? "", field: a.field ?? -1 }, ctx.rng);
+      case "close":
+        hostOnly(ctx);
+        return reduceStop(s, { type: "close" }, ctx.rng);
+      case "next":
+        hostOnly(ctx);
+        return reduceStop(s, { type: "next", now: ctx.now }, ctx.rng);
+    }
+  },
+  auto: (s) => s,
+  view: (s, viewer) => viewStopFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase !== "write" ? null : s.stopAt !== null ? s.stopAt + STOP_GRACE_MS : s.deadline),
+  timeUp: (s, ctx) => reduceStop(s, { type: "time-up", now: ctx.now }, ctx.rng),
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "foi o mais rápido" : "foram os mais rápidos"} no Stop.` : null;
+  },
+};
+
+/* ---------- Quem disse isso? ---------- */
+
+const quemDissePool = (ctx: ExtraCtx) => promptsFor(QUEM_DISSE_PROMPTS, ctx);
+const quemDisse: ExtraDef<QuemDisseState> = {
+  min: QUEM_DISSE_MIN,
+  defaults: { ...DEFAULT_QUEM_DISSE_CONFIG },
+  config: roundsConfig(2, 12, "perguntas"),
+  themes: themesOf(QUEM_DISSE_PROMPTS),
+  create: (c, players, ctx) => createQuemDisse({ rounds: Number(c.rounds) }, players, quemDissePool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({ type: z.enum(["write", "guess", "open-guess", "reveal", "swap", "next"]), text: z.string().max(200).optional(), ballotId: z.string().max(40).optional(), targetId: z.string().max(64).optional() }),
+      raw,
+    );
+    if (a.type === "write") return reduceQuemDisse(s, { type: "write", playerId: ctx.actorId, text: a.text ?? "" }, quemDissePool(ctx), ctx.rng);
+    if (a.type === "guess") return reduceQuemDisse(s, { type: "guess", playerId: ctx.actorId, ballotId: a.ballotId ?? "", targetId: a.targetId ?? "" }, quemDissePool(ctx), ctx.rng);
+    hostOnly(ctx);
+    return reduceQuemDisse(s, { type: a.type }, quemDissePool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    let next = s;
+    if (next.phase === "write") {
+      const pending = next.players.filter((p) => !next.answers[p.id] && !ctx.absent.has(p.id));
+      if (pending.length === 0 && Object.keys(next.answers).length >= 2) next = reduceQuemDisse(next, { type: "open-guess" }, quemDissePool(ctx), ctx.rng);
+    }
+    if (next.phase === "guess" && Object.keys(next.guesses).length > 0) {
+      const pending = next.players.filter((p) => !guessedAll(next, p.id) && !ctx.absent.has(p.id));
+      if (pending.length === 0) next = reduceQuemDisse(next, { type: "reveal" }, quemDissePool(ctx), ctx.rng);
+    }
+    return next;
+  },
+  view: (s, viewer) => viewQuemDisseFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "desvendou" : "desvendaram"} a turma no Quem disse isso?.` : null;
+  },
+};
+
+/* ---------- Dicionário maluco ---------- */
+
+const dicionario: ExtraDef<DicionarioState> = {
+  min: DICIONARIO_MIN,
+  defaults: { ...DEFAULT_DICIONARIO_CONFIG },
+  config: roundsConfig(2, 15, "palavras"),
+  themes: [],
+  create: (c, players, ctx) => createDicionario({ rounds: Number(c.rounds) }, players, DICIONARIO_WORDS, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["write", "vote", "open-vote", "reveal", "swap", "next"]), text: z.string().max(240).optional(), optionId: z.string().max(40).optional() }), raw);
+    if (a.type === "write") return reduceDicionario(s, { type: "write", playerId: ctx.actorId, text: a.text ?? "" }, DICIONARIO_WORDS, ctx.rng);
+    if (a.type === "vote") return reduceDicionario(s, { type: "vote", playerId: ctx.actorId, optionId: a.optionId ?? "" }, DICIONARIO_WORDS, ctx.rng);
+    hostOnly(ctx);
+    return reduceDicionario(s, { type: a.type }, DICIONARIO_WORDS, ctx.rng);
+  },
+  auto(s, ctx) {
+    let next = s;
+    if (next.phase === "write") {
+      const pending = next.players.filter((p) => !next.answers[p.id] && !ctx.absent.has(p.id));
+      if (pending.length === 0 && Object.keys(next.answers).length >= 1) {
+        try {
+          next = reduceDicionario(next, { type: "open-vote" }, DICIONARIO_WORDS, ctx.rng);
+        } catch {
+          // Todo mundo sabia a palavra: quem comanda decide (trocar a palavra).
+        }
+      }
+    }
+    if (next.phase === "vote" && Object.keys(next.votes).length > 0) {
+      const pending = next.players.filter((p) => !next.votes[p.id] && !ctx.absent.has(p.id) && next.options.some((o) => o.author !== p.id));
+      if (pending.length === 0) next = reduceDicionario(next, { type: "reveal" }, DICIONARIO_WORDS, ctx.rng);
+    }
+    return next;
+  },
+  view: (s, viewer) => viewDicionarioFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "enganou" : "enganaram"} geral no Dicionário maluco.` : null;
+  },
+};
+
+/* ---------- Termômetro ---------- */
+
+const termometroPool = (ctx: ExtraCtx) => promptsFor(TERMOMETRO_ITEMS, ctx);
+const termometro: ExtraDef<TermometroState> = {
+  min: TERMOMETRO_MIN,
+  defaults: { ...DEFAULT_TERMOMETRO_CONFIG },
+  config: roundsConfig(3, 20, "assuntos"),
+  themes: themesOf(TERMOMETRO_ITEMS),
+  create: (c, players, ctx) => createTermometro({ rounds: Number(c.rounds) }, players, termometroPool(ctx), ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["set", "reveal", "swap", "skip-target", "next"]), value: z.number().int().min(0).max(10).optional() }), raw);
+    if (a.type === "set") return reduceTermometro(s, { type: "set", playerId: ctx.actorId, value: a.value ?? -1 }, termometroPool(ctx), ctx.rng);
+    hostOnly(ctx);
+    if (a.type === "skip-target") return reduceTermometro(s, { type: "skip-target", absent: [...ctx.absent] }, termometroPool(ctx), ctx.rng);
+    return reduceTermometro(s, { type: a.type }, termometroPool(ctx), ctx.rng);
+  },
+  auto(s, ctx) {
+    let next = s;
+    if (next.phase === "guess" && ctx.absent.has(next.targetId)) next = reduceTermometro(next, { type: "skip-target", absent: [...ctx.absent] }, termometroPool(ctx), ctx.rng);
+    if (next.phase === "guess" && next.values[next.targetId] !== undefined) {
+      const pending = next.players.filter((p) => next.values[p.id] === undefined && !ctx.absent.has(p.id));
+      if (pending.length === 0) next = reduceTermometro(next, { type: "reveal" }, termometroPool(ctx), ctx.rng);
+    }
+    return next;
+  },
+  view: (s, viewer) => viewTermometroFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "leu" : "leram"} melhor a turma no Termômetro.` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -292,6 +455,10 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   desenha: desenha as unknown as ExtraDef,
   telefone: telefone as unknown as ExtraDef,
   sexo: sexo as unknown as ExtraDef,
+  stop: stop as unknown as ExtraDef,
+  "quem-disse": quemDisse as unknown as ExtraDef,
+  dicionario: dicionario as unknown as ExtraDef,
+  termometro: termometro as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;

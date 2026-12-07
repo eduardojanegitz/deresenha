@@ -433,7 +433,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
               )}
               {EXTRA_UI[view.game].seconds && (
                 <ChipGroup
-                  label="Tempo por desenho"
+                  label={EXTRA_UI[view.game].secondsLabel ?? "Tempo"}
                   options={EXTRA_UI[view.game].seconds!.map((v) => ({ value: v, label: v ? `${v} s` : "Sem tempo" }))}
                   value={[Number(view.config.extra?.[view.game]?.seconds ?? 0)]}
                   onToggle={(seconds) => room.act({ type: "configure", extra: { seconds } }, { quiet: true })}

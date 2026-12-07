@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 120 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 128 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -33,6 +33,8 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 
 - Next.js 15 (App Router) + React 19 + TypeScript estrito + Tailwind v4 + Motion + zod + vitest.
 - `src/engine/*`: motores puros `create/reduce/viewFor` de cada jogo (testáveis sem tela).
+- Telas dos jogos extras: `ExtraRooms.tsx` (registro `EXTRA_UI` com nome, peça, rodadas, tempo e rótulos),
+  `DrawRooms.tsx` e `MoreRooms.tsx` (Stop, Quem disse isso?, Dicionário maluco, Termômetro).
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
@@ -41,21 +43,22 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,
-  `mentira.ts`, `sala.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
-  os jogos só de sala (Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí, É sexo ou não é?)
-  usam só o conteúdo embutido.
+  `mentira.ts`, `sala.ts`, `sala-mais.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
+  os jogos só de sala (Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí, É sexo ou não é?,
+  Stop, Quem disse isso?, Dicionário maluco, Termômetro) usam só o conteúdo embutido.
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (15)
+## Jogos prontos (19)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
 671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera.
 Só sala: Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
-Telefone sem fio desenhado, É sexo ou não é?.
+Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha, com STOP e 3 s de tolerância, "não vale" pela maioria),
+Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez).
 
 ## Pendências
 

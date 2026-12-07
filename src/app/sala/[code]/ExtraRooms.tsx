@@ -15,10 +15,11 @@ import type { PieceKind } from "@/engine/core";
 import { ErrorNote, PhaseStage, Podium, Progress, PromptCard, Scoreboard, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { DesenhaRoom, TelefoneRoom } from "./DrawRooms";
+import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
 
 /** Nome, peça, configuração e resumo de cada jogo extra no lobby. */
-export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; noThemes?: boolean }> = {
+export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; secondsLabel?: string; noThemes?: boolean }> = {
   provavel: { name: "Quem é mais provável?", piece: "pino", roundsLabel: "Perguntas", min: 3, max: 20, summary: (c) => `${c.rounds} perguntas, quem pensar igual à turma pontua` },
   "eu-nunca": { name: "Eu Nunca", piece: "bolota", roundsLabel: "Frases", min: 3, max: 30, summary: (c) => `${c.rounds} frases, cada "já fiz" soma um ponto` },
   complete: { name: "Complete a frase", piece: "capsula", roundsLabel: "Frases", min: 2, max: 15, summary: (c) => `${c.rounds} frases, a resposta mais votada pontua` },
@@ -29,16 +30,31 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
     min: 1,
     max: 3,
     seconds: [60, 80, 120, 0],
+    secondsLabel: "Tempo por desenho",
     summary: (c) => `cada um desenha ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds ? `${c.seconds} s por desenho` : "sem tempo"}`,
   },
   sexo: { name: "É sexo ou não é?", piece: "bolota", roundsLabel: "Coisas para julgar", min: 3, max: 30, summary: (c) => `${c.rounds} coisas para julgar, quem vota com a maioria pontua` },
   telefone: { name: "Telefone sem fio desenhado", piece: "estrela", roundsLabel: "", min: 0, max: 0, noThemes: true, summary: () => "frase, desenho, frase… até o fim da roda" },
+  stop: {
+    name: "Stop",
+    piece: "capsula",
+    roundsLabel: "Letras",
+    min: 2,
+    max: 12,
+    noThemes: true,
+    seconds: [0, 60, 90, 120],
+    secondsLabel: "Tempo por letra",
+    summary: (c) => `${c.rounds} letras, ${c.seconds ? `${c.seconds} s por letra` : "sem tempo, vale o STOP"}`,
+  },
+  "quem-disse": { name: "Quem disse isso?", piece: "pino", roundsLabel: "Perguntas", min: 2, max: 12, summary: (c) => `${c.rounds} perguntas, acerte quem escreveu cada resposta` },
+  dicionario: { name: "Dicionário maluco", piece: "tijolo", roundsLabel: "Palavras", min: 2, max: 15, noThemes: true, summary: (c) => `${c.rounds} palavras difíceis, invente e engane a turma` },
+  termometro: { name: "Termômetro", piece: "meialua", roundsLabel: "Assuntos", min: 3, max: 20, summary: (c) => `${c.rounds} assuntos, adivinhe a nota de 0 a 10 da pessoa da vez` },
 };
 
 type Act = { type: string } & Record<string, unknown>;
-type Common = { view: RoomView; room: Room };
+export type Common = { view: RoomView; room: Room };
 
-function useCommon({ view, room }: Common) {
+export function useCommon({ view, room }: Common) {
   const amHost = view.me === view.hostId;
   const hostName = view.players.find((p) => p.id === view.hostId)?.nickname ?? "quem comanda";
   const offline = new Set(view.players.filter((p) => p.left || !p.online).map((p) => p.id));
@@ -47,7 +63,7 @@ function useCommon({ view, room }: Common) {
 }
 
 /** Rodapé comum: botões de quem comanda ou o aviso de espera, e o "assumir o comando". */
-function Shell({ view, room, phaseKey, children }: Common & { phaseKey: string; children: React.ReactNode }) {
+export function Shell({ view, room, phaseKey, children }: Common & { phaseKey: string; children: React.ReactNode }) {
   const { amHost, hostName } = useCommon({ view, room });
   return (
     <>
@@ -64,7 +80,7 @@ function Shell({ view, room, phaseKey, children }: Common & { phaseKey: string; 
   );
 }
 
-function Status({ players, done, offline, label, me }: { players: Player[]; done: string[]; offline: Set<string>; label: string; me: string }) {
+export function Status({ players, done, offline, label, me }: { players: Player[]; done: string[]; offline: Set<string>; label: string; me: string }) {
   return (
     <ul className="flex flex-wrap justify-center gap-2" aria-label={label}>
       {players.map((p) => {
@@ -81,7 +97,7 @@ function Status({ players, done, offline, label, me }: { players: Player[]; done
   );
 }
 
-function EndButtons({ view, room }: Common) {
+export function EndButtons({ view, room }: Common) {
   const { amHost, hostName } = useCommon({ view, room });
   return amHost ? (
     <div className="mt-2 grid gap-2.5">
@@ -97,7 +113,7 @@ function EndButtons({ view, room }: Common) {
   );
 }
 
-function HostNext({ view, room, last, onNext }: Common & { last: boolean; onNext: () => void }) {
+export function HostNext({ view, room, last, onNext }: Common & { last: boolean; onNext: () => void }) {
   const { amHost, hostName } = useCommon({ view, room });
   return amHost ? (
     <button className="btn btn-gema" onClick={onNext}>
@@ -696,6 +712,10 @@ export function SexoRoom({ view, room }: Common) {
 export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
   if (g === "sexo") return <SexoRoom view={view} room={room} />;
+  if (g === "stop") return <StopRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "quem-disse") return <QuemDisseRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "dicionario") return <DicionarioRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "termometro") return <TermometroRoom view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;
   if (g === "provavel") return <ProvavelRoom view={view} room={room} />;
