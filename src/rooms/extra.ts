@@ -10,6 +10,9 @@ import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/
 import { PENSA_PROMPTS, TABU_CARDS, VD_CARDS } from "@/content/sala-jogos";
 import { SEXO_ITEMS } from "@/content/sexo";
 import { RACE_TEXTS, SONG_NAMES } from "@/content/sala-ritmo";
+import { BINGO_SECONDS, createBingo, DEFAULT_BINGO_CONFIG, reduceBingo, viewBingoFor, type BingoState } from "@/engine/bingo";
+import { createGrade, DEFAULT_GRADE_CONFIG, GRADE_SECONDS, reduceGrade, viewGradeFor, type GradeState } from "@/engine/grade";
+import { FOOTBALLER_BY_ID } from "@/content/futebol";
 import { createDigita, DEFAULT_DIGITA_CONFIG, digitaDeadline, DIGITA_MIN, reduceDigita, viewDigitaFor, type DigitaState } from "@/engine/digita";
 import { createGuitarra, DEFAULT_GUITARRA_CONFIG, GUITARRA_MIN, guitarraDeadline, reduceGuitarra, viewGuitarraFor, type GuitarraState } from "@/engine/guitarra";
 import { createTruco, DEFAULT_TRUCO_CONFIG, reduceTruco, TRUCO_MIN, TRUCO_SAYS, TRUCO_SECONDS, TRUCO_SIGNALS, viewTrucoFor, type TrucoState } from "@/engine/truco";
@@ -33,8 +36,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "digita";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "digita"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "digita" | "bingo-bola" | "grade-bola";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "digita", "bingo-bola", "grade-bola"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -838,6 +841,81 @@ const digita: ExtraDef<DigitaState> = {
   },
 };
 
+/* ---------- Bingo da Bola ---------- */
+
+const bingoBola: ExtraDef<BingoState> = {
+  min: 2,
+  defaults: { seconds: DEFAULT_BINGO_CONFIG.seconds },
+  config(c) {
+    const seconds = Number(c.seconds);
+    assertRule(BINGO_SECONDS.includes(seconds), "seconds", "Escolha o tempo para cada jogador.");
+    return { seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createBingo({ ...DEFAULT_BINGO_CONFIG, seconds: Number(c.seconds) }, players, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["pick", "next"]), cell: z.number().int().min(0).max(15).nullable().optional() }), raw);
+    if (a.type === "pick") {
+      const next = reduceBingo(s, { type: "pick", playerId: ctx.actorId, cell: a.cell ?? null, now: ctx.now });
+      return reduceBingo(next, { type: "auto", now: ctx.now, absent: [...ctx.absent] });
+    }
+    hostOnly(ctx);
+    return reduceBingo(s, { type: "next", now: ctx.now });
+  },
+  auto: (s, ctx) => reduceBingo(s, { type: "auto", now: ctx.now, absent: [...ctx.absent] }),
+  view: (s, viewer) => viewBingoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => s.deadline,
+  timeUp: (s, ctx) => reduceBingo(s, { type: "time-up", now: ctx.now }),
+  highlight(s) {
+    if (s.firstLine) return `${nameOf(s, s.firstLine)} gritou BINGO primeiro no Bingo da Bola.`;
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "montou" : "montaram"} a melhor cartela do Bingo da Bola.` : null;
+  },
+};
+
+/* ---------- Grade da Bola ---------- */
+
+const gradeBola: ExtraDef<GradeState> = {
+  min: 2,
+  defaults: { ...DEFAULT_GRADE_CONFIG },
+  config(c) {
+    const rounds = Number(c.rounds);
+    const seconds = Number(c.seconds);
+    assertRule(Number.isInteger(rounds) && rounds >= 1 && rounds <= 5, "rounds", "Escolha de 1 a 5 grades.");
+    assertRule(GRADE_SECONDS.includes(seconds), "seconds", "Escolha o tempo de cada jogada.");
+    return { rounds, seconds };
+  },
+  themes: [],
+  create: (c, players, ctx) => createGrade({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, ctx.rng, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(z.object({ type: z.enum(["answer", "pass", "next"]), cell: z.number().int().min(0).max(8).optional(), fid: z.string().max(64).optional() }), raw);
+    if (a.type === "answer") {
+      assertRule(a.cell !== undefined && !!a.fid && FOOTBALLER_BY_ID.has(a.fid), "bad-action", "Escolha um quadrado e um jogador da lista.");
+      return reduceGrade(s, { type: "answer", playerId: ctx.actorId, cell: a.cell, fid: a.fid, now: ctx.now }, ctx.rng);
+    }
+    if (a.type === "pass") return reduceGrade(s, { type: "pass", playerId: ctx.actorId, now: ctx.now }, ctx.rng);
+    hostOnly(ctx);
+    return reduceGrade(s, { type: "next", now: ctx.now }, ctx.rng);
+  },
+  auto(s, ctx) {
+    // Time da vez sem ninguém na sala: passa a vez sozinho.
+    const team = s.teams[s.turn as 0 | 1];
+    if (s.phase === "play" && !s.solo && team.length > 0 && team.every((id) => ctx.absent.has(id))) return reduceGrade(s, { type: "pass", playerId: team[0]!, now: ctx.now }, ctx.rng);
+    return s;
+  },
+  view: (s, viewer) => viewGradeFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => s.deadline,
+  timeUp: (s, ctx) => reduceGrade(s, { type: "time-up", now: ctx.now }, ctx.rng),
+  highlight(s) {
+    const [a, b] = s.wins;
+    if (a === b) return `A Grade da Bola terminou empatada: ${a} a ${b}.`;
+    const w = a > b ? 0 : 1;
+    return `O Time ${w === 0 ? "Amarelo" : "Azul"} venceu a Grade da Bola por ${Math.max(a, b)} a ${Math.min(a, b)}.`;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
@@ -859,6 +937,8 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   truco: truco as unknown as ExtraDef,
   guitarra: guitarra as unknown as ExtraDef,
   digita: digita as unknown as ExtraDef,
+  "bingo-bola": bingoBola as unknown as ExtraDef,
+  "grade-bola": gradeBola as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;

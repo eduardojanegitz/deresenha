@@ -40,7 +40,7 @@ export type Room = ReturnType<typeof useRoom>;
 
 /** `embed`: a sala aberta dentro da janelinha flutuante (sem barra do topo, sem novo botão de janelinha). */
 /** Jogos que ganham mais largura no computador. */
-const WIDE: Record<string, string> = { truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", digita: "lg:max-w-[960px]" };
+const WIDE: Record<string, string> = { truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", digita: "lg:max-w-[960px]", "bingo-bola": "lg:max-w-[1080px]", "grade-bola": "lg:max-w-[1080px]" };
 
 export function RoomScreen({ code, embed = false }: { code: string; embed?: boolean }) {
   const pip = usePip(code);

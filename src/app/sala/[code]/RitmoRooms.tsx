@@ -18,7 +18,7 @@ import type { Room } from "./RoomScreen";
    placar parcial para a sala a cada segundo; o relógio é o do servidor (room.serverNow). */
 
 /** Relógio da sala, sem tique-taque: avisa o servidor quando o prazo passa. */
-function useRoomClock(view: RoomView, room: Room) {
+export function useRoomClock(view: RoomView, room: Room) {
   const [now, setNow] = useState(() => room.serverNow());
   const sent = useRef<number | null>(null);
   const roomRef = useRef(room);
@@ -42,7 +42,7 @@ function useRoomClock(view: RoomView, room: Room) {
 
 /** Ação de jogo com identidade estável (o useCommon cria uma função nova a cada desenho da tela,
     o que reiniciaria os temporizadores que mandam o placar). */
-function useGame({ view, room }: Common) {
+export function useGame({ view, room }: Common) {
   const { game } = useCommon({ view, room });
   const ref = useRef(game);
   ref.current = game;

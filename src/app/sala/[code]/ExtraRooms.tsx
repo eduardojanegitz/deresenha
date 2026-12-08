@@ -19,6 +19,7 @@ import { BombaRoom, ConcordoRoom, EmojiRoom, FakeFatoRoom } from "./FestaRooms";
 import { PensaRoom, TabuRoom, VerdadeRoom } from "./JogosRooms";
 import { TrucoRoom } from "./TrucoRoom";
 import { DigitaRoom, GuitarraRoom } from "./RitmoRooms";
+import { BingoRoom, GradeRoom } from "./BolaRooms";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
 
@@ -105,6 +106,28 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
     summary: (c) => `${c.mode === "todos" ? "todo mundo toca junto" : "X1, quem ganha fica"}, ${c.rounds} ${c.rounds === 1 ? "música" : "músicas"}, ${c.level === "facil" ? "fácil" : c.level === "dificil" ? "pesado" : "médio"}`,
   },
   digita: { name: "Corrida de digitação", piece: "capsula", roundsLabel: "Corridas", min: 1, max: 10, noThemes: true, summary: (c) => `${c.rounds} ${c.rounds === 1 ? "corrida" : "corridas"}, quem digitar a frase primeiro ganha` },
+  "bingo-bola": {
+    name: "Bingo da Bola",
+    piece: "bolota",
+    roundsLabel: "",
+    min: 0,
+    max: 0,
+    noThemes: true,
+    seconds: [6, 10, 15],
+    secondsLabel: "Tempo para cada jogador",
+    summary: (c) => `mesma cartela para todos, ${c.seconds} s por jogador, 3 vidas`,
+  },
+  "grade-bola": {
+    name: "Grade da Bola",
+    piece: "tijolo",
+    roundsLabel: "Grades",
+    min: 1,
+    max: 5,
+    noThemes: true,
+    seconds: [15, 25, 40, 0],
+    secondsLabel: "Tempo por jogada",
+    summary: (c) => `${c.rounds} ${c.rounds === 1 ? "grade" : "grades"}, Time Amarelo contra Time Azul${c.seconds ? `, ${c.seconds} s por jogada` : ""}`,
+  },
   verdade: { name: "Verdade ou desafio", piece: "estrela", roundsLabel: "Vezes de cada um", min: 1, max: 5, summary: (c) => `cada um joga ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, desafio vale o dobro` },
 };
 
@@ -782,6 +805,8 @@ export function ExtraRoom({ view, room }: Common) {
   if (g === "truco") return <TrucoRoom view={view} room={room} />;
   if (g === "guitarra") return <GuitarraRoom view={view} room={room} />;
   if (g === "digita") return <DigitaRoom view={view} room={room} />;
+  if (g === "bingo-bola") return <BingoRoom view={view} room={room} />;
+  if (g === "grade-bola") return <GradeRoom view={view} room={room} />;
   if (g === "concordo") return <ConcordoRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "desenha") return <DesenhaRoom view={view} room={room} />;
   if (g === "telefone") return <TelefoneRoom view={view} room={room} />;

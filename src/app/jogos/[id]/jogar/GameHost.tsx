@@ -1,6 +1,7 @@
 "use client";
 
 import type { GameId } from "@/content/types";
+import { BingoGame, GradeGame } from "@/games/bola/BolaGames";
 import { InfiltradoGame } from "@/games/infiltrado/InfiltradoGame";
 import { LimiteGame } from "@/games/limite/LimiteGame";
 import { MentiraGame } from "@/games/mentira/MentiraGame";
@@ -20,6 +21,8 @@ const SCREENS: Partial<Record<GameId, React.ComponentType>> = {
   "quem-sou-eu": QuemGame,
   limite: LimiteGame,
   mentira: MentiraGame,
+  "bingo-bola": BingoGame,
+  "grade-bola": GradeGame,
 };
 
 export function GameHost({ id }: { id: GameId }) {
