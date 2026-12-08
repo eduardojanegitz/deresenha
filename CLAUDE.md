@@ -44,7 +44,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   o servidor só confere se os números são possíveis. Laços com `setInterval` usam ação e relógio em `ref`
   (`useGame`), porque `room` e `game` mudam a cada desenho da tela e reiniciariam os temporizadores.
   A largura extra no computador fica no mapa `WIDE` do `RoomScreen.tsx`.
-  Jogos de futebol (Bingo da Bola e Grade da Bola): base de clubes e ~420 jogadores em `src/content/futebol.ts`
+  Jogos de futebol (Bingo da Bola e Grade da Bola): base de clubes e ~720 jogadores em `src/content/futebol.ts`
   (**precisa de revisão**: clube faltando na carreira vira resposta "errada" injusta), motores `bingo.ts` e
   `grade.ts`, telas comuns em `src/games/bola/` (`Play.tsx` serve sala e modo sozinho; `BolaGames.tsx` é o
   modo sozinho; `ui.tsx` tem foto, escudo e busca), sala em `BolaRooms.tsx`. Fotos vêm da Wikipédia na hora
