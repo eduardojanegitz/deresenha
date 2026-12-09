@@ -1,0 +1,51 @@
+/** Tokens de cor do app (src/app/globals.css, bloco @theme). Mantenha em sincronia. */
+export const COR = {
+  feltro: "#0f6b52",
+  feltroD: "#0a4d3b",
+  noite: "#0b3b2e",
+  noite2: "#114a3a",
+  noite3: "#062a20",
+  chiclete: "#ff6f91",
+  chicleteD: "#d94a70",
+  chicleteT: "#ffe1e8",
+  gema: "#ffc23d",
+  gemaD: "#d99a12",
+  gemaT: "#fff0c9",
+  ceu: "#6ec1ff",
+  ceuD: "#3e97da",
+  ceuT: "#ddf0ff",
+  lilas: "#b7a4ff",
+  lilasD: "#8c76e0",
+  lilasT: "#ece7ff",
+  menta: "#43c59e",
+  mentaD: "#24a07b",
+  mentaT: "#d5f3e9",
+  laranja: "#ff8a3d",
+  laranjaD: "#d9631a",
+  laranjaT: "#ffe6d3",
+  giz: "#f1f4ef",
+  sup2: "#e4ebe3",
+  linha: "#d3ddd3",
+  tinta: "#14241e",
+  tinta2: "#4b5e56",
+  ok: "#23a05b",
+  erro: "#e2434b",
+  creme: "#fff3d6",
+  /** Tom "noite" do app (revelações). */
+  noiteFg: "#eaf4ee",
+  noiteFg2: "#a9c7ba",
+  noiteLinha: "#1e5a48",
+  /** Gorro do tema de Natal (src/brand/seasons.ts). */
+  natal: "#d93a36",
+} as const;
+
+export type Par = { c: string; d: string; t: string };
+export const PAR: Record<"chiclete" | "gema" | "ceu" | "lilas" | "menta" | "laranja" | "feltro", Par> = {
+  chiclete: { c: COR.chiclete, d: COR.chicleteD, t: COR.chicleteT },
+  gema: { c: COR.gema, d: COR.gemaD, t: COR.gemaT },
+  ceu: { c: COR.ceu, d: COR.ceuD, t: COR.ceuT },
+  lilas: { c: COR.lilas, d: COR.lilasD, t: COR.lilasT },
+  menta: { c: COR.menta, d: COR.mentaD, t: COR.mentaT },
+  laranja: { c: COR.laranja, d: COR.laranjaD, t: COR.laranjaT },
+  feltro: { c: COR.feltro, d: COR.feltroD, t: COR.mentaT },
+};

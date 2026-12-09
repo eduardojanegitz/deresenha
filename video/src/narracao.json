@@ -1,0 +1,113 @@
+[
+  {
+    "id": "p1",
+    "inicio": 270,
+    "texto": "Isso é o DeResenha."
+  },
+  {
+    "id": "p2",
+    "inicio": 420,
+    "texto": "Jogos de festa pra turma reunida, direto no celular."
+  },
+  {
+    "id": "q1",
+    "inicio": 745,
+    "texto": "Sabe quando junta todo mundo... e ninguém sabe o que jogar?"
+  },
+  {
+    "id": "q2",
+    "inicio": 955,
+    "texto": "Um procura o baralho, outro esqueceu a regra... e a noite vai embora."
+  },
+  {
+    "id": "d1",
+    "inicio": 1206,
+    "texto": "Jogo da Nota!"
+  },
+  {
+    "id": "d3",
+    "inicio": 1326,
+    "texto": "Quiz Relâmpago!"
+  },
+  {
+    "id": "d2",
+    "inicio": 1446,
+    "texto": "Infiltrado!"
+  },
+  {
+    "id": "d5",
+    "inicio": 1566,
+    "texto": "Truco!"
+  },
+  {
+    "id": "d4",
+    "inicio": 1686,
+    "texto": "Desenha Aí!"
+  },
+  {
+    "id": "d6",
+    "inicio": 1806,
+    "texto": "Duelo de guitarra!"
+  },
+  {
+    "id": "d8",
+    "inicio": 1926,
+    "texto": "Corrida de digitação!"
+  },
+  {
+    "id": "d7",
+    "inicio": 2046,
+    "texto": "Bingo da Bola!"
+  },
+  {
+    "id": "d9",
+    "inicio": 2190,
+    "texto": "São trinta e um jogos. Pra qualquer turma."
+  },
+  {
+    "id": "j1",
+    "inicio": 2680,
+    "texto": "É simples: uma pessoa cria a sala."
+  },
+  {
+    "id": "j2",
+    "inicio": 2860,
+    "texto": "A turma entra pelo código, cada um escolhe a sua peça..."
+  },
+  {
+    "id": "j3",
+    "inicio": 3120,
+    "texto": "e valendo!"
+  },
+  {
+    "id": "f1",
+    "inicio": 3368,
+    "texto": "Sem cadastro, direto no navegador."
+  },
+  {
+    "id": "f2",
+    "inicio": 3518,
+    "texto": "Num celular só, passando de mão em mão... ou cada um no seu."
+  },
+  {
+    "id": "f3",
+    "inicio": 3755,
+    "texto": "Reações ao vivo, placar da noite... e gorro de Natal.",
+    "rate": "+12%"
+  },
+  {
+    "id": "h1",
+    "inicio": 4000,
+    "texto": "E quem perde..."
+  },
+  {
+    "id": "h2",
+    "inicio": 4110,
+    "texto": "paga prenda."
+  },
+  {
+    "id": "e1",
+    "inicio": 4500,
+    "texto": "DeResenha. Chama a turma."
+  }
+]

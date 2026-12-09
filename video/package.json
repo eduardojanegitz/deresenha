@@ -1,0 +1,27 @@
+{
+  "name": "deresenha-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vídeo de lançamento do DeResenha (Remotion). Projeto isolado do app.",
+  "scripts": {
+    "studio": "remotion studio",
+    "audio": "node scripts/music.mjs",
+    "voz": "python scripts/voz.py",
+    "still": "remotion still Lancamento",
+    "render": "remotion render Lancamento out/deresenha-lancamento.mp4",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "remotion": "4.0.549",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.3"
+  }
+}

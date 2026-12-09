@@ -1,0 +1,4 @@
+node_modules/
+out/
+# Gerados por "npm run audio" (rápido e offline): não precisam ir para o git.
+public/audio/

@@ -1,0 +1,15 @@
+{
+  "fps": 60,
+  "bpm": 120,
+  "cenas": [
+    { "id": "abertura", "inicio": 0, "duracao": 240 },
+    { "id": "proposta", "inicio": 240, "duracao": 480 },
+    { "id": "problema", "inicio": 720, "duracao": 480 },
+    { "id": "demonstracao", "inicio": 1200, "duracao": 1440 },
+    { "id": "jornada", "inicio": 2640, "duracao": 720 },
+    { "id": "diferenciais", "inicio": 3360, "duracao": 600 },
+    { "id": "prenda", "inicio": 3960, "duracao": 480 },
+    { "id": "encerramento", "inicio": 4440, "duracao": 360 }
+  ],
+  "total": 4800
+}
