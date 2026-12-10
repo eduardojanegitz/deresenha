@@ -6,6 +6,7 @@ import { SONG_NAMES } from "@/content/sala-ritmo";
 import { encodeNotes, guitarMult, songChart, type GuitarLevel, type GuitarPlaylist, type GuitarSong } from "@/engine/guitarra";
 import { EndActions, MatchFrame, SetupShell } from "@/ui/frame";
 import { ChipGroup, ErrorNote, useTone } from "@/ui/play";
+import { DjMode, type DjSource } from "./DjMode";
 import { hostAudio, playSong, prepareSong, setSpeakerDelay, songPosition, songReact, speakerDelay, stopSong } from "./host";
 import { DelayControl, LEVEL_NAME, TrackView, useGuitarTrack, type Stats } from "./Track";
 
@@ -17,6 +18,10 @@ const LEVELS: { value: GuitarLevel; label: string }[] = [
   { value: "facil", label: "Fácil" },
   { value: "medio", label: "Médio" },
   { value: "dificil", label: "Pesado" },
+];
+const MODES: { value: SoloConfig["mode"]; label: string }[] = [
+  { value: "notas", label: "Tocar as notas" },
+  { value: "dj", label: "Mesa de DJ 🎧" },
 ];
 const PLAYLISTS: { value: GuitarPlaylist; label: string }[] = [
   { value: "classicos", label: "Clássicos no rock" },
@@ -60,6 +65,10 @@ const timingOf = (offsets: number[]) => {
 /* ---------- preparação ---------- */
 
 interface SoloConfig {
+  /** Tocar as notas (o jogo) ou a Mesa de DJ (mixar livre). */
+  mode: "notas" | "dj";
+  /** Na mesa: a batida pronta ou um arquivo do aparelho. */
+  djMusic: "demo" | "arquivo";
   playlist: GuitarPlaylist;
   level: GuitarLevel;
   rounds: number;
@@ -67,10 +76,71 @@ interface SoloConfig {
 }
 
 export function GuitarraGame() {
-  const [config, setConfig] = useState<SoloConfig>({ playlist: "classicos", level: "medio", rounds: 3, files: [] });
+  const [config, setConfig] = useState<SoloConfig>({ mode: "notas", djMusic: "demo", playlist: "classicos", level: "medio", rounds: 3, files: [] });
   const [key, setKey] = useState<number | null>(null);
+  const djSource = useMemo<DjSource>(() => (config.djMusic === "arquivo" && config.files[0] ? { kind: "file", file: config.files[0] } : { kind: "demo" }), [config.djMusic, config.files]);
+  if (key !== null && config.mode === "dj") return <DjMode key={key} source={djSource} onExit={() => setKey(null)} />;
   if (key !== null) return <GuitarSolo key={key} config={config} onRematch={() => setKey(Date.now())} onSetup={() => setKey(null)} />;
-  const mine = config.playlist === "minha";
+  const dj = config.mode === "dj";
+  const mine = dj ? config.djMusic === "arquivo" : config.playlist === "minha";
+  const filePicker = (
+    <div className="grid gap-3">
+      <p className="text-[16px]">
+        {dj ? "Escolha uma música do aparelho (MP3, M4A, WAV)." : "Escolha uma ou mais músicas do aparelho (MP3, M4A, WAV)."} O jogo ouve a música e acha as batidas ali mesmo: o arquivo não sai do seu aparelho.
+      </p>
+      <label className="btn btn-ghost cursor-pointer">
+        {config.files.length ? (dj ? "Trocar a música" : "Trocar as músicas") : dj ? "Escolher música do aparelho" : "Escolher músicas do aparelho"}
+        <input
+          type="file"
+          accept="audio/*"
+          multiple={!dj}
+          className="sr-only"
+          onChange={(e) => {
+            hostAudio();
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) setConfig((c) => ({ ...c, files }));
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {config.files.length > 0 && (
+        <ol className="grid gap-1 text-[15px]">
+          {(dj ? config.files.slice(0, 1) : config.files).map((f, i) => (
+            <li key={`${i}-${f.name}`} className="truncate">
+              {dj ? "🎵" : `${i + 1}.`} {f.name}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+  if (dj)
+    return (
+      <SetupShell
+        title="Mesa de DJ"
+        subtitle="Você é o DJ: gire o disco para fazer scratch, abafe e afine o som, faça loops, solte a buzina e prepare o DROP. A galera de bonecos reage a cada jogada, e na batida vale o dobro."
+        canStart={!mine || config.files.length > 0}
+        hint="Escolha a música do aparelho."
+        onStart={() => {
+          hostAudio(); // o toque libera o som no navegador
+          setKey(Date.now());
+        }}
+        startLabel="Abrir a mesa"
+      >
+        <ChipGroup label="Modo" options={MODES} value={[config.mode]} onToggle={(mode) => setConfig((c) => ({ ...c, mode }))} />
+        <ChipGroup
+          label="Música"
+          options={[
+            { value: "demo", label: "Batida da casa" },
+            { value: "arquivo", label: "Do meu aparelho" },
+          ]}
+          value={[config.djMusic]}
+          onToggle={(djMusic) => setConfig((c) => ({ ...c, djMusic }))}
+        />
+        {mine && filePicker}
+        <p className="muted text-[15px]">Dica: ligue o celular numa caixa de som. Dá para gravar o set e mandar para a turma.</p>
+      </SetupShell>
+    );
   return (
     <SetupShell
       title="Duelo de guitarra"
@@ -83,36 +153,11 @@ export function GuitarraGame() {
       }}
       startLabel="Jogar sozinho"
     >
+      <ChipGroup label="Modo" options={MODES} value={[config.mode]} onToggle={(mode) => setConfig((c) => ({ ...c, mode }))} />
       <ChipGroup label="Repertório" options={PLAYLISTS} value={[config.playlist]} onToggle={(playlist) => setConfig((c) => ({ ...c, playlist }))} />
       <ChipGroup label="Dificuldade" options={LEVELS} value={[config.level]} onToggle={(level) => setConfig((c) => ({ ...c, level }))} />
       {mine ? (
-        <div className="grid gap-3">
-          <p className="text-[16px]">Escolha uma ou mais músicas do aparelho (MP3, M4A, WAV). O jogo ouve cada uma e cria as notas ali mesmo: o arquivo não sai do seu aparelho.</p>
-          <label className="btn btn-ghost cursor-pointer">
-            {config.files.length ? "Trocar as músicas" : "Escolher músicas do aparelho"}
-            <input
-              type="file"
-              accept="audio/*"
-              multiple
-              className="sr-only"
-              onChange={(e) => {
-                hostAudio();
-                const files = Array.from(e.target.files ?? []);
-                if (files.length) setConfig((c) => ({ ...c, files }));
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {config.files.length > 0 && (
-            <ol className="grid gap-1 text-[15px]">
-              {config.files.map((f, i) => (
-                <li key={`${i}-${f.name}`} className="truncate">
-                  {i + 1}. {f.name}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        filePicker
       ) : (
         <ChipGroup label="Músicas" options={[1, 3, 5].map((v) => ({ value: v, label: `${v}` }))} value={[config.rounds]} onToggle={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
       )}

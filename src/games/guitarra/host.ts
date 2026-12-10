@@ -193,3 +193,13 @@ export function stopSong(fadeMs = 400) {
     /* já tinha parado */
   }
 }
+
+/** Abre um arquivo para a Mesa de DJ: o som e o andamento (para loops e efeitos caírem na batida). */
+export async function loadForDj(file: File, onProgress?: (p: number) => void): Promise<{ buffer: AudioBuffer; bpm: number; offsetMs: number; name: string }> {
+  const ac = hostAudio();
+  const buffer = await ac.decodeAudioData(await file.arrayBuffer());
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  const { data, rate } = mixDown(channels, buffer.sampleRate);
+  const a = await analyzeAudio(data, rate, "medio", onProgress);
+  return { buffer, bpm: a.bpm || 120, offsetMs: a.beatOffset, name: songNameFromFile(file.name) };
+}
