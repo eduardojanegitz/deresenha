@@ -13,6 +13,17 @@ import { hostAudio, loadForDj } from "./host";
    pista esquenta. Dá para gravar o set e compartilhar. */
 
 export type DjSource = { files: File[] };
+/** Na Batalha de DJ (Modo Sala): a galera manda reações e o placar vai para a sala. */
+export interface DjRoomLink {
+  /** Placar parcial da mesa, chamado a cada segundo. */
+  onLive: (live: { points: number; peak: number; drops: number; mixes: number; onBeat: number }) => void;
+  /** Contadores da galera (sobem quando chegam 🔥, 🍅 e pedidos de DROP). */
+  crowd: { fire: number; tomato: number; drop: number };
+  /** "Terminar o set" (vai para a nota da galera). */
+  onFinish: () => void;
+  /** Painel da sala (tempo, pedidos de música) no topo da mesa. */
+  top?: React.ReactNode;
+}
 type Pick = { kind: "demo"; id: DemoId } | { kind: "file"; file: File };
 type Loaded = { buffer: AudioBuffer; bpm: number; offsetMs: number; name: string };
 
@@ -106,7 +117,7 @@ const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.fl
 
 /* ---------- carregar as músicas ---------- */
 
-export function DjMode({ source, onExit }: { source: DjSource; onExit: () => void }) {
+export function DjMode({ source, onExit, room }: { source: DjSource; onExit: () => void; room?: DjRoomLink }) {
   useTone("noite");
   const [mixer, setMixer] = useState<DjMixer | null>(null);
   const [pendingB, setPendingB] = useState<string | null>(null);
@@ -165,7 +176,7 @@ export function DjMode({ source, onExit }: { source: DjSource; onExit: () => voi
         </div>
       </div>
     );
-  return <DjBoard mixer={mixer} pendingB={pendingB} onExit={onExit} />;
+  return <DjBoard mixer={mixer} pendingB={pendingB} onExit={onExit} room={room} />;
 }
 
 /* ---------- a mesa ---------- */
@@ -174,7 +185,7 @@ type Float = { id: number; text: string; x: number };
 type SetStats = { points: number; peak: number; onBeat: number; actions: number; drops: number; mixes: number };
 const freshStats = (): SetStats => ({ points: 0, peak: 0, onBeat: 0, actions: 0, drops: 0, mixes: 0 });
 
-function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string | null; onExit: () => void }) {
+function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: string | null; onExit: () => void; room?: DjRoomLink }) {
   const [, force] = useReducer((x: number) => x + 1, 0);
   const [version, setVersion] = useState(0);
   const [act, setAct] = useState<0 | 1>(0);
@@ -912,11 +923,44 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
   }, [telao, closeTelao]);
 
   const finish = async () => {
+    if (room) return room.onFinish();
     if (video.current) video.current.recorder.stop();
     for (const d of mixer.decks) d?.pause();
     if (rec.on) await toggleRec();
     setEnded(true);
   };
+
+  // Batalha de DJ: o placar da mesa vai para a sala a cada segundo...
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  useEffect(() => {
+    if (!room) return;
+    const id = window.setInterval(() => {
+      const st = statsRef.current;
+      roomRef.current?.onLive({ points: st.points, peak: Math.round(st.peak), drops: st.drops, mixes: st.mixes, onBeat: st.actions ? Math.round((st.onBeat / st.actions) * 100) : 0 });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [!!room]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...e o que a galera manda esquenta (ou esfria) a pista.
+  const seenCrowd = useRef(room?.crowd ?? { fire: 0, tomato: 0, drop: 0 });
+  const crowdNow = room?.crowd;
+  useEffect(() => {
+    if (!crowdNow) return;
+    const old = seenCrowd.current;
+    seenCrowd.current = crowdNow;
+    const fire = crowdNow.fire - old.fire;
+    const tomato = crowdNow.tomato - old.tomato;
+    const drop = crowdNow.drop - old.drop;
+    if (fire > 0) {
+      hypeRef.current = Math.min(100, hypeRef.current + fire * 2);
+      pop(`🔥 x${fire} da galera`);
+    }
+    if (tomato > 0) {
+      hypeRef.current = Math.max(0, hypeRef.current - tomato * 3);
+      pop(`🍅 x${tomato}! Capricha!`);
+    }
+    if (drop > 0) pop("🙌 A galera quer DROP! (Q)");
+  }, [crowdNow?.fire, crowdNow?.tomato, crowdNow?.drop]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const level = levelOf(hype);
   hudRef.current = { points, level: level.name, emoji: level.emoji, dropAt };
@@ -970,6 +1014,7 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
     <div className="mx-auto grid max-w-[1240px] gap-3 px-3 pt-1 pb-10 text-white lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-6 lg:px-4">
       {/* Esquerda: pista, discos e mixer. */}
       <div className="grid content-start gap-3">
+        {room?.top}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-display text-[17px] font-extrabold">🎧 Mesa de DJ</p>
@@ -987,7 +1032,8 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
             📺 Modo telão
           </button>
           <button
-            className={`h-10 rounded-full text-[14px] font-bold ${vid.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/10"}`}
+            className={`h-10 rounded-full text-[14px] font-bold disabled:opacity-40 ${vid.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/10"}`}
+            disabled={!!room}
             onClick={toggleVideo}
             title="Grava um vídeo da pista com o som do set"
           >
@@ -1417,7 +1463,9 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
 
         <div className="grid grid-cols-2 gap-2">
           <button
-            className={`grid h-14 place-items-center rounded-full px-3 font-bold ${rec.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/15 text-white"}`}
+            className={`grid h-14 place-items-center rounded-full px-3 font-bold disabled:opacity-40 ${rec.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/15 text-white"}`}
+            disabled={!!room}
+            title={room ? "Na batalha, grave pelo modo sozinho" : undefined}
             onClick={toggleRec}
             aria-label={rec.on ? "Parar de gravar" : "Gravar o set"}
           >
@@ -1428,9 +1476,11 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
           </button>
         </div>
         {rec.url && !rec.on && <RecordingCard url={rec.url} fileName={fileName} onShare={share} canShare={!!rec.blob} />}
-        <button className="text-[15px] font-semibold text-white/60 underline underline-offset-4" onClick={onExit}>
-          Sair da mesa
-        </button>
+        {!room && (
+          <button className="text-[15px] font-semibold text-white/60 underline underline-offset-4" onClick={onExit}>
+            Sair da mesa
+          </button>
+        )}
       </div>
     </div>
   );

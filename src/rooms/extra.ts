@@ -13,6 +13,7 @@ import { RACE_TEXTS, SONG_NAMES } from "@/content/sala-ritmo";
 import { BINGO_SECONDS, createBingo, DEFAULT_BINGO_CONFIG, reduceBingo, viewBingoFor, type BingoState } from "@/engine/bingo";
 import { createGrade, DEFAULT_GRADE_CONFIG, GRADE_SECONDS, reduceGrade, viewGradeFor, type GradeState } from "@/engine/grade";
 import { FOOTBALLER_BY_ID } from "@/content/futebol";
+import { bestDjSet, createDjBattle, DEFAULT_DJ_BATTLE_CONFIG, djBattleDeadline, DJ_BATTLE_MIN, reduceDjBattle, viewDjBattleFor, type DjBattleState } from "@/engine/batalha-dj";
 import { createDigita, DEFAULT_DIGITA_CONFIG, digitaDeadline, DIGITA_MIN, reduceDigita, viewDigitaFor, type DigitaState } from "@/engine/digita";
 import { createGuitarra, DEFAULT_GUITARRA_CONFIG, GUITARRA_MIN, guitarraDeadline, reduceGuitarra, viewGuitarraFor, type GuitarraState } from "@/engine/guitarra";
 import { createTruco, DEFAULT_TRUCO_CONFIG, reduceTruco, TRUCO_MIN, TRUCO_SAYS, TRUCO_SECONDS, TRUCO_SIGNALS, viewTrucoFor, type TrucoState } from "@/engine/truco";
@@ -36,8 +37,8 @@ import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, 
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "digita" | "bingo-bola" | "grade-bola";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "digita", "bingo-bola", "grade-bola"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "dj" | "digita" | "bingo-bola" | "grade-bola";
+export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "dj", "digita", "bingo-bola", "grade-bola"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -841,6 +842,72 @@ const guitarra: ExtraDef<GuitarraState> = {
   },
 };
 
+/* ---------- Batalha de DJ ---------- */
+
+const djBattle: ExtraDef<DjBattleState> = {
+  min: DJ_BATTLE_MIN,
+  defaults: { ...DEFAULT_DJ_BATTLE_CONFIG },
+  config(c) {
+    const { rounds, seconds, mode } = c;
+    assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= 3, "rounds", "Cada um pode ser DJ de 1 a 3 vezes.");
+    assertRule(seconds === 60 || seconds === 90 || seconds === 120, "seconds", "Escolha 60, 90 ou 120 segundos por set.");
+    assertRule(mode === "batalha" || mode === "festa", "mode", "Modo inválido.");
+    return { rounds, seconds, mode };
+  },
+  themes: [],
+  create: (c, players, ctx) => createDjBattle({ rounds: Number(c.rounds), seconds: Number(c.seconds), mode: c.mode === "festa" ? "festa" : "batalha" }, players, ctx.actorId, ctx.now),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({
+        type: z.enum(["start", "progress", "cheer", "request", "answer", "end-set", "vote", "next"]),
+        points: z.number().min(0).max(10_000_000).optional(),
+        peak: z.number().min(0).max(1000).optional(),
+        drops: z.number().min(0).max(10_000).optional(),
+        mixes: z.number().min(0).max(10_000).optional(),
+        onBeat: z.number().min(0).max(1000).optional(),
+        fire: z.number().int().min(0).max(20).optional(),
+        tomato: z.number().int().min(0).max(20).optional(),
+        drop: z.number().int().min(0).max(20).optional(),
+        text: z.string().max(200).optional(),
+        id: z.number().int().min(0).max(1_000_000).optional(),
+        ok: z.boolean().optional(),
+        stars: z.number().int().min(1).max(5).optional(),
+      }),
+      raw,
+    );
+    const absent = [...ctx.absent];
+    switch (a.type) {
+      case "start":
+        return reduceDjBattle(s, { type: "start", playerId: ctx.actorId, now: ctx.now });
+      case "progress":
+        return reduceDjBattle(s, { type: "progress", playerId: ctx.actorId, now: ctx.now, live: { points: a.points ?? 0, peak: a.peak ?? 0, drops: a.drops ?? 0, mixes: a.mixes ?? 0, onBeat: a.onBeat ?? 0 } });
+      case "cheer":
+        return reduceDjBattle(s, { type: "cheer", playerId: ctx.actorId, counts: { fire: a.fire, tomato: a.tomato, drop: a.drop } });
+      case "request":
+        return reduceDjBattle(s, { type: "request", playerId: ctx.actorId, text: a.text ?? "" });
+      case "answer":
+        return reduceDjBattle(s, { type: "answer", playerId: ctx.actorId, id: a.id ?? -1, ok: a.ok ?? false });
+      case "end-set":
+        return reduceDjBattle(s, { type: "end-set", playerId: ctx.actorId, isHost: ctx.isHost, now: ctx.now, absent });
+      case "vote":
+        return reduceDjBattle(s, { type: "vote", playerId: ctx.actorId, stars: a.stars ?? 0, now: ctx.now, absent });
+      default:
+        hostOnly(ctx);
+        return reduceDjBattle(s, { type: "next", now: ctx.now });
+    }
+  },
+  auto: (s, ctx) => reduceDjBattle(s, { type: "auto", now: ctx.now, absent: [...ctx.absent] }),
+  view: (s, viewer) => viewDjBattleFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: djBattleDeadline,
+  timeUp: (s, ctx) => reduceDjBattle(s, { type: "time-up", now: ctx.now, absent: [...ctx.absent] }),
+  highlight(s) {
+    const best = bestDjSet(s);
+    if (!best || best.stars <= 0) return null;
+    return `${nameOf(s, best.dj)} fez o set da noite: nota ${best.stars.toLocaleString("pt-BR")} ⭐ e ${best.crowd.fire} 🔥 da galera.`;
+  },
+};
+
 /* ---------- Corrida de digitação ---------- */
 
 const digita: ExtraDef<DigitaState> = {
@@ -961,6 +1028,7 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   verdade: verdade as unknown as ExtraDef,
   truco: truco as unknown as ExtraDef,
   guitarra: guitarra as unknown as ExtraDef,
+  dj: djBattle as unknown as ExtraDef,
   digita: digita as unknown as ExtraDef,
   "bingo-bola": bingoBola as unknown as ExtraDef,
   "grade-bola": gradeBola as unknown as ExtraDef,

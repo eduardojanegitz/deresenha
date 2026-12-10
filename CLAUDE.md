@@ -44,6 +44,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   o servidor só confere se os números são possíveis. Laços com `setInterval` usam ação e relógio em `ref`
   (`useGame`), porque `room` e `game` mudam a cada desenho da tela e reiniciariam os temporizadores.
   A largura extra no computador fica no mapa `WIDE` do `RoomScreen.tsx`.
+  Batalha de DJ (`dj`): motor `src/engine/batalha-dj.ts`, telas em `DjRooms.tsx`. O DJ da vez abre a mesma
+  `DjMode` do modo sozinho com a prop `room` (placar da mesa vai para a sala a cada segundo; 🔥/🍅/🙌 da galera
+  aparecem na mesa e mexem na pista). Os toques da galera vão juntos num envio só (`cheer` com fire/tomato/drop),
+  um por vez: envios ao mesmo tempo dão 409 na sala.
   Jogos de futebol (Bingo da Bola e Grade da Bola): base de clubes e ~720 jogadores em `src/content/futebol.ts`
   (**precisa de revisão**: clube faltando na carreira vira resposta "errada" injusta), motores `bingo.ts` e
   `grade.ts`, telas comuns em `src/games/bola/` (`Play.tsx` serve sala e modo sozinho; `BolaGames.tsx` é o
@@ -60,14 +64,14 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `mentira.ts`, `sala.ts`, `sala-mais.ts`, `sala-festa.ts`, `sala-jogos.ts`, `sexo.ts`). Jogos com painel admin vão para o banco com `npm run db:seed`;
   os jogos só de sala (Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí, É sexo ou não é?,
   Stop, Quem disse isso?, Dicionário maluco, Termômetro, Emoji Charada, Bomba-relógio, Fake ou fato,
-  Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio, Duelo de guitarra, Corrida de digitação)
+  Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio, Duelo de guitarra, Batalha de DJ, Corrida de digitação)
   usam só o conteúdo embutido.
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (31)
+## Jogos prontos (32)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
@@ -83,11 +87,14 @@ Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista 
 1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
 parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
 os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu),
-Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; notas longas para segurar (`len`), scratch (`scratch`: arrastar na pista ou Espaço) e modo DROP (energia cheia, Enter: tudo em dobro por 8 s, grave reforçado); Mesa de DJ no modo sozinho (`DjMode.tsx` + motor `dj.ts`: dois discos A e B com crossfader, SYNC, entrada na batida, EQ de 3 faixas com corte, volume, velocidade, 4 marcações por disco, ondas na tela, "Passar para o outro como DJ" (mixagem automática de 4 compassos trocando os graves), disco com scratch de verdade, pad de filtro/eco, loops na batida e loops fixos, freio, spinback, build-up com DROP, efeitos ligáveis (estádio/reverb, avião/flanger, rádio velho, picotar/gate, sem voz/karaokê), 8 sons de baile, duas batidas prontas geradas na hora (`renderDemo` em pedaços: compassos que já passaram são desligados, senão fica lento), galera de bonecos, pista esquenta com batidas juntas e esfria com músicas atravessadas, e gravação do set); X1 "quem ganha fica" com
+Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; notas longas para segurar (`len`), scratch (`scratch`: arrastar na pista ou Espaço) e modo DROP (energia cheia, Enter: tudo em dobro por 8 s, grave reforçado); Mesa de DJ no modo sozinho (`DjMode.tsx` + motor `dj.ts`: dois discos A e B com crossfader, SYNC, entrada na batida, EQ de 3 faixas com corte, volume, velocidade, 4 marcações por disco, ondas na tela, "Passar para o outro como DJ" (mixagem automática de 4 compassos trocando os graves), disco com scratch de verdade, pad de filtro/eco, loops na batida e loops fixos, freio, spinback, build-up com DROP, efeitos ligáveis (estádio/reverb, avião/flanger, rádio velho, picotar/gate, sem voz/karaokê), 8 sons de baile, duas batidas prontas geradas na hora (`renderDemo` em pedaços: compassos que já passaram são desligados, senão fica lento), galera de bonecos, pista esquenta com batidas juntas e esfria com músicas atravessadas, gravação do set, bateria com 8 pads na batida e "Gravar batida" (loop de 1 compasso), falas prontas (voz do aparelho) e 2 gritos gravados no microfone, tom −/+ sem mudar a velocidade, modo telão em tela cheia e vídeo do set em 1280×720); desafio do dia (mesma música para todo mundo no dia, sequência de dias guardada no aparelho); duo no mesmo aparelho (A S D F + Z/X e J K L Ç + M/vírgula); X1 "quem ganha fica" com
 plateia mandando 🔥 e 🍅, ou todo mundo junto; repertório: riffs gerados na hora por semente, "Clássicos no rock"
 (10 melodias de domínio público em `src/content/guitarra-classicos.ts`, cada compasso conferido por teste) ou
 "Sua música": quem comanda escolhe arquivos de áudio do aparelho, `src/games/guitarra/analyze.ts` cria as notas (segue as batidas uma a uma, mais notas no refrão, trilha seguindo a melodia)
 ali mesmo e só as notas vão para a sala; o som toca só nesse aparelho, com ajuste de atraso da caixa; a pista segue o relógio do próprio áudio (`songPosition` em `host.ts`); sozinho, errar abafa a música e o fim de cada música sugere acertar o tempo pela média dos toques),
+Batalha de DJ (cada um vira DJ por 60/90/120 s na Mesa de DJ do próprio aparelho, a galera manda 🔥, 🍅,
+"SOLTA O DROP!" e pedidos de música que o DJ aceita ou recusa, nota secreta de 1 a 5 estrelas; modo festa com
+um DJ só, sem tempo),
 Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúscula/pontuação não contam,
 20 s depois do primeiro chegar, colar é barrado pelo tempo mínimo por letra).
 

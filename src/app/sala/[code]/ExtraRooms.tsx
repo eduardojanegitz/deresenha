@@ -19,6 +19,7 @@ import { BombaRoom, ConcordoRoom, EmojiRoom, FakeFatoRoom } from "./FestaRooms";
 import { PensaRoom, TabuRoom, VerdadeRoom } from "./JogosRooms";
 import { TrucoRoom } from "./TrucoRoom";
 import { DigitaRoom, GuitarraRoom } from "./RitmoRooms";
+import { DjBattleRoom } from "./DjRooms";
 import { BingoRoom, GradeRoom } from "./BolaRooms";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
 import type { Room } from "./RoomScreen";
@@ -116,6 +117,21 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
       `${c.mode === "todos" ? "todo mundo toca junto" : "X1, quem ganha fica"}, ${c.rounds} ${c.rounds === 1 ? "música" : "músicas"}, ${c.level === "facil" ? "fácil" : c.level === "dificil" ? "pesado" : "médio"}${
         c.playlist === "classicos" ? ", clássicos de Beethoven, Mozart, Grieg e cia." : c.playlist === "minha" ? ", quem comanda escolhe as músicas do próprio aparelho e liga numa caixa de som" : ""
       }`,
+  },
+  dj: {
+    name: "Batalha de DJ",
+    piece: "estrela",
+    roundsLabel: "Vezes de DJ (cada um)",
+    min: 1,
+    max: 3,
+    noThemes: true,
+    seconds: [60, 90, 120],
+    secondsLabel: "Tempo de cada set",
+    options: [{ key: "mode", label: "Modo", values: [{ value: "batalha", label: "Batalha (todo mundo é DJ)" }, { value: "festa", label: "Festa (só quem comanda é DJ)" }] }],
+    summary: (c) =>
+      c.mode === "festa"
+        ? "quem comanda é o DJ da festa, sem tempo; a turma manda 🔥, 🍅 e pedidos de música e no fim dá a nota"
+        : `cada um é DJ ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, ${c.seconds} s de set, a turma reage e dá de 1 a 5 estrelas`,
   },
   digita: { name: "Corrida de digitação", piece: "capsula", roundsLabel: "Corridas", min: 1, max: 10, noThemes: true, summary: (c) => `${c.rounds} ${c.rounds === 1 ? "corrida" : "corridas"}, quem digitar a frase primeiro ganha` },
   "bingo-bola": {
@@ -817,6 +833,7 @@ export function ExtraRoom({ view, room }: Common) {
   if (g === "truco") return <TrucoRoom view={view} room={room} />;
   if (g === "guitarra") return <GuitarraRoom view={view} room={room} />;
   if (g === "digita") return <DigitaRoom view={view} room={room} />;
+  if (g === "dj") return <DjBattleRoom view={view} room={room} />;
   if (g === "bingo-bola") return <BingoRoom view={view} room={room} />;
   if (g === "grade-bola") return <GradeRoom view={view} room={room} />;
   if (g === "concordo") return <ConcordoRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
