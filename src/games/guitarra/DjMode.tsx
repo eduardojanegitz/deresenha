@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { Piece, type Mood } from "@/brand/Piece";
 import type { Accessory, PieceKind } from "@/engine/core";
 import { useTone } from "@/ui/play";
-import { DEMO_OFFSET_MS, DEMOS, DjMixer, renderDemo, type DemoId, type DjDeck, type DjMasterFx, type DjSample, type EqBand } from "./dj";
+import { DEMO_OFFSET_MS, DEMOS, DjMixer, renderDemo, type DemoId, type DjDeck, type DjMasterFx, type DjPad, type DjSample, type EqBand } from "./dj";
 import { hostAudio, loadForDj } from "./host";
 
 /* Mesa de DJ: duas músicas (discos A e B), crossfader, SYNC, EQ, marcações, loops, scratch e
@@ -79,6 +79,19 @@ const LOOPS = [
   { beats: 4, label: "1 compasso" },
   { beats: 8, label: "2 compassos" },
 ];
+const PADS: { id: DjPad; label: string; key: string }[] = [
+  { id: "bumbo", label: "Bumbo", key: "5" },
+  { id: "caixa", label: "Caixa", key: "6" },
+  { id: "chimbal", label: "Chimbal", key: "7" },
+  { id: "aberto", label: "Chimbal aberto", key: "8" },
+  { id: "aro", label: "Aro", key: "9" },
+  { id: "ee", label: "Êêê", key: "0" },
+  { id: "oo", label: "Ôôô", key: "-" },
+  { id: "acorde", label: "Acorde", key: "=" },
+];
+const PAD_COLORS = ["#ff5fd2", "#ff8a3d", "#ffc23d", "#43c59e", "#6ec1ff", "#b36bff", "#ff6b9a", "#5be0d0"];
+/** Falas prontas (voz do próprio aparelho). */
+const CALLS = ["Solta o som, DJ!", "Mãos pro alto!", "Três, dois, um!", "Que resenha!"];
 const CUE_KEYS = ["Z", "X", "C", "V"];
 const CUE_COLORS = ["#ff5fd2", "#ffc23d", "#43c59e", "#b36bff"];
 const DECK_COLOR = ["#ff5fd2", "#6ec1ff"] as const;
@@ -185,6 +198,11 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
   const actRef = useRef(act);
   actRef.current = act;
   const [mixState, setMixState] = useState<"ok" | "torto" | null>(null);
+  const [telao, setTelao] = useState(false);
+  const crowdPose = useRef<{ y: number; tilt: number }[]>(CROWD.map(() => ({ y: 0, tilt: 0 })));
+  const video = useRef<{ canvas: HTMLCanvasElement; imgs: (HTMLImageElement | null)[]; recorder: MediaRecorder; chunks: Blob[]; since: number } | null>(null);
+  const [vid, setVid] = useState<{ on: boolean; url: string | null; blob: Blob | null }>({ on: false, url: null, blob: null });
+  const hudRef = useRef({ points: 0, level: "", emoji: "", dropAt: -1e9 });
 
   const deckOf = (i: 0 | 1) => mixer.decks[i];
   const active = mixer.decks[act];
@@ -380,6 +398,72 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
     }
   };
 
+  const padFlash = useRef<(HTMLButtonElement | null)[]>([]);
+  const hitPad = useCallback(
+    (id: DjPad) => {
+      mixer.pad(id);
+      const el = padFlash.current[PADS.findIndex((x) => x.id === id)];
+      el?.animate([{ filter: "brightness(1.8)", transform: "scale(.94)" }, { filter: "none", transform: "none" }], { duration: 180 });
+      score(`pad-${id}`, 1);
+    },
+    [mixer, score],
+  );
+  const recordBeat = () => {
+    if (mixer.padRecord()) pop("⏺ Toque os pads: 1 compasso!");
+    else pop("Solte o som primeiro");
+    force();
+  };
+  const say = (text: string) => {
+    if (typeof speechSynthesis === "undefined") return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "pt-BR";
+    u.rate = 1.05;
+    u.pitch = 0.7;
+    u.volume = 1;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    score(`fala-${text}`, 4, "🗣️");
+  };
+  // Grito gravado no microfone: toque para gravar (até 4 s), toque de novo para parar.
+  const [shoutRec, setShoutRec] = useState<number | null>(null);
+  const shoutStop = useRef<(() => void) | null>(null);
+  const recordShout = async (i: number) => {
+    if (shoutRec !== null) {
+      shoutStop.current?.();
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true } });
+    } catch {
+      pop("Sem acesso ao microfone");
+      return;
+    }
+    const r = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    r.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      setShoutRec(null);
+      shoutStop.current = null;
+      try {
+        const buf = await mixer.ac.decodeAudioData(await new Blob(chunks, { type: r.mimeType }).arrayBuffer());
+        mixer.shouts[i] = trimSilence(mixer.ac, buf);
+        pop("📣 Grito gravado!");
+      } catch {
+        pop("Não deu para gravar, tente de novo");
+      }
+      force();
+    };
+    const timer = window.setTimeout(() => r.state === "recording" && r.stop(), 4000);
+    shoutStop.current = () => {
+      window.clearTimeout(timer);
+      if (r.state === "recording") r.stop();
+    };
+    r.start();
+    setShoutRec(i);
+  };
+
   // Teclado no computador.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -407,7 +491,9 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
       const tg = TOGGLES.find((f) => f.key === k);
       if (tg) return toggleFx(tg.id);
       const s = SAMPLES.find((x) => x.key === k);
-      if (s) doSample(s.id);
+      if (s) return doSample(s.id);
+      const pd = PADS.find((x) => x.key === e.key);
+      if (pd) hitPad(pd.id);
     };
     const up = (e: KeyboardEvent) => {
       if (ROLLS.some((r) => r.key === e.key.toUpperCase())) rollOff();
@@ -418,7 +504,7 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [mixer, togglePlay, setX, automix, sync, cue, rollOn, rollOff, hit, toggleFx, doSample]);
+  }, [mixer, togglePlay, setX, automix, sync, cue, rollOn, rollOff, hit, toggleFx, doSample, hitPad]);
 
   // Laço de cada quadro: discos girando, ondas, galera pulando, luzes e barras do som.
   useEffect(() => {
@@ -486,6 +572,7 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
         const b = playing ? Math.pow(1 - ((phase + off * (h > 50 ? 1 : 0)) % 1), 2.2) : 0;
         const tilt = h > 50 ? Math.sin((beat + i) * Math.PI) * (h / 10) : 0;
         el.style.transform = `translateY(${-b * amp}px) rotate(${tilt}deg)`;
+        crowdPose.current[i] = { y: -b * amp, tilt };
       });
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const fit = (cv: HTMLCanvasElement) => {
@@ -597,6 +684,47 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
           }
         }
       }
+      // Vídeo do set: pista, galera e placar num quadro só (o que vai para o arquivo).
+      const vr = video.current;
+      if (vr && cv) {
+        const vc = vr.canvas;
+        const g2 = vc.getContext("2d")!;
+        const VW = vc.width;
+        const VH = vc.height;
+        g2.drawImage(cv, 0, 0, VW, VH);
+        const n = CROWD.length;
+        const size = VH * 0.2;
+        vr.imgs.forEach((img, i) => {
+          if (!img) return;
+          const pose = crowdPose.current[i]!;
+          const x = ((i + 0.5) / n) * VW;
+          g2.save();
+          g2.translate(x, VH - size / 2 - 10 + pose.y * (VH / 250));
+          g2.rotate((pose.tilt * Math.PI) / 180);
+          g2.drawImage(img, -size / 2, -size / 2, size, size);
+          g2.restore();
+        });
+        const hud = hudRef.current;
+        g2.fillStyle = "#fff";
+        g2.font = "900 34px system-ui, sans-serif";
+        g2.textAlign = "left";
+        g2.fillText("🎧 DJ no DeResenha", 28, 56);
+        g2.font = "700 24px system-ui, sans-serif";
+        g2.fillText(`${hud.emoji} ${hud.level}`, 28, 92);
+        g2.textAlign = "right";
+        g2.font = "900 44px system-ui, sans-serif";
+        g2.fillText(hud.points.toLocaleString("pt-BR"), VW - 28, 60);
+        g2.font = "700 20px system-ui, sans-serif";
+        g2.fillText("pontos de pista", VW - 28, 88);
+        if (t - hud.dropAt < 2500) {
+          g2.textAlign = "center";
+          g2.font = `900 ${Math.round(VH * 0.18)}px system-ui, sans-serif`;
+          g2.fillStyle = "#b0237f";
+          g2.fillText("DROP!!!", VW / 2 + 4, VH * 0.42 + 6);
+          g2.fillStyle = "#fff";
+          g2.fillText("DROP!!!", VW / 2, VH * 0.42);
+        }
+      }
       if (t - lastUi > 200) {
         lastUi = t;
         setHype(Math.round(hypeRef.current));
@@ -688,13 +816,110 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
     const file = new File([rec.blob], fileName, { type: rec.blob.type });
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Meu set no DeResenha" }).catch(() => {});
   };
+  /** Foto de cada boneco (SVG com as cores já resolvidas), para desenhar no vídeo. */
+  const crowdImages = () =>
+    crowdEls.current.map((el) => {
+      const svg = el?.querySelector("svg");
+      if (!svg || !el?.offsetParent) return null;
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      const src = [svg, ...svg.querySelectorAll("*")];
+      const dst = [clone, ...clone.querySelectorAll("*")];
+      src.forEach((node, k) => {
+        const cs = getComputedStyle(node as Element);
+        const d = dst[k] as SVGElement;
+        if (cs.fill && cs.fill !== "none") d.setAttribute("fill", cs.fill);
+        if (cs.stroke && cs.stroke !== "none") d.setAttribute("stroke", cs.stroke);
+      });
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(clone.outerHTML)}`;
+      return img;
+    });
+  const toggleVideo = () => {
+    const v = video.current;
+    if (v) {
+      v.recorder.stop();
+      return;
+    }
+    const vc = document.createElement("canvas");
+    vc.width = 1280;
+    vc.height = 720;
+    if (typeof vc.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+      pop("Este aparelho não grava vídeo");
+      return;
+    }
+    const stream = new MediaStream([...vc.captureStream(30).getVideoTracks(), ...mixer.outputStream().getAudioTracks()]);
+    const types = ["video/mp4;codecs=avc1,mp4a", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+    const type = types.find((m) => MediaRecorder.isTypeSupported(m));
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 3_000_000 } : undefined);
+    } catch {
+      pop("Este aparelho não grava vídeo");
+      return;
+    }
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => {
+      video.current = null;
+      stream.getVideoTracks().forEach((t) => t.stop());
+      const blob = chunks.length ? new Blob(chunks, { type: recorder.mimeType || "video/webm" }) : null;
+      setVid((old) => {
+        if (old.url) URL.revokeObjectURL(old.url);
+        return { on: false, url: blob ? URL.createObjectURL(blob) : null, blob };
+      });
+    };
+    video.current = { canvas: vc, imgs: crowdImages(), recorder, chunks, since: performance.now() };
+    recorder.start(500);
+    setVid((old) => ({ ...old, on: true }));
+    if (!mixer.decks.some((d) => d?.playing)) togglePlay(act);
+  };
+  const vidUrl = useRef<string | null>(null);
+  vidUrl.current = vid.url;
+  useEffect(
+    () => () => {
+      video.current?.recorder.stop();
+      if (vidUrl.current) URL.revokeObjectURL(vidUrl.current);
+    },
+    [],
+  );
+  const vidExt = vid.blob?.type.includes("mp4") ? "mp4" : "webm";
+  const shareVideo = async () => {
+    if (!vid.blob) return;
+    const file = new File([vid.blob], `set-deresenha.${vidExt}`, { type: vid.blob.type });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Meu set no DeResenha" }).catch(() => {});
+  };
+  // Telão: só a pista na tela inteira (para espelhar na TV); o teclado continua mixando.
+  const pistaEl = useRef<HTMLDivElement>(null);
+  const openTelao = () => {
+    setTelao(true);
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const closeTelao = useCallback(() => {
+    setTelao(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!telao) return;
+    const onFs = () => !document.fullscreenElement && setTelao(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeTelao();
+    document.addEventListener("fullscreenchange", onFs);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [telao, closeTelao]);
+
   const finish = async () => {
+    if (video.current) video.current.recorder.stop();
     for (const d of mixer.decks) d?.pause();
     if (rec.on) await toggleRec();
     setEnded(true);
   };
 
   const level = levelOf(hype);
+  hudRef.current = { points, level: level.name, emoji: level.emoji, dropAt };
   const dropping = performance.now() - dropAt < 2500;
   const mood: Mood = dropping ? "wow" : mixState === "torto" ? "sus" : hype >= 25 ? "happy" : "neutral";
   const confetti = useMemo(() => Array.from({ length: 28 }, (_, i) => ({ i, x: Math.random() * 100, d: Math.random() * 0.6, e: ["🎉", "✨", "🔥", "💥", "🎊"][i % 5]! })), [dropAt]);
@@ -757,12 +982,60 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
             <p className="text-[13px] text-white/55">pontos de pista</p>
           </div>
         </div>
-        <div className="relative h-[170px] overflow-hidden rounded-[24px] border-2 border-white/10 lg:h-[250px]">
+        <div className="grid grid-cols-2 gap-2">
+          <button className="h-10 rounded-full bg-white/10 text-[14px] font-bold" onClick={openTelao} title="Só a pista na tela inteira, para espelhar na TV">
+            📺 Modo telão
+          </button>
+          <button
+            className={`h-10 rounded-full text-[14px] font-bold ${vid.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/10"}`}
+            onClick={toggleVideo}
+            title="Grava um vídeo da pista com o som do set"
+          >
+            {vid.on ? `■ Parar vídeo · ${mmss((performance.now() - (video.current?.since ?? performance.now())) / 1000)}` : "🎬 Gravar vídeo"}
+          </button>
+        </div>
+        {vid.url && !vid.on && (
+          <div className="grid gap-2 rounded-[20px] border-2 border-white/15 bg-white/5 p-3">
+            <p className="font-bold">🎬 Vídeo do seu set</p>
+            <video src={vid.url} controls playsInline className="w-full rounded-[12px]" />
+            <div className="grid grid-cols-2 gap-2">
+              <a className="btn btn-ghost" href={vid.url} download={`set-deresenha.${vidExt}`}>
+                Baixar
+              </a>
+              {typeof navigator !== "undefined" && typeof navigator.canShare === "function" ? (
+                <button className="btn btn-ghost" onClick={() => void shareVideo()}>
+                  Compartilhar
+                </button>
+              ) : null}
+            </div>
+          </div>
+        )}
+        <div
+          ref={pistaEl}
+          className={telao ? "fixed inset-0 z-[80] overflow-hidden bg-black" : "relative h-[170px] overflow-hidden rounded-[24px] border-2 border-white/10 lg:h-[250px]"}
+        >
+          {telao && (
+            <>
+              <div className="pointer-events-none absolute top-4 left-5 z-10 text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]">
+                <p className="font-display text-[clamp(20px,3vw,40px)] font-black">🎧 {lead?.name ?? "Mesa de DJ"}</p>
+                <p className="text-[clamp(14px,2vw,26px)] font-bold">
+                  {level.emoji} {level.name} · {lead ? `${Math.round(lead.liveBpm)} bpm` : ""}
+                </p>
+              </div>
+              <div className="pointer-events-none absolute top-4 right-5 z-10 text-right text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]">
+                <p className="num text-[clamp(28px,5vw,64px)] leading-none">{points.toLocaleString("pt-BR")}</p>
+                <p className="text-[clamp(12px,1.6vw,20px)] font-bold">pontos de pista</p>
+              </div>
+              <button className="absolute right-4 bottom-4 z-20 rounded-full bg-black/50 px-4 py-2 text-[14px] font-bold text-white/80" onClick={closeTelao}>
+                Sair do telão
+              </button>
+            </>
+          )}
           <canvas ref={canvas} className="absolute inset-0 size-full" aria-hidden="true" />
           <div className="absolute inset-x-0 bottom-1 flex items-end justify-around px-2" aria-hidden="true">
             {CROWD.map((c, i) => (
               <div key={i} ref={(el) => void (crowdEls.current[i] = el)} className={i >= 7 ? "hidden sm:block" : ""}>
-                <Piece kind={c.kind} accessory={c.accessory} mood={mood} size={i % 3 === 1 ? 42 : 36} />
+                <Piece kind={c.kind} accessory={c.accessory} mood={mood} size={telao ? Math.round(Math.min(i % 3 === 1 ? 130 : 110, window.innerWidth / (i % 3 === 1 ? 10 : 12))) : i % 3 === 1 ? 42 : 36} />
               </div>
             ))}
           </div>
@@ -856,6 +1129,11 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
                 deckOf(i)?.setTempo(v);
                 force();
               }}
+              onKey={(k) => {
+                deckOf(i)?.setKey(k);
+                if (k !== 0) score(`tom${i}`, 3, "🎼");
+                force();
+              }}
               onSeek={(f) => {
                 const d = deckOf(i);
                 if (d) d.seek(f * d.durationSec);
@@ -897,7 +1175,7 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
           </button>
         </div>
         <p className="hidden text-[13px] leading-relaxed text-white/45 lg:block">
-          Teclado: Espaço toca/pausa o disco escolhido · N troca de disco · L SYNC · Z X C V marcações · segure 1 2 3 4 para os loops · Q W E R efeitos · T Y U I O ligam efeitos · A a K sons · ← → crossfader · M passa para o outro disco. Na batida vale o dobro; repetir o mesmo cansa a galera; duas músicas atravessadas esfriam a pista.
+          Teclado: Espaço toca/pausa o disco escolhido · N troca de disco · L SYNC · Z X C V marcações · segure 1 2 3 4 para os loops · Q W E R efeitos · T Y U I O ligam efeitos · A a K sons · 5 a = bateria · ← → crossfader · M passa para o outro disco. Na batida vale o dobro; repetir o mesmo cansa a galera; duas músicas atravessadas esfriam a pista.
         </p>
       </div>
 
@@ -1063,6 +1341,80 @@ function DjBoard({ mixer, pendingB, onExit }: { mixer: DjMixer; pendingB: string
           </div>
         </Section>
 
+        <Section title="Bateria (cai sempre no ritmo)">
+          <div className="grid grid-cols-4 gap-2">
+            {PADS.map((pd, k) => (
+              <button
+                key={pd.id}
+                ref={(el) => void (padFlash.current[k] = el)}
+                className="grid h-16 touch-none place-items-center rounded-[14px] text-[13px] leading-tight font-black text-black/75 select-none"
+                style={{ background: PAD_COLORS[k], boxShadow: `inset 0 -4px 0 rgba(0,0,0,.25)` }}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  hitPad(pd.id);
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {pd.label}
+                <span className="hidden text-[10px] text-black/45 lg:inline">{pd.key}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            {mixer.padRec ? (
+              <div className="relative grid h-11 place-items-center overflow-hidden rounded-[14px] border-2 border-[#ff3b3b] font-bold">
+                <div className="absolute inset-y-0 left-0 bg-[#ff3b3b]/40" style={{ width: `${Math.round((mixer.padRecProgress() ?? 0) * 100)}%` }} />
+                <span className="relative">⏺ Gravando… {mixer.padRec.events.length} toques</span>
+              </div>
+            ) : (
+              <button className="h-11 rounded-[14px] border-2 border-white/25 font-bold" onClick={recordBeat}>
+                {mixer.padLoop.length ? `🔁 Batida tocando (${mixer.padLoop.length}) · gravar outra` : "⏺ Gravar batida (1 compasso)"}
+              </button>
+            )}
+            <button
+              className="h-11 rounded-[14px] bg-white/10 px-3 font-bold disabled:opacity-40"
+              disabled={!mixer.padLoop.length && !mixer.padRec}
+              onClick={() => {
+                mixer.padClear();
+                force();
+              }}
+              aria-label="Apagar a batida gravada"
+            >
+              🗑️
+            </button>
+          </div>
+        </Section>
+
+        <Section title="Falas e gritos">
+          <div className="grid grid-cols-2 gap-2">
+            {CALLS.map((c) => (
+              <button key={c} className="min-h-11 rounded-[14px] bg-white/10 px-2 py-1.5 text-[13px] font-bold" onClick={() => say(c)}>
+                🗣️ {c}
+              </button>
+            ))}
+            {[0, 1].map((i) => {
+              const has = !!mixer.shouts[i];
+              const recording = shoutRec === i;
+              return (
+                <div key={i} className="grid grid-cols-[1fr_auto] gap-1">
+                  <button
+                    className={`min-h-11 rounded-[14px] px-2 text-[13px] font-bold ${recording ? "animate-pulse bg-[#ff3b3b] text-white" : has ? "bg-[#ffc23d] text-black/80" : "border-2 border-dashed border-white/30"}`}
+                    onClick={() => (has && !recording ? (mixer.playShout(i), score(`grito${i}`, 5, "📣")) : void recordShout(i))}
+                  >
+                    {recording ? "● Gravando… toque para parar" : has ? `📣 Seu grito ${i + 1}` : `🎙️ Gravar grito ${i + 1}`}
+                  </button>
+                  {has && !recording && (
+                    <button className="rounded-[14px] bg-white/10 px-2 text-[13px]" onClick={() => void recordShout(i)} aria-label={`Regravar o grito ${i + 1}`}>
+                      ↺
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[12px] text-white/45">As falas usam a voz do aparelho e não entram na gravação; os gritos entram (e pegam eco e filtro).</p>
+        </Section>
+
         <div className="grid grid-cols-2 gap-2">
           <button
             className={`grid h-14 place-items-center rounded-full px-3 font-bold ${rec.on ? "animate-pulse bg-[#ff3b3b] text-white" : "bg-white/15 text-white"}`}
@@ -1101,6 +1453,7 @@ function DeckPanel(props: {
   onKill: (band: EqBand) => void;
   onVolume: (v: number) => void;
   onTempo: (v: number) => void;
+  onKey: (k: number) => void;
   onSeek: (f: number) => void;
   onLoad: (p: Pick) => void;
 }) {
@@ -1255,8 +1608,44 @@ function DeckPanel(props: {
         />
         <span className="num w-7 text-right">{Math.round((deck?.tempo ?? 1) * 100)}</span>
       </label>
+      <div className="grid grid-cols-[34px_auto_1fr_auto] items-center gap-1 text-[11px] font-bold text-white/70 lg:grid-cols-[44px_auto_1fr_auto]">
+        <span>Tom</span>
+        <button className="size-7 rounded-full bg-white/10 text-[15px]" onClick={() => props.onKey((deck?.key ?? 0) - 1)} aria-label="Baixar o tom">
+          −
+        </button>
+        <span className="num text-center text-[13px]" style={{ color: deck?.key ? color : undefined }}>
+          {deck?.key ? (deck.key > 0 ? `+${deck.key}` : deck.key) : "original"}
+        </span>
+        <button className="size-7 rounded-full bg-white/10 text-[15px]" onClick={() => props.onKey((deck?.key ?? 0) + 1)} aria-label="Subir o tom">
+          +
+        </button>
+      </div>
     </div>
   );
+}
+
+/** Tira o silêncio do começo e do fim do grito (para ele sair na hora do toque). */
+function trimSilence(ac: AudioContext, buf: AudioBuffer): AudioBuffer {
+  const d = buf.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]!));
+  const th = Math.max(0.02, peak * 0.08);
+  let a = 0;
+  while (a < d.length && Math.abs(d[a]!) < th) a++;
+  let b = d.length - 1;
+  while (b > a && Math.abs(d[b]!) < th) b--;
+  a = Math.max(0, a - Math.round(buf.sampleRate * 0.01));
+  b = Math.min(d.length - 1, b + Math.round(buf.sampleRate * 0.15));
+  if (b - a < buf.sampleRate * 0.05) return buf;
+  const out = ac.createBuffer(buf.numberOfChannels, b - a, buf.sampleRate);
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(a, b), c);
+  // Normaliza: grito baixinho também sai forte.
+  const g = peak > 0 ? Math.min(4, 0.9 / peak) : 1;
+  for (let c = 0; c < out.numberOfChannels; c++) {
+    const ch = out.getChannelData(c);
+    for (let i = 0; i < ch.length; i++) ch[i] = ch[i]! * g;
+  }
+  return out;
 }
 
 function Stat({ big, title, sub }: { big: string; title: string; sub: string }) {

@@ -16,6 +16,8 @@
 export type DjSample = "buzina" | "sirene" | "laser" | "palmas" | "galera" | "boom" | "tamborzao" | "grave";
 export type DjMasterFx = "reverb" | "flanger" | "lofi" | "gate" | "karaoke";
 export type EqBand = "low" | "mid" | "high";
+export type DjPad = "bumbo" | "caixa" | "chimbal" | "aberto" | "aro" | "ee" | "oo" | "acorde";
+type PadHit = { kind: DjPad; beat: number };
 const now = (ac: BaseAudioContext) => ac.currentTime;
 
 /** Ruído branco de 2 s, reaproveitado por todos os efeitos. */
@@ -230,6 +232,57 @@ export const synth = {
     s.connect(f).connect(g).connect(out);
     s.start(t);
     s.stop(t + dur + 0.1);
+  },
+  /** Aro da caixa (o "tec" seco). */
+  rim(ac: BaseAudioContext, out: AudioNode, t: number) {
+    const o = ac.createOscillator();
+    o.type = "square";
+    o.frequency.value = 1700;
+    const f = ac.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = 1800;
+    f.Q.value = 3;
+    o.connect(f).connect(envGain(ac, out, t, 0.35, 0.001, 0, 0.05));
+    o.start(t);
+    o.stop(t + 0.08);
+  },
+  /** "Ê" ou "Ô" de baile: um zumbido passando por filtros nas frequências da voz (formantes). */
+  vox(ac: BaseAudioContext, out: AudioNode, t: number, vowel: "e" | "o", dur = 0.38) {
+    const formants: [number, number][] =
+      vowel === "e"
+        ? [
+            [530, 1],
+            [1840, 0.5],
+            [2480, 0.25],
+          ]
+        : [
+            [570, 1],
+            [840, 0.6],
+            [2410, 0.15],
+          ];
+    const o = ac.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(vowel === "e" ? 220 : 196, t);
+    o.frequency.linearRampToValueAtTime(vowel === "e" ? 235 : 175, t + dur);
+    const vib = ac.createOscillator();
+    vib.frequency.value = 5.5;
+    const vg = ac.createGain();
+    vg.gain.value = 4;
+    vib.connect(vg).connect(o.frequency);
+    const g = envGain(ac, out, t, 0.55, 0.03, dur * 0.6, dur * 0.4);
+    for (const [hz, amp] of formants) {
+      const f = ac.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = hz;
+      f.Q.value = 9;
+      const a = ac.createGain();
+      a.gain.value = amp * 3;
+      o.connect(f).connect(a).connect(g);
+    }
+    o.start(t);
+    vib.start(t);
+    o.stop(t + dur + 0.05);
+    vib.stop(t + dur + 0.05);
   },
   /** Tamborzão de baile: um compasso do ritmo do funk. */
   tamborzao(ac: BaseAudioContext, out: AudioNode, t: number, beat: number, noise: AudioBuffer) {
@@ -669,6 +722,113 @@ export class DjMixer {
     return true;
   }
 
+  /**
+   * Pad de bateria: cai na semicolcheia mais perto da música (fica no ritmo mesmo com o dedo um
+   * pouco fora). Se a gravação de batida está ligada, o toque entra no loop.
+   */
+  pad(kind: DjPad) {
+    const lead = this.lead();
+    const now = this.ac.currentTime;
+    let t = now + 0.005;
+    if (lead?.playing) {
+      const b = lead.beatAt().beat;
+      const q = Math.round(b / 0.25) * 0.25;
+      t = Math.max(now + 0.005, now + ((q - b) * lead.beatSec) / lead.tempo);
+      if (this.padRec) this.padRec.events.push({ kind, beat: ((q % 4) + 4) % 4 });
+    }
+    this.playPad(kind, t);
+  }
+  private playPad(kind: DjPad, t: number) {
+    const ac = this.ac;
+    const out = this.sfx;
+    const lead = this.lead();
+    const beat = lead ? lead.beatSec / lead.tempo : 0.5;
+    if (kind === "bumbo") synth.kick(ac, out, t);
+    else if (kind === "caixa") synth.clap(ac, out, t, this.noise);
+    else if (kind === "chimbal") synth.hat(ac, out, t, this.noise, false, 1.3);
+    else if (kind === "aberto") synth.hat(ac, out, t, this.noise, true, 1.2);
+    else if (kind === "aro") synth.rim(ac, out, t);
+    else if (kind === "ee" || kind === "oo") synth.vox(ac, out, t, kind === "ee" ? "e" : "o", beat * 0.8);
+    else synth.stab(ac, out, t, [261.63, 329.63, 392], beat * 0.4, 1.3);
+  }
+
+  /** Gravação de batida: 1 compasso de pads, que depois fica repetindo junto com a música. */
+  padRec: { events: PadHit[]; fromBeat: number; untilBeat: number } | null = null;
+  padLoop: PadHit[] = [];
+  private loopTimer = 0;
+  private loopNextBeat = -1;
+  padRecord(): boolean {
+    const lead = this.lead();
+    if (!lead?.playing) return false;
+    const b = lead.beatAt().beat;
+    this.padLoop = [];
+    this.padRec = { events: [], fromBeat: b, untilBeat: b + 4 };
+    if (!this.loopTimer) this.loopTimer = window.setInterval(() => this.loopTick(), 40);
+    return true;
+  }
+  /** 0 a 1: quanto do compasso de gravação já passou (null se não está gravando). */
+  padRecProgress(): number | null {
+    const lead = this.lead();
+    if (!this.padRec || !lead) return null;
+    return Math.max(0, Math.min(1, (lead.beatAt().beat - this.padRec.fromBeat) / 4));
+  }
+  padClear() {
+    this.padLoop = [];
+    this.padRec = null;
+  }
+  private loopTick() {
+    const lead = this.lead();
+    if (!lead?.playing) {
+      this.loopNextBeat = -1;
+      return;
+    }
+    const b = lead.beatAt().beat;
+    if (this.padRec && b >= this.padRec.untilBeat) {
+      this.padLoop = this.padRec.events;
+      this.padRec = null;
+      this.loopNextBeat = b;
+    }
+    // Começo, pulo na música (marcação, troca de disco) ou volta: recomeça a contar daqui.
+    if (!this.padLoop.length || this.loopNextBeat < 0 || Math.abs(this.loopNextBeat - b) > 1) {
+      this.loopNextBeat = b;
+      if (!this.padLoop.length) return;
+    }
+    const end = b + (0.15 * lead.tempo) / lead.beatSec;
+    for (const ev of this.padLoop) {
+      let k = Math.floor((this.loopNextBeat - ev.beat) / 4) * 4 + ev.beat;
+      while (k <= this.loopNextBeat) k += 4;
+      for (; k <= end; k += 4) {
+        const t = this.ac.currentTime + ((k - b) * lead.beatSec) / lead.tempo;
+        this.playPad(ev.kind, Math.max(this.ac.currentTime, t));
+      }
+    }
+    this.loopNextBeat = end;
+  }
+
+  /** Gritos gravados no microfone (dois espaços). */
+  readonly shouts: (AudioBuffer | null)[] = [null, null];
+  playShout(i: number) {
+    const b = this.shouts[i];
+    if (!b) return;
+    const src = this.ac.createBufferSource();
+    src.buffer = b;
+    const g = this.ac.createGain();
+    g.gain.value = 1.4;
+    // Passa pelo mestre (pega eco, reverb e filtro) e entra na gravação do set.
+    src.connect(g).connect(this.shelf);
+    src.start();
+  }
+
+  /** O som que sai da mesa, para gravar vídeo junto com a imagem. */
+  private streamDest: MediaStreamAudioDestinationNode | null = null;
+  outputStream(): MediaStream {
+    if (!this.streamDest) {
+      this.streamDest = this.ac.createMediaStreamDestination();
+      this.out.connect(this.streamDest);
+    }
+    return this.streamDest.stream;
+  }
+
   sample(kind: DjSample) {
     const t = this.ac.currentTime + 0.005;
     const out = this.sfx;
@@ -782,6 +942,7 @@ export class DjMixer {
 
   dispose() {
     this.cancelAutomix();
+    window.clearInterval(this.loopTimer);
     for (const d of this.decks) d?.dispose();
     try {
       this.gateOsc?.stop();
@@ -801,6 +962,8 @@ export class DjMixer {
 
 /* ---------- um deck ---------- */
 
+/** Janela do troca-tom (segundos): maior soa mais liso, menor atrasa menos. */
+const SHIFT_WINDOW = 0.08;
 const EQ_FREQ: Record<EqBand, number> = { low: 220, mid: 1000, high: 3500 };
 
 export class DjDeck {
@@ -826,6 +989,11 @@ export class DjDeck {
   private readonly eqNodes: Record<EqBand, BiquadFilterNode>;
   private readonly vol: GainNode;
   private readonly duckGain: GainNode;
+  /** Tom (em semitons), sem mudar a velocidade. */
+  key = 0;
+  private readonly keyDry: GainNode;
+  private readonly keyWet: GainNode;
+  private readonly shifters: { src: AudioBufferSourceNode; depth: GainNode }[] = [];
   private main: AudioBufferSourceNode | null = null;
   private readonly mainGain: GainNode;
   private rate = 1;
@@ -863,7 +1031,42 @@ export class DjDeck {
     this.eqNodes = { low: mk("low"), mid: mk("mid"), high: mk("high") };
     this.vol = ac.createGain();
     this.duckGain = ac.createGain();
-    this.bus.connect(this.eqNodes.low).connect(this.eqNodes.mid).connect(this.eqNodes.high).connect(this.vol).connect(this.duckGain).connect(mixer.inputs[index]);
+    // Troca de tom sem mudar a velocidade: duas cópias atrasadas, com o atraso andando sem parar
+    // (a música "escorrega" para cima ou para baixo) e trocando de uma para outra sem emenda.
+    const keyIn = ac.createGain();
+    this.keyDry = ac.createGain();
+    this.keyWet = ac.createGain();
+    this.keyWet.gain.value = 0;
+    this.bus.connect(keyIn);
+    keyIn.connect(this.keyDry).connect(this.eqNodes.low);
+    this.keyWet.connect(this.eqNodes.low);
+    const saw = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const sd = saw.getChannelData(0);
+    for (let i = 0; i < sd.length; i++) sd[i] = (i / sd.length) * 2 - 1;
+    const fadeCurve = new Float32Array(512);
+    for (let i = 0; i < 512; i++) fadeCurve[i] = (1 + Math.cos(Math.PI * ((i / 511) * 2 - 1))) / 2;
+    for (const phase of [0, 0.5]) {
+      const src = ac.createBufferSource();
+      src.buffer = saw;
+      src.loop = true;
+      src.playbackRate.value = 0;
+      const delay = ac.createDelay(1);
+      delay.delayTime.value = SHIFT_WINDOW / 2;
+      const depth = ac.createGain();
+      depth.gain.value = 0;
+      src.connect(depth).connect(delay.delayTime);
+      const shaper = ac.createWaveShaper();
+      shaper.curve = fadeCurve;
+      const fadeG = ac.createGain();
+      fadeG.gain.value = 0;
+      src.connect(shaper).connect(fadeG.gain);
+      keyIn.connect(delay).connect(fadeG).connect(this.keyWet);
+      src.start(0, phase);
+      this.shifters.push({ src, depth });
+    }
+    this.bus.disconnect();
+    this.bus.connect(keyIn);
+    this.eqNodes.low.connect(this.eqNodes.mid).connect(this.eqNodes.high).connect(this.vol).connect(this.duckGain).connect(mixer.inputs[index]);
     // Onda para a tela: maior volume a cada 10 ms.
     const blk = Math.max(1, Math.round(buffer.sampleRate / 100));
     const n = Math.ceil(buffer.length / blk);
@@ -1021,6 +1224,19 @@ export class DjDeck {
     const db = val <= -0.98 ? -40 : val < 0 ? val * 26 : val * 12;
     this.eqNodes[band].gain.setTargetAtTime(db, this.ac.currentTime, 0.012);
   }
+  /** Tom de -4 a +4 semitons, sem mexer na velocidade (junta com a velocidade para "travar o tom"). */
+  setKey(semitones: number) {
+    const k = Math.max(-4, Math.min(4, Math.round(semitones)));
+    this.key = k;
+    const t = this.ac.currentTime;
+    const r = Math.pow(2, k / 12);
+    this.keyDry.gain.setTargetAtTime(k === 0 ? 1 : 0, t, 0.015);
+    this.keyWet.gain.setTargetAtTime(k === 0 ? 0 : 1, t, 0.015);
+    for (const s of this.shifters) {
+      s.src.playbackRate.setValueAtTime(Math.abs(r - 1) / SHIFT_WINDOW, t);
+      s.depth.gain.setValueAtTime(((r > 1 ? -1 : 1) * SHIFT_WINDOW) / 2, t);
+    }
+  }
   setVolume(v: number) {
     this.volume = Math.max(0, Math.min(1, v));
     this.vol.gain.setTargetAtTime(this.volume, this.ac.currentTime, 0.012);
@@ -1170,6 +1386,7 @@ export class DjDeck {
 
   dispose() {
     this.onEnd = undefined;
+    for (const s of this.shifters) s.src.stop();
     this.scratchEnd();
     this.rollStop();
     this.pause();
