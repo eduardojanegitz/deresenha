@@ -7,10 +7,13 @@ import type { GuitarLevel } from "@/engine/guitarra";
  * 1. junta os canais e reduz a taxa para ~11 kHz (basta para achar batidas);
  * 2. mede, a cada 11 ms, quanto o espectro "cresceu" (fluxo espectral): pancadas de bateria,
  *    palhetadas e acordes aparecem como picos;
- * 3. escolhe os picos mais fortes, com uma folga mínima entre eles que depende da dificuldade;
- * 4. acha o andamento pela autocorrelação dos picos e encaixa as notas na grade quando estão perto;
- * 5. escolhe a trilha pelo "brilho" do som no pico (grave à esquerda, agudo à direita).
- * O resultado não são os riffs de verdade, mas segue o ritmo da música.
+ * 3. acha o andamento (autocorrelação) e depois segue as batidas uma a uma (programação dinâmica),
+ *    para acompanhar músicas tocadas ao vivo, que aceleram e freiam;
+ * 4. escolhe os picos mais fortes, com preferência pelos que caem na batida, mais notas nas partes
+ *    agitadas (refrão) e menos nas calmas, e encaixa cada nota na grade das batidas;
+ * 5. estima a altura do som em cada nota e põe a trilha seguindo a melodia: subiu, vai para a
+ *    direita; desceu, para a esquerda; repetiu, fica na mesma.
+ * O resultado não são os riffs de verdade, mas segue o ritmo e o desenho da música.
  */
 
 export interface SongAnalysis {
@@ -50,50 +53,134 @@ export function mixDown(channels: readonly Float32Array[], sampleRate: number): 
   return { data, rate: sampleRate / f };
 }
 
-/* FFT radix-2 (N fixo), com tabelas prontas. */
-const LOG2N = Math.log2(N);
-const REV = new Uint16Array(N);
-for (let i = 0; i < N; i++) {
-  let r = 0;
-  for (let b = 0; b < LOG2N; b++) r |= ((i >> b) & 1) << (LOG2N - 1 - b);
-  REV[i] = r;
-}
-const COS = new Float32Array(N / 2);
-const SIN = new Float32Array(N / 2);
-for (let i = 0; i < N / 2; i++) {
-  COS[i] = Math.cos((2 * Math.PI * i) / N);
-  SIN[i] = -Math.sin((2 * Math.PI * i) / N);
-}
-const HANN = new Float32Array(N);
-for (let i = 0; i < N; i++) HANN[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
-
-function fft(re: Float32Array, im: Float32Array) {
-  for (let i = 0; i < N; i++) {
-    const j = REV[i]!;
-    if (j > i) {
-      const t = re[i]!;
-      re[i] = re[j]!;
-      re[j] = t;
-    }
+/* FFT radix-2 com tabelas prontas, para dois tamanhos: 512 (batidas) e 2048 (altura do som). */
+function makeFft(n: number) {
+  const bits = Math.log2(n);
+  const rev = new Uint16Array(n);
+  for (let i = 0; i < n; i++) {
+    let r = 0;
+    for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
+    rev[i] = r;
   }
-  for (let size = 2; size <= N; size <<= 1) {
-    const half = size >> 1;
-    const step = N / size;
-    for (let start = 0; start < N; start += size) {
-      for (let k = 0; k < half; k++) {
-        const c = COS[k * step]!;
-        const s = SIN[k * step]!;
-        const a = start + k;
-        const b = a + half;
-        const tr = re[b]! * c - im[b]! * s;
-        const ti = re[b]! * s + im[b]! * c;
-        re[b] = re[a]! - tr;
-        im[b] = im[a]! - ti;
-        re[a]! += tr;
-        im[a]! += ti;
+  const cos = new Float32Array(n / 2);
+  const sin = new Float32Array(n / 2);
+  for (let i = 0; i < n / 2; i++) {
+    cos[i] = Math.cos((2 * Math.PI * i) / n);
+    sin[i] = -Math.sin((2 * Math.PI * i) / n);
+  }
+  const hann = new Float32Array(n);
+  for (let i = 0; i < n; i++) hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+  const run = (re: Float32Array, im: Float32Array) => {
+    for (let i = 0; i < n; i++) {
+      const j = rev[i]!;
+      if (j > i) {
+        const t = re[i]!;
+        re[i] = re[j]!;
+        re[j] = t;
       }
     }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1;
+      const step = n / size;
+      for (let start = 0; start < n; start += size) {
+        for (let k = 0; k < half; k++) {
+          const c = cos[k * step]!;
+          const s = sin[k * step]!;
+          const a = start + k;
+          const b = a + half;
+          const tr = re[b]! * c - im[b]! * s;
+          const ti = re[b]! * s + im[b]! * c;
+          re[b] = re[a]! - tr;
+          im[b] = im[a]! - ti;
+          re[a]! += tr;
+          im[a]! += ti;
+        }
+      }
+    }
+  };
+  return { run, hann };
+}
+const FFT = makeFft(N);
+const HANN = FFT.hann;
+const fft = FFT.run;
+
+/** Altura do som (em semitons MIDI) logo depois do ataque, por soma de harmônicos. */
+const PN = 2048;
+const PFFT = makeFft(PN);
+const pRe = new Float32Array(PN);
+const pIm = new Float32Array(PN);
+const pmag = new Float32Array(PN / 2);
+function pitchAt(data: Float32Array, rate: number, start: number): number {
+  for (let i = 0; i < PN; i++) {
+    pRe[i] = (data[start + i] ?? 0) * PFFT.hann[i]!;
+    pIm[i] = 0;
   }
+  PFFT.run(pRe, pIm);
+  for (let k = 0; k < PN / 2; k++) pmag[k] = Math.hypot(pRe[k]!, pIm[k]!);
+  const binHz = rate / PN;
+  const kMin = Math.max(2, Math.ceil(70 / binHz));
+  const kMax = Math.min(Math.floor(PN / 6) - 1, Math.floor(1100 / binHz));
+  let best = 0;
+  let bk = 0;
+  for (let k = kMin; k <= kMax; k++) {
+    const v = pmag[k]! + 0.7 * pmag[2 * k]! + 0.5 * pmag[3 * k]!;
+    if (v > best) {
+      best = v;
+      bk = k;
+    }
+  }
+  if (bk === 0) return 60;
+  const a = pmag[bk - 1]!;
+  const b = pmag[bk]!;
+  const c = pmag[bk + 1]!;
+  const den = a - 2 * b + c;
+  const k = bk + (den !== 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0);
+  return 69 + 12 * Math.log2((k * binHz) / 440);
+}
+
+/**
+ * Segue as batidas (Ellis, 2007): cada batida ganha pela força do pico e perde se a distância
+ * para a anterior foge do andamento. Devolve os quadros das batidas, em ordem.
+ */
+function trackBeats(env: Float32Array, period: number): number[] {
+  const n = env.length;
+  let sum = 0;
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    sum += env[i]!;
+    sq += env[i]! * env[i]!;
+  }
+  const sd = Math.sqrt(Math.max(1e-12, sq / Math.max(1, n) - (sum / Math.max(1, n)) ** 2));
+  const lo = Math.max(1, Math.round(period / 2));
+  const hi = Math.round(period * 2);
+  const cost = new Float32Array(hi + 1);
+  for (let d = lo; d <= hi; d++) cost[d] = 100 * Math.log(d / period) ** 2;
+  const score = new Float32Array(n);
+  const back = new Int32Array(n).fill(-1);
+  for (let t = 0; t < n; t++) {
+    let best = 0;
+    let bi = -1;
+    for (let d = lo; d <= hi && d <= t; d++) {
+      const v = score[t - d]! - cost[d]!;
+      if (v > best) {
+        best = v;
+        bi = t - d;
+      }
+    }
+    score[t] = env[t]! / sd + best;
+    back[t] = bi;
+  }
+  let end = -1;
+  let top = -Infinity;
+  for (let t = Math.max(0, n - hi); t < n; t++) {
+    if (score[t]! > top) {
+      top = score[t]!;
+      end = t;
+    }
+  }
+  const beats: number[] = [];
+  for (let t = end; t >= 0; t = back[t]!) beats.push(t);
+  return beats.reverse();
 }
 
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -106,7 +193,6 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
   const frames = Math.max(0, Math.floor((usable - N) / HOP) + 1);
   const hopMs = (HOP / rate) * 1000;
   const flux = new Float32Array(frames);
-  const bright = new Float32Array(frames);
   const re = new Float32Array(N);
   const im = new Float32Array(N);
   let prev = new Float32Array(N / 2);
@@ -119,18 +205,15 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
     }
     fft(re, im);
     let sum = 0;
-    let weighted = 0;
     for (let k = 1; k < N / 2; k++) {
       const m = Math.log1p(100 * Math.hypot(re[k]!, im[k]!));
       cur[k] = m;
       const d = m - prev[k]!;
       if (d > 0) {
         sum += d;
-        weighted += d * k;
       }
     }
     flux[f] = sum;
-    bright[f] = sum > 0 ? weighted / sum : 0;
     const t = prev;
     prev = cur;
     cur = t;
@@ -190,85 +273,154 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
       bestL = L;
     }
   }
-  let bpm = 0;
-  let beatOffset = 0;
+  const lag = ONSET_LAG_MS(rate);
+  // Batidas uma a uma, seguindo o andamento achado (acompanha música que acelera ou freia).
+  let beats: number[] = [];
   if (bestL > 0 && bestV > 0) {
     const a = acf[bestL - 1] ?? 0;
     const b = acf[bestL]!;
     const c = acf[bestL + 1] ?? 0;
     const den = a - 2 * b + c;
     const L = bestL + (den !== 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0);
-    bpm = Math.round((60000 / (L * hopMs)) * 10) / 10;
-    let bestPhase = 0;
-    let bestScore = -1;
-    for (let ph = 0; ph < L; ph++) {
-      let sc = 0;
-      for (let k = ph; k < n; k += L) sc += env[Math.round(k)] ?? 0;
-      if (sc > bestScore) {
-        bestScore = sc;
-        bestPhase = ph;
-      }
-    }
-    beatOffset = Math.round(bestPhase * hopMs + ONSET_LAG_MS(rate));
+    beats = trackBeats(env, L).map((f) => f * hopMs + lag);
   }
-  onProgress?.(0.95);
-
-  // Escolhe os picos mais fortes respeitando a folga mínima entre notas.
-  const D = DENSITY[level];
-  const target = Math.min(MAX_NOTES, Math.round((D.perSec * durationMs) / 1000));
-  const gapF = Math.max(1, Math.round(D.gapMs / hopMs));
-  const taken = new Uint8Array(frames);
-  const chosen: { f: number; strength: number }[] = [];
-  const ranked = [...cands].sort((x, y) => y.strength - x.strength);
-  // Picos fraquinhos (rabo de um som, chiado) não viram nota, mesmo que falte nota.
-  const floor = (ranked[Math.floor(ranked.length * 0.1)]?.strength ?? 0) * 0.08;
-  for (const c of ranked) {
-    if (chosen.length >= target || c.strength < floor) break;
-    if (taken[c.f]) continue;
-    chosen.push(c);
-    for (let j = Math.max(0, c.f - gapF + 1); j < Math.min(frames, c.f + gapF); j++) taken[j] = 1;
+  onProgress?.(0.93);
+  // Andamento e começo para as linhas da pista: a reta que melhor passa pelas batidas.
+  let bpm = 0;
+  let beatOffset = 0;
+  if (beats.length >= 8) {
+    const m = beats.length;
+    const mx = (m - 1) / 2;
+    const my = beats.reduce((x, y) => x + y, 0) / m;
+    let sxy = 0;
+    let sxx = 0;
+    beats.forEach((t, k) => {
+      sxy += (k - mx) * (t - my);
+      sxx += (k - mx) ** 2;
+    });
+    const beatMs = sxy / sxx;
+    const first = my - beatMs * mx;
+    bpm = Math.round((60000 / beatMs) * 10) / 10;
+    beatOffset = Math.round(((first % beatMs) + beatMs) % beatMs);
   }
-  chosen.sort((x, y) => x.f - y.f);
 
-  // Encaixa na grade do andamento quando a nota já está perto (fica mais "musical").
-  const beatMs = bpm > 0 ? 60000 / bpm : 0;
-  const grid = beatMs / D.snap;
-  const timed = chosen
-    .map((c) => {
-      // O pico do fluxo aparece quando o ataque já entrou na janela (medido com batidas sintéticas).
-      let t = c.f * hopMs + ONSET_LAG_MS(rate);
-      if (grid > 0) {
-        const g = beatOffset + Math.round((t - beatOffset) / grid) * grid;
-        if (Math.abs(g - t) < 20) t = g;
-      }
-      return { t: Math.round(t), f: c.f, strength: c.strength };
-    })
-    .filter((c) => c.t >= 800 && c.t <= durationMs - 200);
-
-  // Trilha pelo brilho: divide os picos escolhidos em quatro faixas iguais.
-  const order = timed.map((c) => bright[c.f]!).sort((a, b) => a - b);
-  const laneOf = (v: number) => {
+  // Grade: onde a nota cai em relação às batidas vizinhas (fora delas, vale o andamento médio).
+  const avgBeat = bpm > 0 ? 60000 / bpm : 0;
+  const gridOf = (t: number) => {
+    if (!beats.length || !avgBeat) return null;
     let lo = 0;
-    let hi = order.length;
-    while (lo < hi) {
+    let hi = beats.length - 1;
+    if (t < beats[0]! || t >= beats[hi]!) {
+      const base = t < beats[0]! ? beats[0]! : beats[hi]!;
+      const k = Math.floor((t - base) / avgBeat);
+      return { start: base + k * avgBeat, len: avgBeat };
+    }
+    while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
-      if (order[mid]! < v) lo = mid + 1;
+      if (beats[mid]! <= t) lo = mid;
       else hi = mid;
     }
-    return Math.min(LANES - 1, Math.floor((lo / Math.max(1, order.length)) * LANES));
+    return { start: beats[lo]!, len: beats[lo + 1]! - beats[lo]! };
   };
+  /** Distância (ms) até a divisão mais próxima da batida em `q` partes, e o ponto da grade. */
+  const near = (t: number, q: number) => {
+    const g = gridOf(t);
+    if (!g) return { d: Infinity, at: t };
+    const step = g.len / q;
+    const at = g.start + Math.round((t - g.start) / step) * step;
+    return { d: Math.abs(at - t), at };
+  };
+
+  // Peso de cada pico: na batida vale mais; no Fácil, quase só batida e meia batida.
+  const D = DENSITY[level];
+  const weighted = cands.map((c) => {
+    const t = c.f * hopMs + lag;
+    let w = 0.7;
+    if (near(t, 1).d <= 35) w = level === "facil" ? 1.9 : 1.6;
+    else if (near(t, 2).d <= 30) w = 1.25;
+    else if (near(t, 4).d <= 25) w = level === "facil" ? 0.35 : 1;
+    else if (level === "facil") w = 0.2;
+    return { ...c, t, w: c.strength * (beats.length ? w : 1) };
+  });
+
+  // Mais notas onde a música está agitada, menos nas partes calmas (janelas de 8 s).
+  const target = Math.min(MAX_NOTES, Math.round((D.perSec * durationMs) / 1000));
+  const winF = Math.max(1, Math.round(8000 / hopMs));
+  const nWin = Math.max(1, Math.ceil(frames / winF));
+  const energy = new Float64Array(nWin);
+  for (let i = 0; i < frames; i++) energy[Math.floor(i / winF)]! += env[i]!;
+  const meanE = energy.reduce((x, y) => x + y, 0) / nWin || 1;
+  const share = Array.from(energy, (e) => Math.max(0.25, Math.min(2.2, e / meanE)) ** 0.8);
+  const shareSum = share.reduce((x, y) => x + y, 0) || 1;
+  const gapF = Math.max(1, Math.round(D.gapMs / hopMs));
+  const taken = new Uint8Array(frames);
+  const ranked = [...weighted].sort((x, y) => y.strength - x.strength);
+  // Picos fraquinhos (rabo de um som, chiado) não viram nota, mesmo que falte nota.
+  const floor = (ranked[Math.floor(ranked.length * 0.1)]?.strength ?? 0) * 0.08;
+  const byWin: (typeof weighted)[] = Array.from({ length: nWin }, () => []);
+  for (const c of weighted) if (c.strength >= floor) byWin[Math.min(nWin - 1, Math.floor(c.f / winF))]!.push(c);
+  const chosen: typeof weighted = [];
+  byWin.forEach((list, w) => {
+    const budget = Math.round((target * share[w]!) / shareSum);
+    list.sort((x, y) => y.w - x.w);
+    let got = 0;
+    for (const c of list) {
+      if (got >= budget) break;
+      if (taken[c.f]) continue;
+      chosen.push(c);
+      got++;
+      for (let j = Math.max(0, c.f - gapF + 1); j < Math.min(frames, c.f + gapF); j++) taken[j] = 1;
+    }
+  });
+  chosen.sort((x, y) => x.f - y.f);
+  onProgress?.(0.96);
+
+  // Encaixa na grade quando a nota já está perto: Fácil e Médio preferem a meia batida.
+  const timed: { t: number; f: number; strength: number }[] = [];
+  for (const c of chosen) {
+    let t = c.t;
+    const coarse = near(t, 2);
+    const fine = near(t, D.snap >= 4 ? 4 : 2);
+    if (level !== "dificil" && coarse.d <= 40) t = coarse.at;
+    else if (fine.d <= 30) t = fine.at;
+    t = Math.round(t);
+    if (t < 800 || t > durationMs - 200 || (timed.length && t - timed[timed.length - 1]!.t < D.gapMs * 0.6)) continue;
+    timed.push({ t, f: c.f, strength: c.strength });
+  }
+
+  // Trilha pela melodia: altura do som de cada nota comparada com as vizinhas.
+  const pitch = timed.map((c) => pitchAt(data, rate, c.f * HOP + N / 2));
+  const lanes: number[] = [];
+  pitch.forEach((p, i) => {
+    const prev = i > 0 ? pitch[i - 1]! : null;
+    const prevLane = lanes[i - 1] ?? 1;
+    if (prev !== null && Math.abs(p - prev) < 0.6) {
+      lanes.push(prevLane);
+      return;
+    }
+    const a = Math.max(0, i - 6);
+    const b = Math.min(pitch.length, i + 7);
+    let below = 0;
+    // Nota "igual" (menos de meio tom) conta meio: senão a mesma nota cai em trilhas diferentes.
+    for (let j = a; j < b; j++) if (j !== i) below += pitch[j]! < p - 0.5 ? 1 : Math.abs(pitch[j]! - p) <= 0.5 ? 0.5 : 0;
+    let lane = Math.min(LANES - 1, Math.floor((below / Math.max(1, b - a - 1)) * LANES));
+    // Subiu ou desceu de verdade, mas caiu na mesma trilha: anda uma para o lado certo.
+    if (prev !== null && i > 0 && lane === prevLane && Math.abs(p - prev) >= 1) {
+      const dir = p > prev ? 1 : -1;
+      lane = lane + dir >= 0 && lane + dir < LANES ? lane + dir : lane - dir;
+    }
+    lanes.push(lane);
+  });
+
   const strongCut = level === "dificil" ? [...timed].map((c) => c.strength).sort((a, b) => b - a)[Math.floor(timed.length * 0.08)] ?? Infinity : Infinity;
   const notes: { t: number; lane: number }[] = [];
-  let lastT = -1;
-  for (const c of timed) {
-    if (c.t === lastT) continue;
-    lastT = c.t;
-    const lane = laneOf(bright[c.f]!);
+  timed.forEach((c, i) => {
+    const lane = lanes[i]!;
     notes.push({ t: c.t, lane });
     if (c.strength > strongCut) notes.push({ t: c.t, lane: lane + 2 < LANES ? lane + 2 : lane - 2 });
-  }
+  });
   onProgress?.(1);
-  return { notes: notes.slice(0, MAX_NOTES), bpm: bpm >= 40 && bpm <= 240 ? bpm : 0, beatOffset: bpm >= 40 ? Math.min(5000, beatOffset) : 0, durationMs };
+  return { notes: notes.slice(0, MAX_NOTES), bpm: bpm >= 40 && bpm <= 240 ? bpm : 0, beatOffset: bpm >= 40 && bpm <= 240 ? Math.min(5000, beatOffset) : 0, durationMs };
 }
 
 /** Nome da música a partir do arquivo: sem extensão, sem sublinhados. */

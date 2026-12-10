@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 207 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 210 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -86,8 +86,8 @@ os jogadores ficam em `players` e a plateia em `audience`, para a prenda não ca
 Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; X1 "quem ganha fica" com
 plateia mandando 🔥 e 🍅, ou todo mundo junto; repertório: riffs gerados na hora por semente, "Clássicos no rock"
 (10 melodias de domínio público em `src/content/guitarra-classicos.ts`, cada compasso conferido por teste) ou
-"Sua música": quem comanda escolhe arquivos de áudio do aparelho, `src/games/guitarra/analyze.ts` cria as notas
-ali mesmo e só as notas vão para a sala; o som toca só nesse aparelho, com ajuste de atraso da caixa),
+"Sua música": quem comanda escolhe arquivos de áudio do aparelho, `src/games/guitarra/analyze.ts` cria as notas (segue as batidas uma a uma, mais notas no refrão, trilha seguindo a melodia)
+ali mesmo e só as notas vão para a sala; o som toca só nesse aparelho, com ajuste de atraso da caixa; a pista segue o relógio do próprio áudio (`songPosition` em `host.ts`); sozinho, errar abafa a música e o fim de cada música sugere acertar o tempo pela média dos toques),
 Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúscula/pontuação não contam,
 20 s depois do primeiro chegar, colar é barrado pelo tempo mínimo por letra).
 

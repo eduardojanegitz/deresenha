@@ -150,9 +150,26 @@ export type Stats = { score: number; combo: number; best: number; hits: number; 
 export const zeroStats = (): Stats => ({ score: 0, combo: 0, best: 0, hits: 0, perfect: 0, misses: 0 });
 export type Judge = { text: string; tone: "ok" | "bom" | "erro"; at: number };
 
-/** Pista que anda sozinha: desenha, ouve toques e teclas, julga e toca a banda. */
-export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: () => number) {
+export interface TrackOptions {
+  /** Atraso da caixa (ms): a pista anda atrasada isso, para casar com o som que se ouve. */
+  delayMs?: number;
+  /** Uma nota foi perdida (passou ou apertou sem nota). */
+  onMiss?: () => void;
+}
+
+const outLatencyMs = (ac: AudioContext) => ((ac as AudioContext & { outputLatency?: number }).outputLatency || ac.baseLatency || 0) * 1000;
+
+/**
+ * Pista que anda sozinha: desenha, ouve toques e teclas, julga e toca a banda.
+ * `rawNow` é a posição da música (ms); a pista desenha e julga com ela menos o atraso da caixa.
+ */
+export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: () => number, options?: TrackOptions) {
   const { muted } = useSound();
+  const opts = useRef(options);
+  opts.current = options;
+  const songNow = useCallback(() => rawNow() - (opts.current?.delayMs ?? 0), [rawNow]);
+  /** Quanto cada acerto saiu da nota (ms, positivo = depois): serve para calibrar o atraso. */
+  const offsets = useRef<number[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stats = useRef<Stats>(zeroStats());
   const judged = useRef<Uint8Array>(new Uint8Array(chart.notes.length));
@@ -187,7 +204,8 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: 
     const id = window.setInterval(() => {
       const b = band.current;
       if (!b || b.ac.state !== "running") return;
-      const t = songNow();
+      // O som sai da caixa um pouco depois de agendado: agenda adiantado esse tanto.
+      const t = rawNow() + outLatencyMs(b.ac);
       while (next < total && next * six < t + 220) {
         const at = next * six;
         if (at >= t - 30) {
@@ -220,7 +238,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: 
       }
     }, 50);
     return () => window.clearInterval(id);
-  }, [chart, songNow]);
+  }, [chart, rawNow]);
 
   const press = useCallback(
     (lane: number) => {
@@ -253,12 +271,14 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: 
         if (perfect) st.perfect++;
         judge.current = { text: perfect ? "Perfeito!" : "Boa!", tone: perfect ? "ok" : "bom", at: t };
         rings.current.push({ lane, at: t, perfect });
+        offsets.current.push(t - notes[found]!.t);
         if (chart.backing) b?.lead(b.ac.currentTime, notes[found]!.pitch, perfect);
       } else {
         // Apertar sem nota quebra a sequência: nada de sair batendo em tudo.
         if (st.combo > 0) judge.current = { text: "Ops!", tone: "erro", at: t };
         st.combo = 0;
         if (b) b.clunk(b.ac.currentTime);
+        if (t >= 0) opts.current?.onMiss?.();
       }
       version.current++;
     },
@@ -317,6 +337,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: 
           if (stats.current.combo >= 5) judge.current = { text: "Errou!", tone: "erro", at: t };
           stats.current.combo = 0;
           version.current++;
+          opts.current?.onMiss?.();
         }
         missPtr.current++;
       }
@@ -424,7 +445,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, songNow: 
     return () => window.clearInterval(id);
   }, [songNow]);
 
-  return { canvas, press, release, hud, stats, version, missPtr };
+  return { canvas, press, release, hud, stats, version, missPtr, offsets };
 }
 export type GuitarTrack = ReturnType<typeof useGuitarTrack>;
 
@@ -486,5 +507,21 @@ export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410
           ))}
         </div>
     </>
+  );
+}
+
+/** Ajuste do atraso da caixa de som (Bluetooth costuma atrasar 150 a 250 ms). */
+export function DelayControl({ value, onChange, compact = false }: { value: number; onChange: (v: number) => void; compact?: boolean }) {
+  return (
+    <div className={`flex items-center justify-center gap-x-2 gap-y-1 ${compact ? "" : "flex-wrap"} ${compact ? "text-[13px]" : "text-[15px]"}`}>
+      <span className={compact ? "" : "muted w-full text-center"} title={compact ? "Atraso da caixa de som" : undefined}>{compact ? "🔊" : "Notas chegando antes do som (caixa Bluetooth)? Aumente o atraso:"}</span>
+      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Diminuir atraso" onClick={() => onChange(Math.max(0, value - 25))}>
+        −
+      </button>
+      <span className="num w-[64px] text-center whitespace-nowrap">{value} ms</span>
+      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Aumentar atraso" onClick={() => onChange(Math.min(600, value + 25))}>
+        +
+      </button>
+    </div>
   );
 }

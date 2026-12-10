@@ -6,8 +6,8 @@ import { Piece } from "@/brand/Piece";
 import type { Player } from "@/engine/core";
 import { digitaNorm, digitaPpm, digitaRanking, digitaWords, type DigitaView } from "@/engine/digita";
 import { encodeNotes, guitarMult, guitarRanking, songChart, type GuitarraView, type GuitarSong } from "@/engine/guitarra";
-import { hasSong, hostAudio, playSong, prepareSong, setSpeakerDelay, songQueue, speakerDelay, stopSong } from "@/games/guitarra/host";
-import { LEVEL_NAME, TrackView, useGuitarTrack } from "@/games/guitarra/Track";
+import { hasSong, hostAudio, playSong, prepareSong, setSpeakerDelay, songPosition, songQueue, speakerDelay, stopSong } from "@/games/guitarra/host";
+import { DelayControl, LEVEL_NAME, TrackView, useGuitarTrack } from "@/games/guitarra/Track";
 import type { RoomView } from "@/rooms/room";
 import { Progress, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
@@ -240,21 +240,6 @@ function GuitarPick({ view, room, s }: Common & { s: GuitarraView }) {
 }
 
 /** Atraso da caixa de som: caixa Bluetooth faz o som sair depois das notas. */
-function DelayControl({ value, onChange, compact = false }: { value: number; onChange: (v: number) => void; compact?: boolean }) {
-  return (
-    <div className={`flex items-center justify-center gap-x-2 gap-y-1 ${compact ? "" : "flex-wrap"} ${compact ? "text-[13px]" : "text-[15px]"}`}>
-      <span className={compact ? "" : "muted w-full text-center"} title={compact ? "Atraso da caixa de som" : undefined}>{compact ? "🔊" : "Notas chegando antes do som (caixa Bluetooth)? Aumente o atraso:"}</span>
-      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Diminuir atraso" onClick={() => onChange(Math.max(0, value - 25))}>
-        −
-      </button>
-      <span className="num w-[64px] text-center whitespace-nowrap">{value} ms</span>
-      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Aumentar atraso" onClick={() => onChange(Math.min(600, value + 25))}>
-        +
-      </button>
-    </div>
-  );
-}
-
 /** Toca a música no aparelho de quem comanda, no tempo da sala, com ajuste de atraso na hora. */
 function HostSongPlayer({ room, songKey, startAt, durationMs }: { room: Room; songKey: string; startAt: number; durationMs: number }) {
   const roomRef = useRef(room);
@@ -301,7 +286,9 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
   // O objeto da sala muda a cada consulta; o relógio fica num ref para os laços não reiniciarem.
   const roomRef = useRef(room);
   roomRef.current = room;
-  const songNow = useCallback(() => roomRef.current.serverNow() - startAt, [startAt]);
+  // Quem comanda e ouve a própria música: a pista segue o som (relógio do áudio), não só o da sala.
+  const hearsSong = view.me === view.hostId && s.song.kind === "minha";
+  const songNow = useCallback(() => (hearsSong ? songPosition() : null) ?? roomRef.current.serverNow() - startAt, [startAt, hearsSong]);
   const track = useGuitarTrack(chart, s.config.level, songNow);
   const { stats, version, missPtr, hud } = track;
 

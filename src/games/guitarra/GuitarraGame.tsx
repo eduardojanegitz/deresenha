@@ -6,8 +6,8 @@ import { SONG_NAMES } from "@/content/sala-ritmo";
 import { encodeNotes, guitarMult, songChart, type GuitarLevel, type GuitarPlaylist, type GuitarSong } from "@/engine/guitarra";
 import { EndActions, MatchFrame, SetupShell } from "@/ui/frame";
 import { ChipGroup, ErrorNote, useTone } from "@/ui/play";
-import { hostAudio, playSong, prepareSong, stopSong } from "./host";
-import { LEVEL_NAME, TrackView, useGuitarTrack, type Stats } from "./Track";
+import { hostAudio, playSong, prepareSong, setSpeakerDelay, songPosition, songReact, speakerDelay, stopSong } from "./host";
+import { DelayControl, LEVEL_NAME, TrackView, useGuitarTrack, type Stats } from "./Track";
 
 /* Duelo de guitarra sozinho: uma pessoa, um aparelho, as mesmas músicas da sala
    (riffs da casa, clássicos ou arquivos do próprio aparelho) e recorde por música. */
@@ -50,6 +50,12 @@ function saveRecord(key: string | null, score: number): boolean {
 const accuracy = (st: Stats) => (st.hits + st.misses > 0 ? Math.round((st.hits / (st.hits + st.misses)) * 100) : 0);
 const shuffled = <T,>(list: readonly T[]) => [...list].map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 const seed = () => 1 + Math.floor(Math.random() * 2_000_000_000);
+/** Quanto a pessoa costuma tocar depois (ou antes) da nota: mediana dos acertos. */
+const timingOf = (offsets: number[]) => {
+  if (offsets.length < 12) return 0;
+  const o = [...offsets].sort((a, b) => a - b);
+  return Math.round(o[Math.floor(o.length / 2)]!);
+};
 
 /* ---------- preparação ---------- */
 
@@ -119,7 +125,7 @@ export function GuitarraGame() {
 /* ---------- partida ---------- */
 
 type Played = { name: string; score: number; acc: number; best: number; perfect: number; record: boolean };
-type Phase = { kind: "prep"; p: number } | { kind: "play"; song: GuitarSong; startAt: number } | { kind: "result"; song: GuitarSong; stats: Stats; record: boolean } | { kind: "end" };
+type Phase = { kind: "prep"; p: number } | { kind: "play"; song: GuitarSong; startAt: number } | { kind: "result"; song: GuitarSong; stats: Stats; record: boolean; timing: number } | { kind: "end" };
 
 function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRematch: () => void; onSetup: () => void }) {
   const { level } = config;
@@ -133,6 +139,12 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
   const [phase, setPhase] = useState<Phase>({ kind: "prep", p: 0 });
   const [played, setPlayed] = useState<Played[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [delay, setDelay] = useState(() => speakerDelay());
+  const changeDelay = useCallback((v: number) => {
+    const ms = Math.max(0, Math.min(600, Math.round(v)));
+    setSpeakerDelay(ms);
+    setDelay(ms);
+  }, []);
   useTone(phase.kind === "end" ? null : "noite");
 
   // Prepara a música da vez: arquivo do aparelho precisa ser ouvido antes; as outras já estão prontas.
@@ -152,7 +164,8 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
         if (a.durationMs < 15_000 || a.notes.length < 8) throw new Error("curta");
         const song: GuitarSong = { seed: seed(), name: a.name, kind: "minha", custom: { key: a.key, notes: encodeNotes(a.notes), durationMs: a.durationMs, bpm: a.bpm, beatOffset: a.beatOffset } };
         const startAt = Date.now() + COUNTDOWN_MS;
-        playSong(a.key, startAt, Date.now, a.durationMs);
+        // Sozinho, quem se ajusta ao atraso da caixa é a pista (ela segue o som que se ouve).
+        playSong(a.key, startAt, Date.now, a.durationMs, false);
         setPhase({ kind: "play", song, startAt });
       })
       .catch((e: unknown) => {
@@ -169,11 +182,11 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
   useEffect(() => () => stopSong(), []);
 
   const finish = useCallback(
-    (song: GuitarSong, stats: Stats) => {
+    (song: GuitarSong, stats: Stats, offsets: number[]) => {
       stopSong();
       const record = saveRecord(recordKey(song, level), stats.score);
       setPlayed((p) => [...p, { name: song.name, score: stats.score, acc: accuracy(stats), best: stats.best, perfect: stats.perfect, record }]);
-      setPhase({ kind: "result", song, stats, record });
+      setPhase({ kind: "result", song, stats, record, timing: timingOf(offsets) });
     },
     [level],
   );
@@ -240,7 +253,8 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
   }
 
   if (phase.kind === "result") {
-    const { stats, record, song } = phase;
+    const { stats, record, song, timing } = phase;
+    const fix = Math.abs(timing) >= 30 && !(timing < 0 && delay === 0);
     const old = readRecord(recordKey(song, level));
     return (
       <MatchFrame onExit={onSetup}>
@@ -253,6 +267,23 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
             {accuracy(stats)}% de acerto · {stats.perfect} perfeitas · maior sequência {stats.best}
           </p>
           {record ? <p className="font-display text-[18px] font-black text-[var(--color-gema)]">Novo recorde nesta música!</p> : old !== null ? <p className="text-white/60">Seu recorde nesta música: {old.toLocaleString("pt-BR")}</p> : null}
+          {fix && (
+            <div className="mt-2 grid w-full gap-2 rounded-[20px] border-2 border-white/15 bg-white/5 p-3">
+              <p className="text-[15px] text-white/85">
+                Você tocou, em média, <b>{Math.abs(timing)} ms {timing > 0 ? "depois" : "antes"}</b> das notas. Fone ou caixa Bluetooth costumam atrasar o som.
+              </p>
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  changeDelay(delay + timing);
+                  setPhase({ ...phase, timing: 0 });
+                }}
+              >
+                Acertar o tempo ({timing > 0 ? "+" : "−"}
+                {Math.abs(timing)} ms)
+              </button>
+            </div>
+          )}
           <button className="btn btn-gema mt-3 w-full" onClick={next}>
             {idx + 1 >= list.length ? "Ver o resultado" : "Próxima música"}
           </button>
@@ -263,17 +294,20 @@ function GuitarSolo({ config, onRematch, onSetup }: { config: SoloConfig; onRema
 
   return (
     <MatchFrame onExit={onSetup}>
-      <SoloStage key={`${idx}-${phase.song.seed}`} song={phase.song} level={level} startAt={phase.startAt} round={idx + 1} total={list.length} onDone={finish} />
+      <SoloStage key={`${idx}-${phase.song.seed}`} song={phase.song} level={level} startAt={phase.startAt} round={idx + 1} total={list.length} onDone={finish} delay={delay} onDelay={changeDelay} />
     </MatchFrame>
   );
 }
 
-function SoloStage({ song, level, startAt, round, total, onDone }: { song: GuitarSong; level: GuitarLevel; startAt: number; round: number; total: number; onDone: (song: GuitarSong, stats: Stats) => void }) {
+function SoloStage({ song, level, startAt, round, total, onDone, delay, onDelay }: { song: GuitarSong; level: GuitarLevel; startAt: number; round: number; total: number; onDone: (song: GuitarSong, stats: Stats, offsets: number[]) => void; delay: number; onDelay: (ms: number) => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const chart = useMemo(() => songChart(song, level), [song.seed, level]);
-  const songNow = useCallback(() => Date.now() - startAt, [startAt]);
-  const track = useGuitarTrack(chart, level, songNow);
-  const { hud, stats, missPtr } = track;
+  // Música do aparelho: o relógio é o próprio som (não escorrega se o celular engasgar).
+  const mine = song.kind === "minha";
+  const songNow = useCallback(() => (mine ? songPosition() : null) ?? Date.now() - startAt, [startAt, mine]);
+  const onMiss = useCallback(() => songReact("miss"), []);
+  const track = useGuitarTrack(chart, level, songNow, { delayMs: delay, onMiss: mine ? onMiss : undefined });
+  const { hud, stats, missPtr, offsets } = track;
   const done = useRef(false);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -282,14 +316,14 @@ function SoloStage({ song, level, startAt, round, total, onDone }: { song: Guita
     const id = window.setInterval(() => {
       if (done.current) return;
       const t = songNow();
-      if (missPtr.current >= chart.notes.length || t > chart.durationMs + 400) {
+      if (missPtr.current >= chart.notes.length || t > chart.durationMs + 400 + delay) {
         done.current = true;
         // Deixa a última nota soar um pouco antes de trocar de tela.
-        window.setTimeout(() => onDoneRef.current(song, { ...stats.current }), 900);
+        window.setTimeout(() => onDoneRef.current(song, { ...stats.current }, [...offsets.current]), 900);
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [chart, songNow, missPtr, stats, song]);
+  }, [chart, songNow, missPtr, stats, song, offsets, delay]);
   const st = hud.st;
   const mult = guitarMult(st.combo);
   const best = readRecord(recordKey(song, level));
@@ -312,7 +346,8 @@ function SoloStage({ song, level, startAt, round, total, onDone }: { song: Guita
       <div className="h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
         <div className="h-full bg-white/60" style={{ width: `${progress * 100}%` }} />
       </div>
-      <TrackView track={track} tall="h-[max(300px,calc(100dvh-360px))]" />
+      <TrackView track={track} tall="h-[max(300px,calc(100dvh-380px))]" />
+      <DelayControl compact value={delay} onChange={onDelay} />
       <p className="hidden text-center text-[14px] text-white/50 md:block">Teclas D F J K (ou as setas). Apertar sem nota quebra a sequência.</p>
     </div>
   );

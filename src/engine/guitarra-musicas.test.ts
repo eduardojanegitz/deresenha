@@ -134,6 +134,73 @@ describe("guitarra: análise do áudio", () => {
     for (const n of a.notes) expect(n.lane).toBeGreaterThanOrEqual(0);
     expect(a.durationMs).toBe(24_000);
   });
+  /** Notas de verdade (seno com harmônicos), com ataque, numa sequência de alturas MIDI. */
+  function melody(midis: number[], gapMs: number, rate = 11025, startMs = 1000) {
+    const data = new Float32Array(Math.ceil(((startMs + gapMs * (midis.length + 2)) / 1000) * rate));
+    const hits: number[] = [];
+    midis.forEach((m, k) => {
+      const at = Math.floor(((startMs + k * gapMs) / 1000) * rate);
+      hits.push((at / rate) * 1000);
+      const hz = 440 * 2 ** ((m - 69) / 12);
+      const len = Math.floor((gapMs / 1000) * rate * 0.9);
+      for (let i = 0; i < len; i++) {
+        const tt = i / rate;
+        const env = Math.min(1, i / 40, (len - i) / 300) * Math.exp(-tt * 3);
+        data[at + i] = env * (0.6 * Math.sin(2 * Math.PI * hz * tt) + 0.3 * Math.sin(4 * Math.PI * hz * tt) + 0.15 * Math.sin(6 * Math.PI * hz * tt));
+      }
+    });
+    return { data, rate, hits };
+  }
+  it("segue música que acelera: as notas continuam em cima das batidas", async () => {
+    const rate = 11025;
+    const data = new Float32Array(40 * rate);
+    const r = seeded(9);
+    const hits: number[] = [];
+    let at = rate * 0.5;
+    while (at < data.length - 2000) {
+      hits.push((at / rate) * 1000);
+      for (let i = 0; i < 900; i++) data[Math.floor(at) + i] = (r() * 2 - 1) * Math.exp(-i / 180);
+      const bpm = 110 + (20 * at) / data.length; // de 110 a 130 bpm
+      at += (60 / bpm) * rate;
+    }
+    const a = await analyzeAudio(data, rate, "medio");
+    expect(a.notes.length).toBeGreaterThan(40);
+    const near = a.notes.filter((n) => hits.some((h) => Math.abs(h - n.t) < 35)).length;
+    expect(near / a.notes.length).toBeGreaterThan(0.9);
+  });
+  it("a trilha segue a melodia: subiu vai para a direita, desceu para a esquerda", async () => {
+    const up = [48, 52, 55, 60];
+    const seq = Array.from({ length: 12 }, (_, k) => (k % 2 ? [...up].reverse() : up)).flat();
+    const { data, rate, hits } = melody(seq, 500);
+    const a = await analyzeAudio(data, rate, "medio");
+    const lanes = hits.map((h) => a.notes.find((n) => Math.abs(n.t - h) < 40)?.lane);
+    let right = 0;
+    let total = 0;
+    for (let k = 1; k < seq.length; k++) {
+      const x = lanes[k - 1];
+      const y = lanes[k];
+      if (x === undefined || y === undefined || seq[k] === seq[k - 1]) continue;
+      total++;
+      if (Math.sign(y - x) === Math.sign(seq[k]! - seq[k - 1]!)) right++;
+    }
+    expect(total).toBeGreaterThan(30);
+    expect(right / total).toBeGreaterThan(0.8);
+  });
+  it("parte agitada tem mais notas que a parte calma", async () => {
+    const rate = 11025;
+    const data = new Float32Array(32 * rate);
+    const r = seeded(3);
+    // 16 s calmos (uma pancada fraca por batida) e 16 s agitados (quatro fortes por batida).
+    for (let at = rate * 0.5; at < data.length - 2000; ) {
+      const busy = at > 16 * rate;
+      for (let i = 0; i < 700; i++) data[Math.floor(at) + i] = (r() * 2 - 1) * Math.exp(-i / 150) * (busy ? 1 : 0.35);
+      at += (busy ? 0.125 : 0.5) * rate;
+    }
+    const a = await analyzeAudio(data, rate, "dificil");
+    const calm = a.notes.filter((n) => n.t < 16_000).length;
+    const busy = a.notes.filter((n) => n.t >= 16_000).length;
+    expect(busy).toBeGreaterThan(calm * 1.5);
+  });
   it("mixDown junta canais e reduz a taxa", () => {
     const l = new Float32Array(44100).fill(1);
     const r = new Float32Array(44100).fill(0);

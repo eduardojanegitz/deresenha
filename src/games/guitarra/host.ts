@@ -9,7 +9,8 @@ import { analyzeAudio, mixDown, songNameFromFile, type SongAnalysis } from "./an
 
 let ctx: AudioContext | null = null;
 let ready: { key: string; buffer: AudioBuffer } | null = null;
-let playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+/** ctxStart: hora do áudio em que o começo da música é processado; minus: o que ainda falta até sair da caixa. */
+let playing: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; ctxStart: number; minus: number } | null = null;
 
 /** Músicas escolhidas que ainda vão tocar (dá para escolher várias de uma vez). */
 const queue: File[] = [];
@@ -72,26 +73,79 @@ export async function prepareSong(file: File, level: GuitarLevel, onProgress?: (
 
 export const hasSong = (key: string) => ready?.key === key;
 
+const outLatency = (ac: AudioContext) => ((ac as AudioContext & { outputLatency?: number }).outputLatency || ac.baseLatency || 0) * 1000;
+
 /**
  * Toca a música para que o começo dela saia da caixa exatamente em `startAt` (relógio da sala).
  * Se a hora já passou (a tela recarregou no meio), entra no ponto certo da música.
+ * Na sala, o atraso da caixa é compensado tocando antes (todos olham para a mesma caixa).
+ * Sozinho (`compensateSpeaker` falso), quem se ajusta é a pista: ela anda junto com o que se ouve.
  */
-export function playSong(key: string, startAt: number, serverNow: () => number, maxMs: number): boolean {
+export function playSong(key: string, startAt: number, serverNow: () => number, maxMs: number, compensateSpeaker = true): boolean {
   stopSong(0);
   if (!ctx || !ready || ready.key !== key) return false;
   const ac = ctx;
   const src = ac.createBufferSource();
   src.buffer = ready.buffer;
+  const filter = ac.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 20000;
+  filter.Q.value = 0.8;
   const gain = ac.createGain();
-  src.connect(gain).connect(ac.destination);
-  const latency = ((ac as AudioContext & { outputLatency?: number }).outputLatency || ac.baseLatency || 0) * 1000 + speakerDelay();
-  const delay = (startAt - serverNow() - latency) / 1000;
+  src.connect(filter).connect(gain).connect(ac.destination);
+  const minus = outLatency(ac) + (compensateSpeaker ? speakerDelay() : 0);
+  const delay = (startAt - serverNow() - minus) / 1000;
   const limit = maxMs / 1000;
-  if (delay >= 0) src.start(ac.currentTime + delay, 0, limit);
-  else if (-delay < Math.min(limit, ready.buffer.duration)) src.start(0, -delay, limit + delay);
-  else return false;
-  playing = { src, gain };
+  let ctxStart: number;
+  if (delay >= 0) {
+    ctxStart = ac.currentTime + delay;
+    src.start(ctxStart, 0, limit);
+  } else if (-delay < Math.min(limit, ready.buffer.duration)) {
+    ctxStart = ac.currentTime + delay;
+    src.start(0, -delay, limit + delay);
+  } else return false;
+  playing = { src, gain, filter, ctxStart, minus };
+  anchor = null;
   return true;
+}
+
+/* O relógio do áudio anda aos saltos (blocos de alguns ms): entre um salto e outro, completa com o
+   relógio da tela, para as notas descerem lisas. */
+let anchor: { ctx: number; perf: number } | null = null;
+/**
+ * Onde a música está agora, em ms, do jeito que sai da caixa (negativo antes de começar).
+ * É o relógio mais fiel para a pista: anda junto com o som, mesmo se o aparelho engasgar.
+ * Devolve null quando não há música tocando ou o áudio está parado.
+ */
+export function songPosition(): number | null {
+  const p = playing;
+  if (!p || !ctx || ctx.state !== "running") return null;
+  const now = performance.now();
+  const ct = ctx.currentTime;
+  if (!anchor || anchor.ctx !== ct) anchor = { ctx: ct, perf: now };
+  const smooth = anchor.ctx + Math.min(0.06, (now - anchor.perf) / 1000);
+  return (smooth - p.ctxStart) * 1000 - p.minus;
+}
+
+/** O som reage ao jogo: errou, a música fica abafada por um instante (como guitarra que falhou). */
+export function songReact(kind: "miss") {
+  const p = playing;
+  if (!p || !ctx || kind !== "miss") return;
+  const t = ctx.currentTime;
+  const f = p.filter.frequency;
+  try {
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(Math.min(f.value, 20000), t);
+    f.exponentialRampToValueAtTime(650, t + 0.03);
+    f.setValueAtTime(650, t + 0.25);
+    f.exponentialRampToValueAtTime(20000, t + 0.9);
+    p.gain.gain.cancelScheduledValues(t);
+    p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    p.gain.gain.linearRampToValueAtTime(0.7, t + 0.03);
+    p.gain.gain.linearRampToValueAtTime(1, t + 0.9);
+  } catch {
+    /* nó já parado */
+  }
 }
 
 /** Para a música com um fade curto. */
@@ -101,6 +155,7 @@ export function stopSong(fadeMs = 400) {
   if (!p || !ctx) return;
   const t = ctx.currentTime;
   try {
+    p.gain.gain.cancelScheduledValues(t);
     p.gain.gain.setValueAtTime(p.gain.gain.value, t);
     p.gain.gain.linearRampToValueAtTime(0, t + fadeMs / 1000);
     p.src.stop(t + fadeMs / 1000 + 0.02);
