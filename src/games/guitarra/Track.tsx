@@ -215,6 +215,10 @@ export interface TrackOptions {
   onScratch?: () => void;
   /** O DROP ligou ou desligou. */
   onDrop?: (on: boolean) => void;
+  /** Teclas próprias (códigos de tecla, `e.code`): para dois jogadores no mesmo teclado. */
+  keys?: { lanes: string[]; scratch: string; drop: string };
+  /** Não toca bateria e baixo (no duo, só uma das pistas toca a banda). */
+  noBand?: boolean;
 }
 export type TrackHud = { st: Stats; j: Judge | null; t: number; energy: number; dropLeft: number };
 
@@ -277,7 +281,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
   // Bateria e baixo, agendados um pouquinho à frente no relógio do áudio. Na "Sua música" quem
   // toca é o arquivo, no aparelho de quem comanda; aqui fica só a pista.
   useEffect(() => {
-    if (!chart.backing) return;
+    if (!chart.backing || opts.current?.noBand) return;
     const six = chart.stepMs;
     const ms = chart.measureSteps;
     const total = chart.measures * ms;
@@ -442,6 +446,31 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
 
   // Teclado no computador: D F J K (ou setas, ou 1 a 4).
   useEffect(() => {
+    const own = opts.current?.keys;
+    if (own) {
+      const downOwn = (e: KeyboardEvent) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.code === own.scratch || e.code === own.drop) {
+          e.preventDefault();
+          if (!e.repeat) (e.code === own.scratch ? scratch : drop)();
+          return;
+        }
+        const lane = own.lanes.indexOf(e.code);
+        if (lane < 0) return;
+        e.preventDefault();
+        if (!e.repeat) press(lane);
+      };
+      const upOwn = (e: KeyboardEvent) => {
+        const lane = own.lanes.indexOf(e.code);
+        if (lane >= 0) release(lane);
+      };
+      window.addEventListener("keydown", downOwn);
+      window.addEventListener("keyup", upOwn);
+      return () => {
+        window.removeEventListener("keydown", downOwn);
+        window.removeEventListener("keyup", upOwn);
+      };
+    }
     const down = (e: KeyboardEvent) => {
       if (e.key === " " || e.key === "Enter" || e.key === "Shift") {
         e.preventDefault();
@@ -697,7 +726,21 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
 export type GuitarTrack = ReturnType<typeof useGuitarTrack>;
 
 /** A pista na tela: contagem, "Perfeito!", sequência e os quatro botões. */
-export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410px))] lg:h-[max(460px,calc(100dvh-200px))]", showKeys = true }: { track: GuitarTrack; overlay?: React.ReactNode; tall?: string; showKeys?: boolean }) {
+export function TrackView({
+  track,
+  overlay,
+  tall = "h-[max(280px,calc(100dvh-410px))] lg:h-[max(460px,calc(100dvh-200px))]",
+  showKeys = true,
+  keyLabels = KEY_LABEL,
+  dropKey = "Enter",
+}: {
+  track: GuitarTrack;
+  overlay?: React.ReactNode;
+  tall?: string;
+  showKeys?: boolean;
+  keyLabels?: string[];
+  dropKey?: string;
+}) {
   const { canvas, press, release, scratch, drop, hud } = track;
   const st = hud.st;
   const t = hud.t;
@@ -766,7 +809,7 @@ export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410
                 drop();
               }}
             >
-              DROP 🔥{showKeys && <span className="ml-2 hidden text-[13px] font-bold text-white/80 lg:inline">Enter</span>}
+              DROP 🔥{showKeys && <span className="ml-2 hidden text-[13px] font-bold text-white/80 lg:inline">{dropKey}</span>}
             </button>
           ) : inDrop ? (
             <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-display text-[20px] font-black text-[#ffb8ec]">🔥 DROP x2 · {Math.ceil(hud.dropLeft / 1000)}s</p>
@@ -791,7 +834,7 @@ export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410
               onPointerCancel={() => release(i)}
               onContextMenu={(e) => e.preventDefault()}
             >
-              {showKeys && <span className="hidden lg:inline">{KEY_LABEL[i]}</span>}
+              {showKeys && <span className="hidden lg:inline">{keyLabels[i]}</span>}
             </button>
           ))}
         </div>
