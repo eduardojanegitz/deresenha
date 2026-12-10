@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 210 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 213 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -83,7 +83,7 @@ Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista 
 1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
 parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
 os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu),
-Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; X1 "quem ganha fica" com
+Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; notas longas para segurar (`len`), scratch (`scratch`: arrastar na pista ou Espaço) e modo DROP (energia cheia, Enter: tudo em dobro por 8 s, grave reforçado); X1 "quem ganha fica" com
 plateia mandando 🔥 e 🍅, ou todo mundo junto; repertório: riffs gerados na hora por semente, "Clássicos no rock"
 (10 melodias de domínio público em `src/content/guitarra-classicos.ts`, cada compasso conferido por teste) ou
 "Sua música": quem comanda escolhe arquivos de áudio do aparelho, `src/games/guitarra/analyze.ts` cria as notas (segue as batidas uma a uma, mais notas no refrão, trilha seguindo a melodia)

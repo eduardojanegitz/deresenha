@@ -306,7 +306,9 @@ function SoloStage({ song, level, startAt, round, total, onDone, delay, onDelay 
   const mine = song.kind === "minha";
   const songNow = useCallback(() => (mine ? songPosition() : null) ?? Date.now() - startAt, [startAt, mine]);
   const onMiss = useCallback(() => songReact("miss"), []);
-  const track = useGuitarTrack(chart, level, songNow, { delayMs: delay, onMiss: mine ? onMiss : undefined });
+  const onScratch = useCallback(() => songReact("scratch"), []);
+  const onDrop = useCallback((on: boolean) => songReact(on ? "drop" : "dropOff"), []);
+  const track = useGuitarTrack(chart, level, songNow, mine ? { delayMs: delay, onMiss, onScratch, onDrop } : { delayMs: delay });
   const { hud, stats, missPtr, offsets } = track;
   const done = useRef(false);
   const onDoneRef = useRef(onDone);
@@ -348,7 +350,11 @@ function SoloStage({ song, level, startAt, round, total, onDone, delay, onDelay 
       </div>
       <TrackView track={track} tall="h-[max(300px,calc(100dvh-380px))]" />
       <DelayControl compact value={delay} onChange={onDelay} />
-      <p className="hidden text-center text-[14px] text-white/50 md:block">Teclas D F J K (ou as setas). Apertar sem nota quebra a sequência.</p>
+      <p className="text-center text-[14px] text-white/55">
+        <span className="hidden md:inline">D F J K tocam · Espaço = scratch · Enter = DROP. </span>
+        <span className="md:hidden">Arraste na pista para o scratch. </span>
+        Segure as notas compridas e encha a energia para soltar o DROP.
+      </p>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { analyzeAudio, mixDown, songNameFromFile, type SongAnalysis } from "./an
 let ctx: AudioContext | null = null;
 let ready: { key: string; buffer: AudioBuffer } | null = null;
 /** ctxStart: hora do áudio em que o começo da música é processado; minus: o que ainda falta até sair da caixa. */
-let playing: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; ctxStart: number; minus: number } | null = null;
+let playing: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; shelf: BiquadFilterNode; ctxStart: number; minus: number; wobbleUntil: number } | null = null;
 
 /** Músicas escolhidas que ainda vão tocar (dá para escolher várias de uma vez). */
 const queue: File[] = [];
@@ -91,8 +91,12 @@ export function playSong(key: string, startAt: number, serverNow: () => number, 
   filter.type = "lowpass";
   filter.frequency.value = 20000;
   filter.Q.value = 0.8;
+  const shelf = ac.createBiquadFilter();
+  shelf.type = "lowshelf";
+  shelf.frequency.value = 140;
+  shelf.gain.value = 0;
   const gain = ac.createGain();
-  src.connect(filter).connect(gain).connect(ac.destination);
+  src.connect(filter).connect(shelf).connect(gain).connect(ac.destination);
   const minus = outLatency(ac) + (compensateSpeaker ? speakerDelay() : 0);
   const delay = (startAt - serverNow() - minus) / 1000;
   const limit = maxMs / 1000;
@@ -104,7 +108,7 @@ export function playSong(key: string, startAt: number, serverNow: () => number, 
     ctxStart = ac.currentTime + delay;
     src.start(0, -delay, limit + delay);
   } else return false;
-  playing = { src, gain, filter, ctxStart, minus };
+  playing = { src, gain, filter, shelf, ctxStart, minus, wobbleUntil: 0 };
   anchor = null;
   return true;
 }
@@ -127,11 +131,37 @@ export function songPosition(): number | null {
   return (smooth - p.ctxStart) * 1000 - p.minus;
 }
 
-/** O som reage ao jogo: errou, a música fica abafada por um instante (como guitarra que falhou). */
-export function songReact(kind: "miss") {
+/**
+ * O som reage ao jogo:
+ * - miss: a música fica abafada por um instante (como guitarra que falhou);
+ * - scratch: o disco "volta e vai" (a velocidade cai e sobe na mesma medida, então a música não
+ *   sai do tempo);
+ * - drop / dropOff: grave reforçado enquanto dura o DROP.
+ */
+export function songReact(kind: "miss" | "scratch" | "drop" | "dropOff") {
   const p = playing;
-  if (!p || !ctx || kind !== "miss") return;
+  if (!p || !ctx) return;
   const t = ctx.currentTime;
+  if (kind === "scratch") {
+    if (t < p.wobbleUntil) return;
+    const r = p.src.playbackRate;
+    const step = 0.07;
+    try {
+      r.cancelScheduledValues(t);
+      r.setValueAtTime(0.35, t);
+      r.setValueAtTime(1.65, t + step);
+      r.setValueAtTime(1, t + 2 * step);
+      p.wobbleUntil = t + 2 * step + 0.01;
+    } catch {
+      /* nó já parado */
+    }
+    return;
+  }
+  if (kind === "drop" || kind === "dropOff") {
+    p.shelf.gain.cancelScheduledValues(t);
+    p.shelf.gain.setTargetAtTime(kind === "drop" ? 9 : 0, t, 0.08);
+    return;
+  }
   const f = p.filter.frequency;
   try {
     f.cancelScheduledValues(t);

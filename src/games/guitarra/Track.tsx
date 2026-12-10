@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GUITAR_GOOD_MS, GUITAR_LANES, GUITAR_PERFECT_MS, GUITAR_POINTS, guitarMult, type GuitarChart, type GuitarLevel } from "@/engine/guitarra";
+import { GUITAR_DROP, GUITAR_GOOD_MS, GUITAR_LANES, GUITAR_PERFECT_MS, GUITAR_POINTS, guitarMult, type GuitarChart, type GuitarLevel } from "@/engine/guitarra";
 import { useSound } from "@/ui/sound";
 
 /* Pista do Duelo de guitarra: notas caindo, julgamento das batidas, banda sintetizada e botões.
@@ -17,6 +17,8 @@ export const LANE = [
 ];
 export const KEY_LANE: Record<string, number> = { d: 0, f: 1, j: 2, k: 3, "1": 0, "2": 1, "3": 2, "4": 3, arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3 };
 export const KEY_LABEL = ["D", "F", "J", "K"];
+/** Energia ganha por jogada (1 = DROP pronto). */
+const ENERGY = { perfect: 0.035, good: 0.02, scratch: 0.12, hold: 0.06 } as const;
 /** Quanto tempo antes a nota aparece no topo da pista (ms). */
 export const LOOKAHEAD = { facil: 1800, medio: 1500, dificil: 1250 } as const;
 export const LEVEL_NAME = { facil: "Fácil", medio: "Médio", dificil: "Pesado" } as const;
@@ -25,6 +27,8 @@ export const LEVEL_NAME = { facil: "Fácil", medio: "Médio", dificil: "Pesado" 
 export class Band {
   ac: AudioContext;
   out: GainNode;
+  /** Reforço de grave ligado no DROP. */
+  shelf: BiquadFilterNode;
   noise: AudioBuffer;
   curve: Float32Array<ArrayBuffer>;
   constructor() {
@@ -34,7 +38,11 @@ export class Band {
     comp.ratio.value = 4;
     this.out = this.ac.createGain();
     this.out.gain.value = 0.85;
-    this.out.connect(comp).connect(this.ac.destination);
+    this.shelf = this.ac.createBiquadFilter();
+    this.shelf.type = "lowshelf";
+    this.shelf.frequency.value = 140;
+    this.shelf.gain.value = 0;
+    this.out.connect(this.shelf).connect(comp).connect(this.ac.destination);
     const len = this.ac.sampleRate;
     this.noise = this.ac.createBuffer(1, len, len);
     const d = this.noise.getChannelData(0);
@@ -141,6 +149,54 @@ export class Band {
     o.start(t);
     o.stop(t + 0.16);
   }
+  /** Scratch de toca-discos: chiado que sobe e desce de altura (o "wiki-wiki"). */
+  scratch(t: number, good = true) {
+    const src = this.ac.createBufferSource();
+    src.buffer = this.noise;
+    const f = this.ac.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 6;
+    f.frequency.setValueAtTime(500, t);
+    f.frequency.exponentialRampToValueAtTime(good ? 2600 : 1400, t + 0.07);
+    f.frequency.exponentialRampToValueAtTime(380, t + 0.15);
+    f.frequency.exponentialRampToValueAtTime(good ? 2200 : 1000, t + 0.22);
+    src.connect(f).connect(this.env(t, 0.75, 0.26));
+    src.start(t);
+    src.stop(t + 0.3);
+  }
+  /** Explosão do DROP: grave que despenca mais um prato. */
+  impact(t: number) {
+    const o = this.ac.createOscillator();
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 0.7);
+    o.connect(this.env(t, 1, 0.8));
+    o.start(t);
+    o.stop(t + 0.85);
+    this.noiseHit(t, "highpass", 3000, 0.35, 0.9);
+  }
+  /** Subida antes do DROP (chiado que vai ficando agudo). */
+  riser(t: number, dur: number) {
+    const src = this.ac.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = this.ac.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(300, t);
+    f.frequency.exponentialRampToValueAtTime(6000, t + dur);
+    const g = this.ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + dur);
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.02);
+    src.connect(f).connect(g).connect(this.out);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  }
+  setDrop(on: boolean) {
+    const t = this.ac.currentTime;
+    this.shelf.gain.cancelScheduledValues(t);
+    this.shelf.gain.setTargetAtTime(on ? 8 : 0, t, 0.08);
+  }
   close() {
     void this.ac.close();
   }
@@ -155,7 +211,12 @@ export interface TrackOptions {
   delayMs?: number;
   /** Uma nota foi perdida (passou ou apertou sem nota). */
   onMiss?: () => void;
+  /** A pessoa fez um scratch (acertando ou não). */
+  onScratch?: () => void;
+  /** O DROP ligou ou desligou. */
+  onDrop?: (on: boolean) => void;
 }
+export type TrackHud = { st: Stats; j: Judge | null; t: number; energy: number; dropLeft: number };
 
 const outLatencyMs = (ac: AudioContext) => ((ac as AudioContext & { outputLatency?: number }).outputLatency || ac.baseLatency || 0) * 1000;
 
@@ -179,7 +240,27 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
   const rings = useRef<{ lane: number; at: number; perfect: boolean }[]>([]);
   const band = useRef<Band | null>(null);
   const judge = useRef<Judge | null>(null);
-  const [hud, setHud] = useState<{ st: Stats; j: Judge | null; t: number }>(() => ({ st: zeroStats(), j: null, t: songNow() }));
+  const [hud, setHud] = useState<TrackHud>(() => ({ st: zeroStats(), j: null, t: songNow(), energy: 0, dropLeft: 0 }));
+  /** Nota longa sendo segurada em cada trilha (-1 = nenhuma) e até onde já pagou pontos. */
+  const holding = useRef<number[]>([-1, -1, -1, -1]);
+  const holdPaid = useRef<number[]>([0, 0, 0, 0]);
+  const holdFrac = useRef(0);
+  const energy = useRef(0);
+  const dropUntil = useRef(-1e9);
+  const dropOn = useRef(false);
+  const lastScratch = useRef(-1e9);
+  const scratchFlash = useRef(-1e9);
+  /** Multiplicador agora: sequência, e em dobro durante o DROP. */
+  const multAt = (t: number) => guitarMult(stats.current.combo) * (t < dropUntil.current ? GUITAR_DROP.mult : 1);
+  const gain = (amount: number, t: number) => {
+    const before = energy.current;
+    energy.current = Math.min(1, energy.current + amount);
+    if (before < 1 && energy.current >= 1 && t >= dropUntil.current) {
+      judge.current = { text: "DROP pronto!", tone: "bom", at: t };
+      const b = band.current;
+      b?.riser(b.ac.currentTime, 0.9);
+    }
+  };
   const version = useRef(0);
 
   // Áudio: nasce aqui (a pessoa já tocou na tela antes, no lobby), e some ao sair.
@@ -252,7 +333,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
       let gap = Infinity;
       for (let i = missPtr.current; i < notes.length && notes[i]!.t <= t + GUITAR_GOOD_MS; i++) {
         const n = notes[i]!;
-        if (n.lane !== lane || judged.current[i]) continue;
+        if (n.scratch || n.lane !== lane || judged.current[i]) continue;
         const dt = Math.abs(n.t - t);
         if (dt <= GUITAR_GOOD_MS && dt < gap) {
           found = i;
@@ -264,7 +345,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
       if (found >= 0) {
         const perfect = gap <= GUITAR_PERFECT_MS;
         judged.current[found] = perfect ? 1 : 2;
-        st.score += (perfect ? GUITAR_POINTS.perfect : GUITAR_POINTS.good) * guitarMult(st.combo);
+        st.score += (perfect ? GUITAR_POINTS.perfect : GUITAR_POINTS.good) * multAt(t);
         st.combo++;
         st.best = Math.max(st.best, st.combo);
         st.hits++;
@@ -272,6 +353,11 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
         judge.current = { text: perfect ? "Perfeito!" : "Boa!", tone: perfect ? "ok" : "bom", at: t };
         rings.current.push({ lane, at: t, perfect });
         offsets.current.push(t - notes[found]!.t);
+        gain(perfect ? ENERGY.perfect : ENERGY.good, t);
+        if (notes[found]!.len) {
+          holding.current[lane] = found;
+          holdPaid.current[lane] = notes[found]!.t;
+        }
         if (chart.backing) b?.lead(b.ac.currentTime, notes[found]!.pitch, perfect);
       } else {
         // Apertar sem nota quebra a sequência: nada de sair batendo em tudo.
@@ -284,13 +370,86 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
     },
     [chart, songNow],
   );
-  const release = useCallback((lane: number) => {
-    held.current[lane] = false;
-  }, []);
+  const release = useCallback(
+    (lane: number) => {
+      held.current[lane] = false;
+      const i = holding.current[lane]!;
+      if (i < 0) return;
+      // Soltou antes do fim da nota longa: para de ganhar, mas não é erro.
+      holding.current[lane] = -1;
+      const n = chart.notes[i]!;
+      const t = songNow();
+      if (t < n.t + (n.len ?? 0) - 150) judge.current = { text: "Soltou cedo", tone: "bom", at: t };
+    },
+    [chart, songNow],
+  );
+
+  /** Scratch: arrastar na pista ou barra de espaço. Fora de nota de scratch, só faz o som (sem castigo). */
+  const scratch = useCallback(() => {
+    const t = songNow();
+    if (t - lastScratch.current < 110) return;
+    lastScratch.current = t;
+    const b = band.current;
+    b?.resume();
+    const notes = chart.notes;
+    let found = -1;
+    let gap = Infinity;
+    for (let i = missPtr.current; i < notes.length && notes[i]!.t <= t + GUITAR_GOOD_MS; i++) {
+      const n = notes[i]!;
+      if (!n.scratch || judged.current[i]) continue;
+      const dt = Math.abs(n.t - t);
+      if (dt <= GUITAR_GOOD_MS && dt < gap) {
+        found = i;
+        gap = dt;
+      }
+    }
+    if (found >= 0) {
+      const st = stats.current;
+      const perfect = gap <= GUITAR_PERFECT_MS;
+      judged.current[found] = perfect ? 1 : 2;
+      st.score += (perfect ? GUITAR_POINTS.scratch : GUITAR_POINTS.scratchGood) * multAt(t);
+      st.combo++;
+      st.best = Math.max(st.best, st.combo);
+      st.hits++;
+      if (perfect) st.perfect++;
+      judge.current = { text: perfect ? "SCRATCH!" : "Scratch!", tone: perfect ? "ok" : "bom", at: t };
+      scratchFlash.current = t;
+      gain(ENERGY.scratch, t);
+      version.current++;
+    }
+    if (b) b.scratch(b.ac.currentTime, found >= 0);
+    opts.current?.onScratch?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chart, songNow]);
+
+  /** Solta o DROP: tudo vale o dobro por alguns segundos, com grave reforçado. */
+  const drop = useCallback(() => {
+    const t = songNow();
+    if (energy.current < 1 || t < dropUntil.current || t < 0 || t > chart.durationMs) return;
+    energy.current = 0;
+    dropUntil.current = t + GUITAR_DROP.ms;
+    dropOn.current = true;
+    judge.current = { text: "DROP! 🔥", tone: "ok", at: t };
+    const b = band.current;
+    if (b) {
+      b.resume();
+      b.impact(b.ac.currentTime);
+      b.setDrop(true);
+    }
+    opts.current?.onDrop?.(true);
+    version.current++;
+  }, [chart, songNow]);
 
   // Teclado no computador: D F J K (ou setas, ou 1 a 4).
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter" || e.key === "Shift") {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.key === " ") scratch();
+        else drop();
+        return;
+      }
       const lane = KEY_LANE[e.key.toLowerCase()];
       if (lane === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
@@ -306,7 +465,7 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [press, release]);
+  }, [press, release, scratch, drop]);
 
   // Pista: desenhada a cada quadro no canvas.
   useEffect(() => {
@@ -341,6 +500,36 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
         }
         missPtr.current++;
       }
+      // Notas longas: pontos enquanto segura; chegou ao fim, "Segurou!".
+      for (let l = 0; l < GUITAR_LANES; l++) {
+        const i = holding.current[l]!;
+        if (i < 0) continue;
+        const n = notes[i]!;
+        const end = n.t + (n.len ?? 0);
+        const upto = Math.min(t, end);
+        if (upto > holdPaid.current[l]!) {
+          holdFrac.current += ((upto - holdPaid.current[l]!) / 100) * GUITAR_POINTS.hold * multAt(t);
+          holdPaid.current[l] = upto;
+          const whole = Math.floor(holdFrac.current);
+          if (whole > 0) {
+            stats.current.score += whole;
+            holdFrac.current -= whole;
+            version.current++;
+          }
+        }
+        if (t >= end) {
+          holding.current[l] = -1;
+          judge.current = { text: "Segurou!", tone: "ok", at: t };
+          rings.current.push({ lane: l, at: t, perfect: true });
+          gain(ENERGY.hold, t);
+        }
+      }
+      if (dropOn.current && t >= dropUntil.current) {
+        dropOn.current = false;
+        band.current?.setDrop(false);
+        opts.current?.onDrop?.(false);
+      }
+      const inDrop = t < dropUntil.current;
       const W = cv.width;
       const H = cv.height;
       const dpr = W / Math.max(1, cv.clientWidth);
@@ -349,14 +538,17 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
       const ppm = (hitY + 30 * dpr) / look;
       const y = (nt: number) => hitY - (nt - t) * ppm;
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#04100c");
-      g.addColorStop(1, "#0b3b2e");
+      // No DROP a pista vira pista de dança: roxo e rosa, pulsando na batida.
+      const beatPulse = chart.bpm > 0 ? 1 - (((t - chart.beatOffset) % chart.beatMs) + chart.beatMs) % chart.beatMs / chart.beatMs : 0;
+      g.addColorStop(0, inDrop ? "#1a0630" : "#04100c");
+      g.addColorStop(1, inDrop ? `rgba(${150 + Math.round(60 * beatPulse)},30,120,1)` : "#0b3b2e");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       // Trilhas: clarão quando aperta.
       for (let l = 0; l < GUITAR_LANES; l++) {
         const age = t - flashes.current[l]!;
-        const a = held.current[l] ? 0.22 : age < 220 ? 0.22 * (1 - age / 220) : 0;
+        const sAge = t - scratchFlash.current;
+        const a = Math.max(held.current[l] ? 0.22 : age < 220 ? 0.22 * (1 - age / 220) : 0, sAge < 260 ? 0.3 * (1 - sAge / 260) : 0);
         if (a > 0) {
           const lg = ctx.createLinearGradient(0, 0, 0, hitY);
           lg.addColorStop(0, "rgba(0,0,0,0)");
@@ -398,6 +590,30 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
         ctx.fill();
         ctx.stroke();
       }
+      // Rabos das notas longas (por baixo das bolinhas).
+      for (let i = Math.max(0, missPtr.current - 40); i < notes.length; i++) {
+        const n = notes[i]!;
+        if (n.t > t + look) break;
+        if (!n.len) continue;
+        const st = judged.current[i];
+        const live = holding.current[n.lane] === i;
+        if ((st === 1 || st === 2) && !live) continue;
+        const top = Math.max(-10, y(n.t + n.len));
+        const bottom = live ? hitY : y(n.t);
+        if (bottom < 0 || top > H) continue;
+        const cx = n.lane * laneW + laneW / 2;
+        const w = r * (live ? 0.95 : 0.7);
+        ctx.globalAlpha = st === 3 ? 0.25 : live ? 0.95 : 0.6;
+        ctx.fillStyle = st === 3 ? "#5b6b64" : LANE[n.lane]!.c;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2, top, w, Math.max(0, bottom - top), w / 2);
+        ctx.fill();
+        if (live) {
+          ctx.fillStyle = "rgba(255,255,255,0.5)";
+          ctx.fillRect(cx - w * 0.12, top, w * 0.24, Math.max(0, bottom - top));
+        }
+        ctx.globalAlpha = 1;
+      }
       // Notas.
       for (let i = Math.max(0, missPtr.current - 8); i < notes.length; i++) {
         const n = notes[i]!;
@@ -406,6 +622,26 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
         if (st === 1 || st === 2) continue;
         const ny = y(n.t);
         if (ny > H + r) continue;
+        if (n.scratch) {
+          // Scratch: faixa que atravessa a pista inteira.
+          const h = r * 1.1;
+          ctx.globalAlpha = st === 3 ? 0.3 : 1;
+          const sg = ctx.createLinearGradient(0, 0, W, 0);
+          sg.addColorStop(0, "#b36bff");
+          sg.addColorStop(0.5, "#ffffff");
+          sg.addColorStop(1, "#ff5fd2");
+          ctx.fillStyle = st === 3 ? "#5b6b64" : sg;
+          ctx.beginPath();
+          ctx.roundRect(6 * dpr, ny - h / 2, W - 12 * dpr, h, h / 2);
+          ctx.fill();
+          ctx.fillStyle = st === 3 ? "#38443f" : "#2a0b45";
+          ctx.font = `900 ${Math.round(h * 0.55)}px system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("⟵  SCRATCH  ⟶", W / 2, ny + dpr);
+          ctx.globalAlpha = 1;
+          continue;
+        }
         const cx = n.lane * laneW + laneW / 2;
         ctx.globalAlpha = st === 3 ? 0.3 : 1;
         ctx.beginPath();
@@ -441,24 +677,56 @@ export function useGuitarTrack(chart: GuitarChart, level: GuitarLevel, rawNow: (
 
   // Placar na tela (10 vezes por segundo basta).
   useEffect(() => {
-    const id = window.setInterval(() => setHud({ st: { ...stats.current }, j: judge.current, t: songNow() }), 100);
+    const id = window.setInterval(() => {
+      const t = songNow();
+      setHud({ st: { ...stats.current }, j: judge.current, t, energy: energy.current, dropLeft: Math.max(0, dropUntil.current - t) });
+    }, 100);
     return () => window.clearInterval(id);
   }, [songNow]);
 
-  return { canvas, press, release, hud, stats, version, missPtr, offsets };
+  // Saiu da tela no meio do DROP: desliga o grave.
+  useEffect(
+    () => () => {
+      if (dropOn.current) opts.current?.onDrop?.(false);
+    },
+    [],
+  );
+
+  return { canvas, press, release, scratch, drop, hud, stats, version, missPtr, offsets };
 }
 export type GuitarTrack = ReturnType<typeof useGuitarTrack>;
 
 /** A pista na tela: contagem, "Perfeito!", sequência e os quatro botões. */
 export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410px))] lg:h-[max(460px,calc(100dvh-200px))]", showKeys = true }: { track: GuitarTrack; overlay?: React.ReactNode; tall?: string; showKeys?: boolean }) {
-  const { canvas, press, release, hud } = track;
+  const { canvas, press, release, scratch, drop, hud } = track;
   const st = hud.st;
   const t = hud.t;
   const count = t < 0 ? Math.ceil(-t / 1000) : 0;
   const showJudge = hud.j && t - hud.j.at < 600;
+  const inDrop = hud.dropLeft > 0;
+  const ready = hud.energy >= 1 && !inDrop && t > 0;
+  // Arrastar na pista (para os lados) faz scratch, quantas vezes quiser.
+  const swipe = useRef<{ id: number; x: number } | null>(null);
   return (
     <>
-      <div className={`relative overflow-hidden rounded-[26px] border-[3px] border-white/10 ${tall}`} style={{ touchAction: "none" }}>
+      <div
+        className={`relative overflow-hidden rounded-[26px] border-[3px] transition-colors ${inDrop ? "border-[#ff5fd2] shadow-[0_0_24px_rgba(255,95,210,.55)]" : "border-white/10"} ${tall}`}
+        style={{ touchAction: "none" }}
+        onPointerDown={(e) => {
+          swipe.current = { id: e.pointerId, x: e.clientX };
+        }}
+        onPointerMove={(e) => {
+          const sw = swipe.current;
+          if (!sw || sw.id !== e.pointerId) return;
+          if (Math.abs(e.clientX - sw.x) > 26) {
+            scratch();
+            sw.x = e.clientX;
+          }
+        }}
+        onPointerUp={() => (swipe.current = null)}
+        onPointerCancel={() => (swipe.current = null)}
+        onPointerLeave={() => (swipe.current = null)}
+      >
           <canvas ref={canvas} className="absolute inset-0 size-full" aria-label="Pista da guitarra: as notas descem e você aperta a trilha da mesma cor quando passam pela linha" />
         {overlay}
           {count > 0 && (
@@ -482,8 +750,29 @@ export function TrackView({ track, overlay, tall = "h-[max(280px,calc(100dvh-410
               </motion.p>
             )}
           </AnimatePresence>
-          {st.combo >= 10 && t > 0 && (
-            <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-display text-[20px] font-black text-white/80">{st.combo} seguidas</p>
+          {/* Energia do DROP: enche acertando; no DROP, mostra o tempo que falta. */}
+          <div className="pointer-events-none absolute top-14 right-2 bottom-20 w-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+            <div
+              className={`absolute inset-x-0 bottom-0 rounded-full ${inDrop ? "bg-[#ff5fd2]" : ready ? "animate-pulse bg-[var(--color-gema)]" : "bg-[#b36bff]"}`}
+              style={{ height: `${(inDrop ? hud.dropLeft / GUITAR_DROP.ms : hud.energy) * 100}%` }}
+            />
+          </div>
+          {ready ? (
+            <button
+              className="absolute top-3 left-1/2 z-10 -translate-x-1/2 animate-pulse rounded-full border-b-4 border-[#b0237f] bg-[#ff5fd2] px-6 py-2 font-display text-[20px] font-black text-white shadow-[0_0_20px_rgba(255,95,210,.7)] select-none"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                drop();
+              }}
+            >
+              DROP 🔥{showKeys && <span className="ml-2 hidden text-[13px] font-bold text-white/80 lg:inline">Enter</span>}
+            </button>
+          ) : inDrop ? (
+            <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-display text-[20px] font-black text-[#ffb8ec]">🔥 DROP x2 · {Math.ceil(hud.dropLeft / 1000)}s</p>
+          ) : (
+            st.combo >= 10 &&
+            t > 0 && <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-display text-[20px] font-black text-white/80">{st.combo} seguidas</p>
           )}
         </div>
         <div className="mt-2 grid grid-cols-4 gap-2" style={{ touchAction: "none" }}>

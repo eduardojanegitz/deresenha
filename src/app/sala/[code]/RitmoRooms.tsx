@@ -374,7 +374,7 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
           Da plateia: 🔥 {myCheers.fire} · 🍅 {myCheers.tomato}
         </p>
       )}
-      <p className="hidden text-[14px] text-white/50 lg:block">Teclas D F J K (ou as setas). Apertar sem nota quebra a sequência.</p>
+      <p className="text-[13px] text-white/50 lg:text-[14px]">Segure as notas compridas · arraste na pista (ou Espaço) = scratch · encha a energia e solte o DROP (Enter).</p>
     </div>
   );
 

@@ -17,7 +17,7 @@ import type { GuitarLevel } from "@/engine/guitarra";
  */
 
 export interface SongAnalysis {
-  notes: { t: number; lane: number }[];
+  notes: { t: number; lane: number; len?: number; scratch?: boolean }[];
   bpm: number;
   beatOffset: number;
   durationMs: number;
@@ -193,6 +193,11 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
   const frames = Math.max(0, Math.floor((usable - N) / HOP) + 1);
   const hopMs = (HOP / rate) * 1000;
   const flux = new Float32Array(frames);
+  /** Quanto do "crescimento" do som veio do grave (bumbo) e do agudo (chimbal). */
+  const lowShare = new Float32Array(frames);
+  const highShare = new Float32Array(frames);
+  const kLow = Math.round((200 / rate) * N);
+  const kHigh = Math.round((3500 / rate) * N);
   const re = new Float32Array(N);
   const im = new Float32Array(N);
   let prev = new Float32Array(N / 2);
@@ -205,15 +210,21 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
     }
     fft(re, im);
     let sum = 0;
+    let low = 0;
+    let high = 0;
     for (let k = 1; k < N / 2; k++) {
       const m = Math.log1p(100 * Math.hypot(re[k]!, im[k]!));
       cur[k] = m;
       const d = m - prev[k]!;
       if (d > 0) {
         sum += d;
+        if (k <= kLow) low += d;
+        else if (k >= kHigh) high += d;
       }
     }
     flux[f] = sum;
+    lowShare[f] = sum > 0 ? low / sum : 0;
+    highShare[f] = sum > 0 ? high / sum : 0;
     const t = prev;
     prev = cur;
     cur = t;
@@ -340,7 +351,9 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
     else if (near(t, 2).d <= 30) w = 1.25;
     else if (near(t, 4).d <= 25) w = level === "facil" ? 0.35 : 1;
     else if (level === "facil") w = 0.2;
-    return { ...c, t, w: c.strength * (beats.length ? w : 1) };
+    // Bumbo e caixa mandam no ritmo; chimbal sozinho vale menos (senão vira metralhadora).
+    const band = highShare[c.f]! > 0.55 ? 0.55 : lowShare[c.f]! > 0.12 ? 1.25 : 1;
+    return { ...c, t, w: c.strength * (beats.length ? w : 1) * band };
   });
 
   // Mais notas onde a música está agitada, menos nas partes calmas (janelas de 8 s).
@@ -375,19 +388,66 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
   chosen.sort((x, y) => x.f - y.f);
   onProgress?.(0.96);
 
-  // Encaixa na grade quando a nota já está perto: Fácil e Médio preferem a meia batida.
+  // Volume em blocos de 10 ms: serve para achar o ataque exato, as notas longas e o refrão.
+  const blk = Math.max(1, Math.round(rate / 100));
+  const nBlk = Math.floor(usable / blk);
+  const rms = new Float32Array(nBlk);
+  for (let k = 0; k < nBlk; k++) {
+    let e = 0;
+    for (let i = k * blk; i < (k + 1) * blk; i++) e += data[i]! * data[i]!;
+    rms[k] = Math.sqrt(e / blk);
+  }
+  const rmsAt = (ms: number) => rms[Math.max(0, Math.min(nBlk - 1, Math.floor(ms / 10)))] ?? 0;
+  const rmsMean = (from: number, to: number) => {
+    const a = Math.max(0, Math.floor(from / 10));
+    const b = Math.min(nBlk, Math.ceil(to / 10));
+    let sum = 0;
+    for (let k = a; k < b; k++) sum += rms[k]!;
+    return b > a ? sum / (b - a) : 0;
+  };
+
+  /**
+   * Ataque exato (resolução de ~0,7 ms): contorno do volume (maior amplitude nos últimos ~4,4 ms)
+   * e o instante em que ele passa da metade do caminho entre o "antes" e o pico da nota.
+   */
+  const BL = 8;
+  const attackNear = (est: number) => {
+    const a = Math.max(0, Math.floor(((est - 50) / 1000) * rate));
+    const b = Math.min(usable, Math.floor(((est + 45) / 1000) * rate));
+    const n = Math.floor((b - a) / BL);
+    if (n < 12) return est;
+    const peakBlk = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let i = a + k * BL; i < a + (k + 1) * BL; i++) m = Math.max(m, Math.abs(data[i]!));
+      peakBlk[k] = m;
+    }
+    const envl = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let j = Math.max(0, k - 5); j <= k; j++) m = Math.max(m, peakBlk[j]!);
+      envl[k] = m;
+    }
+    const msToK = (ms: number) => Math.max(0, Math.min(n - 1, Math.round((((ms / 1000) * rate - a) / BL))));
+    let peakK = msToK(est - 10);
+    for (let k = peakK; k <= msToK(est + 40); k++) if (envl[k]! > envl[peakK]!) peakK = k;
+    let baseK = msToK(est - 45);
+    for (let k = baseK; k < peakK; k++) if (envl[k]! < envl[baseK]!) baseK = k;
+    const base = envl[baseK]!;
+    const peak = envl[peakK]!;
+    if (peak <= base * 1.15) return est;
+    const half = base + 0.5 * (peak - base);
+    for (let k = baseK; k <= peakK; k++) if (envl[k]! >= half) return ((a + k * BL + BL / 2) / rate) * 1000;
+    return est;
+  };
+
+  // Hora certa de cada nota: o ataque de verdade (a grade só serviu para escolher as notas).
   const timed: { t: number; f: number; strength: number }[] = [];
   for (const c of chosen) {
-    let t = c.t;
-    const coarse = near(t, 2);
-    const fine = near(t, D.snap >= 4 ? 4 : 2);
-    if (level !== "dificil" && coarse.d <= 40) t = coarse.at;
-    else if (fine.d <= 30) t = fine.at;
-    t = Math.round(t);
+    const t = Math.round(attackNear(c.t));
     if (t < 800 || t > durationMs - 200 || (timed.length && t - timed[timed.length - 1]!.t < D.gapMs * 0.6)) continue;
     timed.push({ t, f: c.f, strength: c.strength });
   }
-
   // Trilha pela melodia: altura do som de cada nota comparada com as vizinhas.
   const pitch = timed.map((c) => pitchAt(data, rate, c.f * HOP + N / 2));
   const lanes: number[] = [];
@@ -412,12 +472,79 @@ export async function analyzeAudio(data: Float32Array, rate: number, level: Guit
     lanes.push(lane);
   });
 
+  // Scratch: na virada para uma parte mais forte (entrada do refrão, o "drop" da música) e,
+  // se a música passar muito tempo sem nenhuma, na batida mais forte do trecho.
+  const scratchAt = new Set<number>();
+  const minScratchGap = level === "facil" ? 14_000 : 8000;
+  const lastScratchBefore = (t: number) => {
+    let last = -Infinity;
+    for (const i of scratchAt) if (timed[i]!.t <= t && timed[i]!.t > last) last = timed[i]!.t;
+    return last;
+  };
+  const envMean = (from: number, to: number) => {
+    const a = Math.max(0, Math.floor((from - lag) / hopMs));
+    const b = Math.min(frames, Math.ceil((to - lag) / hopMs));
+    let sum = 0;
+    for (let k = a; k < b; k++) sum += env[k]!;
+    return b > a ? sum / (b - a) : 0;
+  };
+  const strengths = timed.map((c) => c.strength).sort((a, b) => b - a);
+  const strong = strengths[Math.floor(strengths.length * 0.35)] ?? 0;
+  timed.forEach((c, i) => {
+    if (c.t < 3000 || c.strength < strong) return;
+    // Mais alto ou muito mais batidas depois do que antes: começou uma parte forte.
+    const louder = rmsMean(c.t, c.t + 2500) > rmsMean(c.t - 2500, c.t - 100) * 1.6;
+    const busier = envMean(c.t, c.t + 2500) > envMean(c.t - 2500, c.t - 100) * 2;
+    if ((louder || busier) && c.t - lastScratchBefore(c.t) >= minScratchGap) scratchAt.add(i);
+  });
+  const every = level === "facil" ? 30_000 : 20_000;
+  for (let from = 4000; from < durationMs - 4000; from += every) {
+    const to = from + every;
+    if ([...scratchAt].some((i) => timed[i]!.t >= from && timed[i]!.t < to)) continue;
+    let pick = -1;
+    timed.forEach((c, i) => {
+      if (c.t < from || c.t >= to || near(c.t, 1).d > 35) return;
+      if (pick < 0 || c.strength > timed[pick]!.strength) pick = i;
+    });
+    if (pick >= 0) scratchAt.add(pick);
+  }
+
+  // Notas longas: o som continua forte depois do ataque e há espaço até a próxima nota.
+  const holdMin = level === "facil" ? 550 : level === "medio" ? 450 : 400;
+  const holdLen: number[] = timed.map((c, i) => {
+    if (scratchAt.has(i)) return 0;
+    const next = timed[i + 1]?.t ?? durationMs;
+    if (next - c.t < holdMin + 200) return 0;
+    let ref = 0;
+    for (let ms = c.t; ms < c.t + 60; ms += 10) ref = Math.max(ref, rmsAt(ms));
+    let end = c.t + 60;
+    while (end < next - 160 && rmsAt(end) >= ref * 0.45) end += 10;
+    const len = Math.min(4000, end - c.t);
+    return len >= holdMin ? len : 0;
+  });
+  // No máximo uma nota longa a cada cinco: ficam as mais compridas.
+  const maxHolds = Math.ceil(timed.length / 5);
+  const keepHold = new Set(
+    holdLen
+      .map((len, i) => ({ len, i }))
+      .filter((h) => h.len > 0)
+      .sort((x, y) => y.len - x.len)
+      .slice(0, maxHolds)
+      .map((h) => h.i),
+  );
+
   const strongCut = level === "dificil" ? [...timed].map((c) => c.strength).sort((a, b) => b - a)[Math.floor(timed.length * 0.08)] ?? Infinity : Infinity;
-  const notes: { t: number; lane: number }[] = [];
+  const notes: SongAnalysis["notes"] = [];
   timed.forEach((c, i) => {
     const lane = lanes[i]!;
-    notes.push({ t: c.t, lane });
-    if (c.strength > strongCut) notes.push({ t: c.t, lane: lane + 2 < LANES ? lane + 2 : lane - 2 });
+    if (scratchAt.has(i)) {
+      notes.push({ t: c.t, lane: 0, scratch: true });
+      return;
+    }
+    // Perto de um scratch não tem nota: a mão está ocupada arrastando.
+    if ([...scratchAt].some((k) => Math.abs(timed[k]!.t - c.t) < 260)) return;
+    notes.push(keepHold.has(i) ? { t: c.t, lane, len: Math.round(holdLen[i]! / 10) * 10 } : { t: c.t, lane });
+    if (c.strength > strongCut && !keepHold.has(i)) notes.push({ t: c.t, lane: lane + 2 < LANES ? lane + 2 : lane - 2 });
   });
   onProgress?.(1);
   return { notes: notes.slice(0, MAX_NOTES), bpm: bpm >= 40 && bpm <= 240 ? bpm : 0, beatOffset: bpm >= 40 && bpm <= 240 ? Math.min(5000, beatOffset) : 0, durationMs };

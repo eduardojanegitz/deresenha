@@ -49,7 +49,11 @@ export const GUITAR_RESULT_MS = 9000;
 /** Janelas de acerto (ms para mais ou para menos). */
 export const GUITAR_PERFECT_MS = 70;
 export const GUITAR_GOOD_MS = 140;
-export const GUITAR_POINTS = { perfect: 100, good: 50 } as const;
+export const GUITAR_POINTS = { perfect: 100, good: 50, scratch: 150, scratchGood: 75, /** a cada 100 ms segurando */ hold: 10 } as const;
+/** Modo DROP: enche a energia acertando e solta quando quiser; por um tempo, tudo vale o dobro. */
+export const GUITAR_DROP = { ms: 8000, mult: 2 } as const;
+/** Nota longa precisa de pelo menos isso para valer segurar. */
+export const GUITAR_HOLD_MIN_MS = 350;
 
 export interface GuitarNote {
   /** Momento da nota, em ms desde o início da música. */
@@ -57,6 +61,10 @@ export interface GuitarNote {
   lane: number;
   /** Semitons acima da tônica (para o som). */
   pitch: number;
+  /** Nota longa: segure a trilha por esse tempo (ms) depois de acertar. */
+  len?: number;
+  /** Scratch: arrastar na pista (ou barra de espaço), vale para as quatro trilhas. */
+  scratch?: boolean;
 }
 export interface GuitarChart {
   /** 0 quando não se sabe o andamento (aí não há linhas de tempo na pista). */
@@ -231,7 +239,15 @@ export function classicChart(id: string, level: GuitarLevel): GuitarChart {
     const t = Math.round(step * stepMs);
     const lane = laneOf(e.midi);
     const pitch = e.midi - 57 + shift;
-    notes.push({ t, lane, pitch });
+    const measure = Math.floor(e.step / measureSteps);
+    // Começo de frase (a cada 8 compassos), fora do Fácil: scratch em vez de nota.
+    if (level !== "facil" && measure > 0 && measure % 8 === 0 && e.step % measureSteps === 0) {
+      notes.push({ t, lane, pitch, scratch: true });
+      continue;
+    }
+    // Nota comprida (uma batida e meia ou mais): segure.
+    const len = e.dur >= 6 ? Math.round((e.dur - 1.5) * stepMs) : 0;
+    notes.push(len >= GUITAR_HOLD_MIN_MS ? { t, lane, pitch, len } : { t, lane, pitch });
     // No Pesado, nota longa no começo do compasso vira acorde de duas.
     if (level === "dificil" && e.step % measureSteps === 0 && e.dur >= 4) {
       const other = lane + 2 < GUITAR_LANES ? lane + 2 : lane - 2;
@@ -260,26 +276,37 @@ export function classicChart(id: string, level: GuitarLevel): GuitarChart {
 
 /* ---------- Sua música ---------- */
 
-/** Notas em texto curto para viajar pela sala: "intervalo em base 36" + trilha, separados por ponto. */
-export function encodeNotes(notes: readonly { t: number; lane: number }[]): string {
+/** Notas em texto curto para viajar pela sala: "intervalo em base 36" + trilha (ou "s" de scratch),
+ *  e "-duração" (em centésimos de segundo, base 36) nas notas longas; separadas por ponto. */
+export type PlainNote = { t: number; lane: number; len?: number; scratch?: boolean };
+export function encodeNotes(notes: readonly PlainNote[]): string {
   let prev = 0;
   return notes
     .map((n) => {
       const d = Math.max(0, Math.round(n.t) - prev);
       prev += d;
-      return `${d.toString(36)}${n.lane}`;
+      const len = n.len && !n.scratch ? `-${Math.round(n.len / 10).toString(36)}` : "";
+      return `${d.toString(36)}${n.scratch ? "s" : n.lane}${len}`;
     })
     .join(".");
 }
 /** O contrário de encodeNotes; devolve null se o texto não fizer sentido. */
-export function decodeNotes(text: string): { t: number; lane: number }[] | null {
+export function decodeNotes(text: string): PlainNote[] | null {
   if (!text) return [];
-  const out: { t: number; lane: number }[] = [];
+  const out: PlainNote[] = [];
   let t = 0;
   for (const part of text.split(".")) {
-    if (!/^[0-9a-z]+[0-3]$/.test(part) || part.length > 8) return null;
-    t += parseInt(part.slice(0, -1) || "0", 36);
-    out.push({ t, lane: Number(part.at(-1)) });
+    const m = part.length <= 14 ? /^([0-9a-z]*)([0-3s])(?:-([0-9a-z]{1,4}))?$/.exec(part) : null;
+    if (!m) return null;
+    t += parseInt(m[1] || "0", 36);
+    const note: PlainNote = { t, lane: m[2] === "s" ? 0 : Number(m[2]) };
+    if (m[2] === "s") note.scratch = true;
+    else if (m[3]) {
+      const len = parseInt(m[3], 36) * 10;
+      if (len < GUITAR_HOLD_MIN_MS || len > 20_000) return null;
+      note.len = len;
+    }
+    out.push(note);
   }
   return out;
 }
@@ -339,10 +366,14 @@ export function songChart(song: GuitarSong, level: GuitarLevel): GuitarChart {
 /** Multiplicador para a próxima nota, dada a sequência atual. */
 export const guitarMult = (combo: number) => Math.min(4, 1 + Math.floor(combo / 10));
 
-/** O máximo possível: todas as notas perfeitas, sem quebrar a sequência. */
+/** O máximo possível: tudo perfeito, sem quebrar a sequência, sempre em DROP e segurando até o fim. */
 export function guitarMaxScore(chart: GuitarChart) {
   let total = 0;
-  for (let i = 0; i < chart.notes.length; i++) total += GUITAR_POINTS.perfect * guitarMult(i);
+  chart.notes.forEach((n, i) => {
+    const m = guitarMult(i) * GUITAR_DROP.mult;
+    total += (n.scratch ? GUITAR_POINTS.scratch : GUITAR_POINTS.perfect) * m;
+    if (n.len) total += Math.ceil(n.len / 100) * GUITAR_POINTS.hold * GUITAR_DROP.mult * 4;
+  });
   return total;
 }
 

@@ -3,7 +3,7 @@ import { CLASSICS } from "@/content/guitarra-classicos";
 import { SONG_NAMES } from "@/content/sala-ritmo";
 import { analyzeAudio, mixDown, songNameFromFile } from "@/games/guitarra/analyze";
 import { seeded, type Player } from "./core";
-import { classicChart, createGuitarra, decodeNotes, encodeNotes, GUITAR_COUNTDOWN_MINHA_MS, GUITAR_LANES, midiOf, parseClassic, reduceGuitarra, songChart, type GuitarCustom } from "./guitarra";
+import { classicChart, createGuitarra, decodeNotes, encodeNotes, GUITAR_COUNTDOWN_MINHA_MS, GUITAR_LANES, guitarMaxScore, midiOf, parseClassic, reduceGuitarra, songChart, type GuitarCustom } from "./guitarra";
 
 const mk = (n: number): Player[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, piece: "bolota" }));
 const rng = seeded(21);
@@ -45,6 +45,17 @@ describe("guitarra: clássicos", () => {
     for (const n of ch.notes) byPitch.set(n.pitch, n.lane);
     const pitches = [...byPitch.keys()].sort((a, b) => a - b);
     for (let i = 1; i < pitches.length; i++) expect(byPitch.get(pitches[i]!)!).toBeGreaterThanOrEqual(byPitch.get(pitches[i - 1]!)!);
+  });
+  it("clássicos têm notas longas e, fora do Fácil, scratch no começo das frases", () => {
+    for (const c of CLASSICS) {
+      const medio = classicChart(c.id, "medio");
+      const facil = classicChart(c.id, "facil");
+      expect(facil.notes.some((n) => n.scratch)).toBe(false);
+      for (const n of medio.notes) if (n.len) expect(n.len).toBeGreaterThanOrEqual(350);
+      expect(guitarMaxScore(medio)).toBeGreaterThan(medio.notes.length * 100);
+    }
+    expect(CLASSICS.some((c) => classicChart(c.id, "medio").notes.some((n) => n.len))).toBe(true);
+    expect(CLASSICS.some((c) => classicChart(c.id, "medio").notes.some((n) => n.scratch))).toBe(true);
   });
   it("a partida sorteia clássicos sem repetir", () => {
     let s = createGuitarra({ rounds: 10, level: "medio", mode: "todos", playlist: "classicos" }, mk(2), SONG_NAMES, rng, 0);
@@ -200,6 +211,39 @@ describe("guitarra: análise do áudio", () => {
     const calm = a.notes.filter((n) => n.t < 16_000).length;
     const busy = a.notes.filter((n) => n.t >= 16_000).length;
     expect(busy).toBeGreaterThan(calm * 1.5);
+  });
+  it("acha o ataque exato: notas a poucos ms da pancada", async () => {
+    const { data, rate, hits } = clicks(24, 11025, 117);
+    const a = await analyzeAudio(data, rate, "medio");
+    const close = a.notes.filter((n) => hits.some((h) => Math.abs(h - n.t) <= 8)).length;
+    expect(close / a.notes.length).toBeGreaterThan(0.9);
+    const m = melody([48, 52, 55, 60, 57, 53, 50, 55], 545);
+    const b = await analyzeAudio(m.data, m.rate, "medio");
+    const closeM = b.notes.filter((n) => m.hits.some((h) => Math.abs(h - n.t) <= 12)).length;
+    expect(closeM / b.notes.length).toBeGreaterThan(0.9);
+  });
+  it("som que continua vira nota longa; virada para parte forte vira scratch", async () => {
+    const rate = 11025;
+    const data = new Float32Array(40 * rate);
+    const r = seeded(4);
+    const hits: number[] = [];
+    // 0 a 20 s: notas compridas e calmas (1,8 s de som a cada 2 s). Depois: pancadas fortes.
+    for (let k = 0; k < 10; k++) {
+      const at = Math.floor((0.5 + 2 * k) * rate);
+      hits.push((at / rate) * 1000);
+      const len = Math.floor(1.8 * rate);
+      for (let i = 0; i < len; i++) data[at + i] = 0.3 * Math.min(1, i / 30, (len - i) / 400) * Math.sin((2 * Math.PI * 220 * i) / rate);
+    }
+    for (let at = 20 * rate; at < data.length - 2000; at += 0.25 * rate) {
+      for (let i = 0; i < 900; i++) data[Math.floor(at) + i] = (r() * 2 - 1) * Math.exp(-i / 200);
+    }
+    const a = await analyzeAudio(data, rate, "medio");
+    const holds = a.notes.filter((n) => n.len && n.t < 20_000);
+    expect(holds.length).toBeGreaterThanOrEqual(3);
+    for (const h of holds) expect(h.len!).toBeGreaterThan(1000);
+    expect(a.notes.some((n) => n.scratch && Math.abs(n.t - 20_000) < 300)).toBe(true);
+    // Notas longas e scratch viajam pela sala sem perder nada.
+    expect(decodeNotes(encodeNotes(a.notes))).toEqual(a.notes);
   });
   it("mixDown junta canais e reduz a taxa", () => {
     const l = new Float32Array(44100).fill(1);
