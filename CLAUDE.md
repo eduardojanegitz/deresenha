@@ -71,7 +71,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
-671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera, Bingo da Bola e Grade da Bola (estes dois também sozinho).
+671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera, Bingo da Bola, Grade da Bola e Duelo de guitarra (estes três também sozinho).
 Só sala: Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
 Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha, com STOP e 3 s de tolerância, "não vale" pela maioria),
 Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez),
@@ -83,7 +83,7 @@ Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista 
 1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
 parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
 os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu),
-Duelo de guitarra (notas caindo em 4 trilhas, teclas D F J K no computador; X1 "quem ganha fica" com
+Duelo de guitarra (também sozinho, em `src/games/guitarra/GuitarraGame.tsx`, com recorde por música; a pista é comum à sala em `Track.tsx`; notas caindo em 4 trilhas, teclas D F J K no computador; X1 "quem ganha fica" com
 plateia mandando 🔥 e 🍅, ou todo mundo junto; repertório: riffs gerados na hora por semente, "Clássicos no rock"
 (10 melodias de domínio público em `src/content/guitarra-classicos.ts`, cada compasso conferido por teste) ou
 "Sua música": quem comanda escolhe arquivos de áudio do aparelho, `src/games/guitarra/analyze.ts` cria as notas
