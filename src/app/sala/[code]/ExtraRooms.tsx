@@ -100,10 +100,22 @@ export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; round
     max: 15,
     noThemes: true,
     options: [
+      {
+        key: "playlist",
+        label: "Repertório",
+        values: [
+          { value: "riffs", label: "Riffs da casa" },
+          { value: "classicos", label: "Clássicos no rock" },
+          { value: "minha", label: "Sua música (arquivo do aparelho)" },
+        ],
+      },
       { key: "mode", label: "Modo", values: [{ value: "x1", label: "X1 (quem ganha fica)" }, { value: "todos", label: "Todo mundo junto" }] },
       { key: "level", label: "Dificuldade", values: [{ value: "facil", label: "Fácil" }, { value: "medio", label: "Médio" }, { value: "dificil", label: "Pesado" }] },
     ],
-    summary: (c) => `${c.mode === "todos" ? "todo mundo toca junto" : "X1, quem ganha fica"}, ${c.rounds} ${c.rounds === 1 ? "música" : "músicas"}, ${c.level === "facil" ? "fácil" : c.level === "dificil" ? "pesado" : "médio"}`,
+    summary: (c) =>
+      `${c.mode === "todos" ? "todo mundo toca junto" : "X1, quem ganha fica"}, ${c.rounds} ${c.rounds === 1 ? "música" : "músicas"}, ${c.level === "facil" ? "fácil" : c.level === "dificil" ? "pesado" : "médio"}${
+        c.playlist === "classicos" ? ", clássicos de Beethoven, Mozart, Grieg e cia." : c.playlist === "minha" ? ", quem comanda escolhe as músicas do próprio aparelho e liga numa caixa de som" : ""
+      }`,
   },
   digita: { name: "Corrida de digitação", piece: "capsula", roundsLabel: "Corridas", min: 1, max: 10, noThemes: true, summary: (c) => `${c.rounds} ${c.rounds === 1 ? "corrida" : "corridas"}, quem digitar a frase primeiro ganha` },
   "bingo-bola": {

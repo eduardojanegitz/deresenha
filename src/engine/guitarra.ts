@@ -1,4 +1,7 @@
+import { CLASSICS, type ClassicSong } from "@/content/guitarra-classicos";
 import { assertRule, randInt, seeded, shuffle, type Player, type Rng, zeroScores } from "./core";
+
+const CLASSIC_BY_ID = new Map(CLASSICS.map((c) => [c.id, c]));
 
 /**
  * Duelo de guitarra: um X1 de ritmo. Cada rodada sorteia um riff (gerado na hora a partir de
@@ -16,12 +19,25 @@ import { assertRule, randInt, seeded, shuffle, type Player, type Rng, zeroScores
  */
 export type GuitarLevel = "facil" | "medio" | "dificil";
 export type GuitarMode = "x1" | "todos";
+/**
+ * De onde vêm as músicas:
+ * - "riffs": riffs inventados na hora pelo motor (com nomes engraçados);
+ * - "classicos": melodias de domínio público (src/content/guitarra-classicos.ts) com banda de rock;
+ * - "minha": quem comanda a sala escolhe um arquivo de áudio do aparelho dele; o aparelho dele
+ *   cria as notas ouvindo a música e toca o som. Para a sala só vão as notas, nunca o áudio.
+ */
+export type GuitarPlaylist = "riffs" | "classicos" | "minha";
 export interface GuitarraConfig {
   rounds: number;
   level: GuitarLevel;
   mode: GuitarMode;
+  playlist?: GuitarPlaylist;
 }
-export const DEFAULT_GUITARRA_CONFIG: GuitarraConfig = { rounds: 5, level: "medio", mode: "x1" };
+export const DEFAULT_GUITARRA_CONFIG: GuitarraConfig = { rounds: 5, level: "medio", mode: "x1", playlist: "riffs" };
+/** Na "Sua música", contagem um pouco maior: dá tempo de quem toca olhar para a pista. */
+export const GUITAR_COUNTDOWN_MINHA_MS = 5000;
+/** Limites de uma música trazida pela turma. */
+export const GUITAR_CUSTOM = { minMs: 15_000, maxMs: 8 * 60_000, maxNotes: 3000 } as const;
 export const GUITARRA_MIN = 2;
 export const GUITAR_LANES = 4;
 /** Contagem antes da primeira batida. */
@@ -43,14 +59,25 @@ export interface GuitarNote {
   pitch: number;
 }
 export interface GuitarChart {
+  /** 0 quando não se sabe o andamento (aí não há linhas de tempo na pista). */
   bpm: number;
   beatMs: number;
+  /** Onde cai a primeira batida (ms), para as linhas de tempo. */
+  beatOffset: number;
+  /** Duração de uma semicolcheia (ms). */
+  stepMs: number;
+  /** Semicolcheias por compasso (16 no 4/4, 12 no 3/4 e no 6/8). */
+  measureSteps: number;
+  /** Semicolcheias por tempo (4, ou 6 no 6/8). */
+  beatSteps: number;
   /** Compassos no total, contando o primeiro (só bateria, para entrar no tempo). */
   measures: number;
-  /** Tônica de cada compasso, em semitons (para o baixo). */
+  /** Tônica de cada meio compasso (índice compasso*2 + metade), em semitons acima de Lá (para o baixo). */
   roots: number[];
   notes: GuitarNote[];
   durationMs: number;
+  /** Se o jogo toca bateria, baixo e as notas da guitarra (falso na "Sua música": o som é o arquivo). */
+  backing: boolean;
 }
 
 const LEVELS: Record<GuitarLevel, { bpm: [number, number]; on: number; off: number; fast: number; chord: number }> = {
@@ -107,9 +134,9 @@ export function guitarChart(seed: number, level: GuitarLevel): GuitarChart {
     [D, 0],
   ];
   const notes: GuitarNote[] = [];
-  const roots = [0];
+  const roots = [0, 0];
   form.forEach(([phrase, root], i) => {
-    roots.push(root, root);
+    roots.push(root, root, root, root);
     const base = (1 + i * 2) * 16;
     for (const st of phrase) {
       const t = Math.round((base + st.slot) * six);
@@ -122,10 +149,191 @@ export function guitarChart(seed: number, level: GuitarLevel): GuitarChart {
   });
   notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
   const measures = 1 + NOTE_MEASURES;
-  const chart: GuitarChart = { bpm, beatMs, measures, roots, notes, durationMs: Math.round(measures * 16 * six + beatMs) };
+  const chart: GuitarChart = { bpm, beatMs, beatOffset: 0, stepMs: six, measureSteps: 16, beatSteps: 4, measures, roots, notes, durationMs: Math.round(measures * 16 * six + beatMs), backing: true };
+  remember(key, chart);
+  return chart;
+}
+
+function remember(key: string, chart: GuitarChart) {
   cache.set(key, chart);
   if (cache.size > 64) cache.delete(cache.keys().next().value!);
+}
+
+/* ---------- Clássicos ---------- */
+
+const NOTE_BASE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** "C#5" → número MIDI (Dó central = C4 = 60). */
+export function midiOf(name: string): number {
+  const m = /^([A-G])(#|b)?(\d)$/.exec(name);
+  if (!m) throw new Error(`Nota inválida: ${name}`);
+  return 12 * (Number(m[3]) + 1) + NOTE_BASE[m[1]!]! + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+}
+/** Tônica do acorde ("F#m" → semitons acima de Lá, de -6 a 5, para o baixo ficar grave). */
+function rootOf(chord: string): number {
+  const m = /^([A-G])(#|b)?/.exec(chord.trim());
+  if (!m) throw new Error(`Acorde inválido: ${chord}`);
+  const pc = (NOTE_BASE[m[1]!]! + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) - 9 + 24) % 12;
+  return pc > 5 ? pc - 12 : pc;
+}
+const TEMPO_BY_LEVEL: Record<GuitarLevel, number> = { facil: 0.9, medio: 1, dificil: 1.1 };
+
+/** Lê a partitura de um clássico (lança erro se algum compasso não fechar a conta). */
+export function parseClassic(song: ClassicSong) {
+  const measureSteps = song.meter === "4/4" ? 16 : 12;
+  const events: { step: number; midi: number; dur: number }[] = [];
+  const roots: number[] = [];
+  song.bars.forEach((bar, i) => {
+    const colon = bar.indexOf(":");
+    if (colon < 0) throw new Error(`${song.id}: compasso ${i + 1} sem acorde`);
+    const chords = bar.slice(0, colon).split("-");
+    const r1 = rootOf(chords[0]!);
+    roots.push(r1, chords[1] ? rootOf(chords[1]) : r1);
+    let step = 0;
+    for (const tok of bar.slice(colon + 1).trim().split(/\s+/)) {
+      const [p, d] = tok.split("/");
+      const dur = Number(d);
+      if (!p || !Number.isInteger(dur) || dur <= 0) throw new Error(`${song.id}: "${tok}" no compasso ${i + 1}`);
+      if (p !== "r") events.push({ step: i * measureSteps + step, midi: midiOf(p), dur });
+      step += dur;
+    }
+    if (step !== measureSteps) throw new Error(`${song.id}: compasso ${i + 1} soma ${step}, devia somar ${measureSteps}`);
+  });
+  return { measureSteps, events, roots };
+}
+
+export function classicChart(id: string, level: GuitarLevel): GuitarChart {
+  const key = `c:${id}:${level}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const song = CLASSIC_BY_ID.get(id) ?? CLASSICS[0]!;
+  const { measureSteps, events, roots } = parseClassic(song);
+  const beatSteps = song.meter === "6/8" ? 6 : 4;
+  const bpm = Math.round(song.bpm * TEMPO_BY_LEVEL[level]);
+  const stepMs = 60000 / bpm / 4;
+  // Guitarra numa altura confortável: a mediana da melodia perto do Fá# 4.
+  const sorted = events.map((e) => e.midi).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 66;
+  const shift = 12 * Math.round((66 - median) / 12);
+  // Trilha pela altura: notas mais agudas ficam mais à direita (igual nos jogos de guitarra).
+  const uniq = [...new Set(sorted)];
+  const laneOf = (midi: number) => {
+    const rank = uniq.indexOf(midi);
+    return uniq.length <= GUITAR_LANES ? Math.round((rank * (GUITAR_LANES - 1)) / Math.max(1, uniq.length - 1)) : Math.min(GUITAR_LANES - 1, Math.floor((rank * GUITAR_LANES) / uniq.length));
+  };
+  // Fácil e Médio pulam notas rápidas: só colcheias, com uma folga mínima entre elas.
+  const minGap = level === "facil" ? 4 : level === "medio" ? 2 : 0;
+  const notes: GuitarNote[] = [];
+  let last = -1e9;
+  for (const e of events) {
+    const step = e.step + measureSteps; // o primeiro compasso é a contagem
+    if (minGap && (e.step % 2 !== 0 || step - last < minGap)) continue;
+    last = step;
+    const t = Math.round(step * stepMs);
+    const lane = laneOf(e.midi);
+    const pitch = e.midi - 57 + shift;
+    notes.push({ t, lane, pitch });
+    // No Pesado, nota longa no começo do compasso vira acorde de duas.
+    if (level === "dificil" && e.step % measureSteps === 0 && e.dur >= 4) {
+      const other = lane + 2 < GUITAR_LANES ? lane + 2 : lane - 2;
+      notes.push({ t, lane: other, pitch: pitch + 7 });
+    }
+  }
+  notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  const measures = 1 + song.bars.length;
+  const beatMs = stepMs * beatSteps;
+  const chart: GuitarChart = {
+    bpm,
+    beatMs,
+    beatOffset: 0,
+    stepMs,
+    measureSteps,
+    beatSteps,
+    measures,
+    roots: [roots[0] ?? 0, roots[0] ?? 0, ...roots],
+    notes,
+    durationMs: Math.round(measures * measureSteps * stepMs + beatMs),
+    backing: true,
+  };
+  remember(key, chart);
   return chart;
+}
+
+/* ---------- Sua música ---------- */
+
+/** Notas em texto curto para viajar pela sala: "intervalo em base 36" + trilha, separados por ponto. */
+export function encodeNotes(notes: readonly { t: number; lane: number }[]): string {
+  let prev = 0;
+  return notes
+    .map((n) => {
+      const d = Math.max(0, Math.round(n.t) - prev);
+      prev += d;
+      return `${d.toString(36)}${n.lane}`;
+    })
+    .join(".");
+}
+/** O contrário de encodeNotes; devolve null se o texto não fizer sentido. */
+export function decodeNotes(text: string): { t: number; lane: number }[] | null {
+  if (!text) return [];
+  const out: { t: number; lane: number }[] = [];
+  let t = 0;
+  for (const part of text.split(".")) {
+    if (!/^[0-9a-z]+[0-3]$/.test(part) || part.length > 8) return null;
+    t += parseInt(part.slice(0, -1) || "0", 36);
+    out.push({ t, lane: Number(part.at(-1)) });
+  }
+  return out;
+}
+
+export interface GuitarCustom {
+  /** Identifica o arquivo no aparelho de quem comanda (para tocar o som certo). */
+  key: string;
+  notes: string;
+  durationMs: number;
+  bpm: number;
+  beatOffset: number;
+}
+
+function customChart(c: GuitarCustom): GuitarChart {
+  const key = `m:${c.key}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const notes = (decodeNotes(c.notes) ?? []).map((n) => ({ ...n, pitch: LANE_PITCH[n.lane]! }));
+  const beatMs = c.bpm > 0 ? 60000 / c.bpm : 500;
+  const chart: GuitarChart = {
+    bpm: c.bpm,
+    beatMs,
+    beatOffset: c.beatOffset,
+    stepMs: beatMs / 4,
+    measureSteps: 16,
+    beatSteps: 4,
+    measures: Math.ceil(c.durationMs / (beatMs * 4)),
+    roots: [],
+    notes,
+    durationMs: c.durationMs,
+    backing: false,
+  };
+  remember(key, chart);
+  return chart;
+}
+
+export interface GuitarSong {
+  seed: number;
+  name: string;
+  kind?: "riff" | "classico" | "minha";
+  /** Id do clássico. */
+  classic?: string;
+  /** Compositor do clássico. */
+  credit?: string;
+  custom?: GuitarCustom;
+}
+
+/** A pista da rodada, seja qual for a origem da música. */
+export function songChart(song: GuitarSong, level: GuitarLevel): GuitarChart {
+  if (song.kind === "classico" && song.classic) return classicChart(song.classic, level);
+  if (song.kind === "minha") {
+    return song.custom ? customChart(song.custom) : { bpm: 0, beatMs: 500, beatOffset: 0, stepMs: 125, measureSteps: 16, beatSteps: 4, measures: 0, roots: [], notes: [], durationMs: 0, backing: false };
+  }
+  return guitarChart(song.seed, level);
 }
 
 /** Multiplicador para a próxima nota, dada a sequência atual. */
@@ -154,8 +362,9 @@ export interface GuitarraState {
   config: GuitarraConfig;
   players: Player[];
   round: number;
-  phase: "play" | "result" | "end";
-  song: { seed: number; name: string };
+  /** "pick": só na "Sua música", esperando quem comanda escolher o arquivo. */
+  phase: "pick" | "play" | "result" | "end";
+  song: GuitarSong;
   startAt: number;
   endAt: number;
   /** Quem toca nesta rodada (no X1, o primeiro é quem está defendendo o posto). */
@@ -178,11 +387,16 @@ export interface GuitarraState {
 export type GuitarraAction =
   | { type: "progress"; playerId: string; now: number; live: Omit<GuitarLive, "done"> & { done?: boolean } }
   | { type: "cheer"; playerId: string; target: string; kind: "fire" | "tomato"; n: number }
+  | { type: "song"; now: number; name: string; custom: GuitarCustom }
   | { type: "next"; now: number; absent: string[] }
   | { type: "time-up"; now: number; absent: string[] }
   | { type: "auto"; now: number; absent: string[] };
 
-function pickSong(s: Pick<GuitarraState, "usedNames">, names: readonly string[], rng: Rng) {
+function pickSong(s: Pick<GuitarraState, "usedNames" | "config">, riffNames: readonly string[], rng: Rng): { song: GuitarSong; usedNames: string[] } {
+  const playlist = s.config.playlist ?? "riffs";
+  const seed = randInt(rng, 1, 2_000_000_000);
+  if (playlist === "minha") return { song: { seed, name: "", kind: "minha" }, usedNames: s.usedNames };
+  const names = playlist === "classicos" ? CLASSICS.map((c) => c.id) : riffNames;
   let fresh = names.filter((n) => !s.usedNames.includes(n));
   let used = s.usedNames;
   if (fresh.length === 0) {
@@ -190,21 +404,27 @@ function pickSong(s: Pick<GuitarraState, "usedNames">, names: readonly string[],
     used = [];
   }
   const name = fresh[Math.floor(rng() * fresh.length)]!;
-  return { song: { seed: randInt(rng, 1, 2_000_000_000), name }, usedNames: [...used, name] };
+  if (playlist === "classicos") {
+    const c = CLASSIC_BY_ID.get(name)!;
+    return { song: { seed, name: c.name, kind: "classico", classic: c.id, credit: c.credit }, usedNames: [...used, name] };
+  }
+  return { song: { seed, name, kind: "riff" }, usedNames: [...used, name] };
 }
 
 function startRound(s: GuitarraState, duelists: string[], queue: string[], names: readonly string[], rng: Rng, now: number): GuitarraState {
   const { song, usedNames } = pickSong(s, names, rng);
-  const chart = guitarChart(song.seed, s.config.level);
-  const startAt = now + GUITAR_COUNTDOWN_MS;
+  // Na "Sua música" a rodada começa esperando o arquivo; o relógio só anda quando ele chega.
+  const pick = song.kind === "minha";
+  const chart = songChart(song, s.config.level);
+  const startAt = pick ? now : now + GUITAR_COUNTDOWN_MS;
   return {
     ...s,
     round: s.round + 1,
-    phase: "play",
+    phase: pick ? "pick" : "play",
     song,
     usedNames,
     startAt,
-    endAt: startAt + chart.durationMs,
+    endAt: pick ? now : startAt + chart.durationMs,
     duelists,
     queue,
     live: Object.fromEntries(duelists.map((id) => [id, emptyLive()])),
@@ -217,7 +437,7 @@ function startRound(s: GuitarraState, duelists: string[], queue: string[], names
 
 export function createGuitarra(config: GuitarraConfig, players: Player[], names: readonly string[], rng: Rng, now: number): GuitarraState {
   assertRule(players.length >= GUITARRA_MIN, "players", `Precisa de pelo menos ${GUITARRA_MIN} pessoas.`);
-  assertRule(names.length > 0, "no-content", "Nenhuma música disponível.");
+  assertRule(names.length > 0 || (config.playlist ?? "riffs") !== "riffs", "no-content", "Nenhuma música disponível.");
   const ids = players.map((p) => p.id);
   const order = shuffle(rng, ids);
   const s: GuitarraState = {
@@ -310,7 +530,7 @@ export function reduceGuitarra(s: GuitarraState, a: GuitarraAction, names: reado
       assertRule(s.phase === "play", "phase", "A música já acabou.");
       assertRule(s.duelists.includes(a.playerId), "forbidden", "Você está na plateia desta vez.");
       assertRule(a.now <= s.endAt + GUITAR_GRACE_MS + 3000, "phase", "A música já acabou.");
-      const chart = guitarChart(s.song.seed, s.config.level);
+      const chart = songChart(s.song, s.config.level);
       const n = chart.notes.length;
       const prev = s.live[a.playerId] ?? emptyLive();
       const hits = clampInt(a.live.hits, n);
@@ -335,6 +555,22 @@ export function reduceGuitarra(s: GuitarraState, a: GuitarraAction, names: reado
       const c = s.cheers[a.target]!;
       const n = clampInt(a.n, 20);
       return { ...s, cheers: { ...s.cheers, [a.target]: { ...c, [a.kind]: Math.min(9999, c[a.kind] + n) } } };
+    }
+    case "song": {
+      assertRule(s.phase === "pick", "phase", "Agora não é hora de escolher música.");
+      const c = a.custom;
+      const name = a.name.trim().slice(0, 80);
+      assertRule(name.length > 0, "song", "A música precisa de um nome.");
+      assertRule(typeof c.key === "string" && /^[a-z0-9-]{4,40}$/.test(c.key), "song", "Música inválida.");
+      assertRule(Number.isInteger(c.durationMs) && c.durationMs >= GUITAR_CUSTOM.minMs && c.durationMs <= GUITAR_CUSTOM.maxMs, "song", "A música precisa ter entre 15 segundos e 8 minutos.");
+      assertRule(c.bpm === 0 || (c.bpm >= 40 && c.bpm <= 240), "song", "Andamento inválido.");
+      assertRule(Number.isFinite(c.beatOffset) && c.beatOffset >= 0 && c.beatOffset <= 5000, "song", "Andamento inválido.");
+      const notes = typeof c.notes === "string" ? decodeNotes(c.notes) : null;
+      assertRule(!!notes && notes.length >= 8 && notes.length <= GUITAR_CUSTOM.maxNotes, "song", "Não deu para tirar notas dessa música. Tente outra.");
+      assertRule(notes!.at(-1)!.t <= c.durationMs, "song", "Música inválida.");
+      const custom: GuitarCustom = { key: c.key, notes: c.notes, durationMs: c.durationMs, bpm: Math.round(c.bpm * 10) / 10, beatOffset: Math.round(c.beatOffset) };
+      const startAt = a.now + GUITAR_COUNTDOWN_MINHA_MS;
+      return { ...s, phase: "play", song: { ...s.song, name, custom }, startAt, endAt: startAt + c.durationMs };
     }
     case "next":
       assertRule(s.phase === "result", "phase", "Espere o duelo acabar.");

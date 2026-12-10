@@ -765,16 +765,41 @@ const guitarra: ExtraDef<GuitarraState> = {
   defaults: { ...DEFAULT_GUITARRA_CONFIG },
   config(c) {
     const { rounds, level, mode } = c;
+    const playlist = c.playlist ?? "riffs";
     assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= 15, "rounds", "Escolha de 1 a 15 músicas.");
     assertRule(level === "facil" || level === "medio" || level === "dificil", "level", "Dificuldade inválida.");
     assertRule(mode === "x1" || mode === "todos", "mode", "Modo inválido.");
-    return { rounds, level, mode };
+    assertRule(playlist === "riffs" || playlist === "classicos" || playlist === "minha", "playlist", "Escolha de onde vêm as músicas.");
+    return { rounds, level, mode, playlist };
   },
   themes: [],
   create: (c, players, ctx) =>
-    createGuitarra({ rounds: Number(c.rounds), level: c.level as GuitarraState["config"]["level"], mode: c.mode === "todos" ? "todos" : "x1" }, players, SONG_NAMES, ctx.rng, ctx.now),
+    createGuitarra(
+      { rounds: Number(c.rounds), level: c.level as GuitarraState["config"]["level"], mode: c.mode === "todos" ? "todos" : "x1", playlist: c.playlist === "classicos" || c.playlist === "minha" ? c.playlist : "riffs" },
+      players,
+      SONG_NAMES,
+      ctx.rng,
+      ctx.now,
+    ),
   act(s, raw, ctx) {
     const n = z.number().int().min(0).max(1_000_000);
+    if ((raw as { type?: unknown } | null)?.type === "song") {
+      // Só quem comanda escolhe a música; vêm só as notas (o áudio fica no aparelho dele).
+      hostOnly(ctx);
+      const song = parse(
+        z.object({
+          type: z.literal("song"),
+          name: z.string().max(200),
+          key: z.string().max(40),
+          notes: z.string().max(40_000),
+          durationMs: z.number().int().min(0).max(10 * 60_000),
+          bpm: z.number().min(0).max(300),
+          beatOffset: z.number().min(0).max(10_000),
+        }),
+        raw,
+      );
+      return reduceGuitarra(s, { type: "song", now: ctx.now, name: song.name, custom: { key: song.key, notes: song.notes, durationMs: song.durationMs, bpm: song.bpm, beatOffset: song.beatOffset } }, SONG_NAMES, ctx.rng);
+    }
     const a = parse(
       z.object({
         type: z.enum(["progress", "cheer", "next"]),

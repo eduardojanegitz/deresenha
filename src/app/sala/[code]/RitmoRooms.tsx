@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import type { Player } from "@/engine/core";
 import { digitaNorm, digitaPpm, digitaRanking, digitaWords, type DigitaView } from "@/engine/digita";
-import { GUITAR_GOOD_MS, GUITAR_LANES, GUITAR_PERFECT_MS, GUITAR_POINTS, guitarChart, guitarMult, guitarRanking, type GuitarraView } from "@/engine/guitarra";
+import { encodeNotes, GUITAR_GOOD_MS, GUITAR_LANES, GUITAR_PERFECT_MS, GUITAR_POINTS, guitarMult, guitarRanking, songChart, type GuitarraView, type GuitarSong } from "@/engine/guitarra";
+import { hasSong, hostAudio, playSong, prepareSong, setSpeakerDelay, songQueue, speakerDelay, stopSong } from "@/games/guitarra/host";
 import type { RoomView } from "@/rooms/room";
 import { Progress, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
@@ -227,24 +228,190 @@ type Stats = { score: number; combo: number; best: number; hits: number; perfect
 const zeroStats = (): Stats => ({ score: 0, combo: 0, best: 0, hits: 0, perfect: 0, misses: 0 });
 type Judge = { text: string; tone: "ok" | "bom" | "erro"; at: number };
 
+/** A pista da música da rodada, com identidade estável (o objeto da música muda a cada consulta). */
+function useSongChart(song: GuitarSong, level: GuitarraView["config"]["level"]) {
+  const { seed, kind, classic } = song;
+  const key = song.custom?.key;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => songChart(song, level), [seed, kind, classic, key, level]);
+}
+
 export function GuitarraRoom({ view, room }: Common) {
   const s = view.match!.state as GuitarraView;
   const now = useRoomClock(view, room);
   useTone(s.phase === "end" ? null : "noite");
+  const host = view.me === view.hostId && s.song.kind === "minha" && s.phase === "play" && s.song.custom ? <HostSongPlayer key={s.song.custom.key} room={room} songKey={s.song.custom.key} startAt={s.startAt} durationMs={s.song.custom.durationMs} /> : null;
   let body: React.ReactNode;
   if (s.phase === "end") {
     body = <EndScreen view={view} room={room} title={s.config.mode === "x1" ? "Quem manda na guitarra" : "Banda campeã da noite"} players={s.players} scores={s.scores} unit={s.config.mode === "x1" ? "duelos" : "pts"} />;
   } else if (s.phase === "result") {
     body = <GuitarResult view={view} room={room} s={s} now={now} />;
+  } else if (s.phase === "pick") {
+    body = <GuitarPick key={s.round} view={view} room={room} s={s} />;
   } else if (s.duelists.includes(s.me)) {
-    return <GuitarStage key={`${s.round}-${s.song.seed}`} view={view} room={room} s={s} />;
+    return (
+      <>
+        {host}
+        <GuitarStage key={`${s.round}-${s.song.seed}`} view={view} room={room} s={s} />
+      </>
+    );
   } else {
     body = <DuelWatch view={view} room={room} s={s} now={now} />;
   }
   return (
     <Shell view={view} room={room} phaseKey={`${s.round}-${s.phase}-${s.duelists.includes(s.me)}`}>
+      {host}
       <div className="mx-auto grid w-full max-w-[640px] gap-5">{body}</div>
     </Shell>
+  );
+}
+
+/** "Sua música": quem comanda escolhe o arquivo; o aparelho dele cria as notas e manda para a sala. */
+function GuitarPick({ view, room, s }: Common & { s: GuitarraView }) {
+  const { amHost } = useCommon({ view, room });
+  const game = useGame({ view, room });
+  const who = finder(s.players);
+  const [queued, setQueued] = useState<string[]>(() => songQueue.list());
+  const [work, setWork] = useState<{ name: string; p: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [delay, setDelay] = useState(() => speakerDelay());
+  const busy = useRef(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => songQueue.subscribe(() => setQueued(songQueue.list())), []);
+
+  // Pega o próximo arquivo da fila, cria as notas e manda para a sala.
+  useEffect(() => {
+    if (!amHost || busy.current || queued.length === 0) return;
+    const file = songQueue.next();
+    if (!file) return;
+    busy.current = true;
+    setError(null);
+    const name = file.name;
+    setWork({ name, p: 0 });
+    void (async () => {
+      try {
+        const song = await prepareSong(file, s.config.level, (p) => setWork({ name, p }));
+        if (song.durationMs < 15_000) throw new Error("curta");
+        if (song.notes.length < 8) throw new Error("vazia");
+        const ok = await game({ type: "song", name: song.name, key: song.key, notes: encodeNotes(song.notes), durationMs: song.durationMs, bpm: song.bpm, beatOffset: song.beatOffset });
+        if (!ok) setError("A sala não aceitou essa música. Tente outra.");
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "";
+        setError(msg === "curta" ? "Essa música é curta demais (precisa de pelo menos 15 segundos)." : msg === "vazia" ? "Não achei batidas nessa música. Tente outra." : "Não consegui abrir esse arquivo. Tente um MP3 ou M4A.");
+      } finally {
+        busy.current = false;
+        setWork(null);
+        setTick((n) => n + 1);
+      }
+    })();
+  }, [amHost, queued, tick, game, s.config.level]);
+
+  const players = s.duelists.map((id) => (id === s.me ? "você" : who(id).name));
+  const lineup = s.config.mode === "x1" && players.length === 2 ? `${players[0]} contra ${players[1]}` : "todo mundo junto";
+  if (!amHost) {
+    const host = s.players.find((p) => p.id === view.hostId);
+    return (
+      <div className="grid justify-items-center gap-3 text-center">
+        <p className="text-[56px]">🎧</p>
+        <h1>{host ? `${host.name} está escolhendo a música…` : "Escolhendo a música…"}</h1>
+        <p className="muted">
+          Música {s.round} de {s.config.rounds}: {lineup}.
+        </p>
+        <p className="muted text-[15px]">O som sai do aparelho de quem comanda a sala. Chega perto da caixa!</p>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      <div className="text-center">
+        <p className="font-display text-[15px] font-extrabold text-[var(--fg-2)]">
+          Música {s.round} de {s.config.rounds}: {lineup}
+        </p>
+        <h1 className="mt-1">Escolha a música</h1>
+      </div>
+      <p className="text-center text-[16px]">
+        O som toca <b>só neste aparelho</b>: ligue numa caixa de som. O jogo ouve a música e cria as notas. Dá para escolher várias de uma vez, que elas entram na fila.
+      </p>
+      {work ? (
+        <div className="grid gap-2 rounded-[22px] border-2 border-[var(--line)] bg-[var(--card)] p-4" aria-live="polite">
+          <p className="truncate font-semibold">🎸 {work.name}</p>
+          <p className="muted text-[15px]">Ouvindo a música e criando as notas…</p>
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--line)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(work.p * 100)}>
+            <div className="h-full bg-[var(--color-gema)] transition-[width]" style={{ width: `${Math.round(work.p * 100)}%` }} />
+          </div>
+        </div>
+      ) : (
+        <label className="btn btn-gema cursor-pointer">
+          Escolher música do aparelho
+          <input
+            type="file"
+            accept="audio/*"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              hostAudio(); // o toque da pessoa libera o som no navegador
+              if (e.target.files?.length) songQueue.add(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      )}
+      {error && (
+        <p className="text-center font-semibold text-[var(--color-chiclete)]" role="alert">
+          {error}
+        </p>
+      )}
+      {queued.length > 0 && (
+        <div className="grid gap-1">
+          <p className="font-display text-[15px] font-extrabold">Na fila</p>
+          <ol className="grid gap-1 text-[15px]">
+            {queued.map((n, i) => (
+              <li key={`${i}-${n}`} className="truncate">
+                {i + 1}. {n}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <DelayControl value={delay} onChange={(v) => (setSpeakerDelay(v), setDelay(v))} />
+    </div>
+  );
+}
+
+/** Atraso da caixa de som: caixa Bluetooth faz o som sair depois das notas. */
+function DelayControl({ value, onChange, compact = false }: { value: number; onChange: (v: number) => void; compact?: boolean }) {
+  return (
+    <div className={`flex items-center justify-center gap-x-2 gap-y-1 ${compact ? "" : "flex-wrap"} ${compact ? "text-[13px]" : "text-[15px]"}`}>
+      <span className={compact ? "" : "muted w-full text-center"} title={compact ? "Atraso da caixa de som" : undefined}>{compact ? "🔊" : "Notas chegando antes do som (caixa Bluetooth)? Aumente o atraso:"}</span>
+      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Diminuir atraso" onClick={() => onChange(Math.max(0, value - 25))}>
+        −
+      </button>
+      <span className="num w-[64px] text-center whitespace-nowrap">{value} ms</span>
+      <button className={`grid place-items-center rounded-full font-bold ${compact ? "size-8 bg-white/15" : "size-11 border-2 border-[var(--line)] bg-[var(--card)] text-[20px]"}`} aria-label="Aumentar atraso" onClick={() => onChange(Math.min(600, value + 25))}>
+        +
+      </button>
+    </div>
+  );
+}
+
+/** Toca a música no aparelho de quem comanda, no tempo da sala, com ajuste de atraso na hora. */
+function HostSongPlayer({ room, songKey, startAt, durationMs }: { room: Room; songKey: string; startAt: number; durationMs: number }) {
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const [delay, setDelay] = useState(() => speakerDelay());
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (!hasSong(songKey)) {
+      setMissing(true);
+      return;
+    }
+    playSong(songKey, startAt, () => roomRef.current.serverNow(), durationMs);
+    return () => stopSong();
+  }, [songKey, startAt, durationMs, delay]);
+  return (
+    <div className="fixed top-2 left-1/2 z-40 max-w-[calc(100vw-140px)] -translate-x-1/2 rounded-full border-2 border-white/15 bg-black/75 px-2 py-0.5 text-white backdrop-blur">
+      {missing ? <p className="px-2 py-1 text-[13px] whitespace-nowrap">🔇 A página recarregou: rodada sem som</p> : <DelayControl compact value={delay} onChange={(v) => (setSpeakerDelay(v), setDelay(v))} />}
+    </div>
   );
 }
 
@@ -267,7 +434,7 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
   const game = useGame({ view, room });
   const { muted } = useSound();
   const who = finder(s.players);
-  const chart = useMemo(() => guitarChart(s.song.seed, s.config.level), [s.song.seed, s.config.level]);
+  const chart = useSongChart(s.song, s.config.level);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stats = useRef<Stats>(zeroStats());
   const judged = useRef<Uint8Array>(new Uint8Array(chart.notes.length));
@@ -298,10 +465,13 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
   }, []);
   useEffect(() => band.current?.setMuted(muted), [muted]);
 
-  // Bateria e baixo, agendados um pouquinho à frente no relógio do áudio.
+  // Bateria e baixo, agendados um pouquinho à frente no relógio do áudio. Na "Sua música" quem
+  // toca é o arquivo, no aparelho de quem comanda; aqui fica só a pista.
   useEffect(() => {
-    const six = chart.beatMs / 4;
-    const total = chart.measures * 16;
+    if (!chart.backing) return;
+    const six = chart.stepMs;
+    const ms = chart.measureSteps;
+    const total = chart.measures * ms;
     let next = 0;
     const id = window.setInterval(() => {
       const b = band.current;
@@ -311,15 +481,28 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
         const at = next * six;
         if (at >= t - 30) {
           const when = b.ac.currentTime + Math.max(0, (at - t) / 1000);
-          const m = Math.floor(next / 16);
-          const slot = next % 16;
+          const m = Math.floor(next / ms);
+          const slot = next % ms;
+          const root = chart.roots[m * 2 + (slot >= ms / 2 ? 1 : 0)] ?? 0;
           if (m === 0) {
-            if (slot % 4 === 0) b.hat(when, true);
-          } else {
+            if (slot % chart.beatSteps === 0) b.hat(when, true);
+          } else if (ms === 16) {
             if (slot === 0 || slot === 8 || slot === 10) b.kick(when);
             if (slot === 4 || slot === 12) b.snare(when);
             if (slot % 2 === 0) b.hat(when, slot % 4 === 0);
-            if (slot === 0 || slot === 6 || slot === 8 || slot === 14) b.bass(when, chart.roots[m] ?? 0, (six * 2) / 1000);
+            if (slot === 0 || slot === 6 || slot === 8 || slot === 14) b.bass(when, root, (six * 2) / 1000);
+          } else if (chart.beatSteps === 6) {
+            // 6/8: bumbo no 1, caixa no 4, baixo galopando.
+            if (slot === 0 || slot === 10) b.kick(when);
+            if (slot === 6) b.snare(when);
+            if (slot % 2 === 0) b.hat(when, slot % 6 === 0);
+            if (slot === 0 || slot === 4 || slot === 6 || slot === 10) b.bass(when, root, (six * 2) / 1000);
+          } else {
+            // 3/4: bumbo no 1, caixa no 2 e no 3.
+            if (slot === 0 || slot === 6) b.kick(when);
+            if (slot === 4 || slot === 8) b.snare(when);
+            if (slot % 2 === 0) b.hat(when, slot % 4 === 0);
+            if (slot === 0 || slot === 4 || slot === 8) b.bass(when, root, (six * 2) / 1000);
           }
         }
         next++;
@@ -359,7 +542,7 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
         if (perfect) st.perfect++;
         judge.current = { text: perfect ? "Perfeito!" : "Boa!", tone: perfect ? "ok" : "bom", at: t };
         rings.current.push({ lane, at: t, perfect });
-        b?.lead(b.ac.currentTime, notes[found]!.pitch, perfect);
+        if (chart.backing) b?.lead(b.ac.currentTime, notes[found]!.pitch, perfect);
       } else {
         // Apertar sem nota quebra a sequência: nada de sair batendo em tudo.
         if (st.combo > 0) judge.current = { text: "Ops!", tone: "erro", at: t };
@@ -457,12 +640,17 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
         }
       }
       // Linhas do compasso descendo junto com as notas.
-      const firstBeat = Math.max(0, Math.floor((t - 300) / chart.beatMs));
-      for (let b = firstBeat; b * chart.beatMs < t + look; b++) {
-        const by = y(b * chart.beatMs);
-        if (by < 0 || by > H) continue;
-        ctx.fillStyle = b % 4 === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)";
-        ctx.fillRect(0, by - (b % 4 === 0 ? 1.5 : 0.5) * dpr, W, (b % 4 === 0 ? 3 : 1) * dpr);
+      if (chart.bpm > 0) {
+        const perBar = Math.max(1, Math.round(chart.measureSteps / chart.beatSteps));
+        const o = chart.beatOffset;
+        const firstBeat = Math.max(0, Math.floor((t - 300 - o) / chart.beatMs));
+        for (let b = firstBeat; o + b * chart.beatMs < t + look; b++) {
+          const by = y(o + b * chart.beatMs);
+          if (by < 0 || by > H) continue;
+          const bar = b % perBar === 0;
+          ctx.fillStyle = bar ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)";
+          ctx.fillRect(0, by - (bar ? 1.5 : 0.5) * dpr, W, (bar ? 3 : 1) * dpr);
+        }
       }
       // Linha de acerto e os "botões" de cada trilha.
       ctx.fillStyle = "rgba(255,255,255,0.35)";
@@ -566,7 +754,8 @@ function GuitarStage({ view, room, s }: Common & { s: GuitarraView }) {
             🎸 {s.song.name}
           </p>
           <p className="text-[13px] text-white/50">
-            Música {s.round} de {s.config.rounds} · {LEVEL_NAME[s.config.level]} · {chart.bpm} bpm
+            {s.song.credit ? `${s.song.credit} · ` : ""}Música {s.round} de {s.config.rounds} · {LEVEL_NAME[s.config.level]}
+            {chart.bpm > 0 ? ` · ${Math.round(chart.bpm)} bpm` : ""}
           </p>
         </div>
         <div className="text-right">
@@ -675,7 +864,7 @@ function DuelWatch({ view, room, s, now }: Common & { s: GuitarraView; now: numb
   const game = useGame({ view, room });
   const { play } = useSound();
   const who = finder(s.players);
-  const chart = guitarChart(s.song.seed, s.config.level);
+  const chart = useSongChart(s.song, s.config.level);
   const t = now - s.startAt;
   const progress = Math.max(0, Math.min(1, t / chart.durationMs));
   const pending = useRef<Record<string, number>>({});
