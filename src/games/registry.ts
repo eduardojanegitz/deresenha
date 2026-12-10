@@ -580,7 +580,7 @@ export const GAMES: GameDefinition[] = [
     id: "guitarra",
     name: "Duelo de guitarra",
     tagline: "X1 de guitarra: quem ganha fica, quem perde leva tomate.",
-    description: "As notas descem pela pista e você toca na hora certa, no celular (tocando nas trilhas) ou no computador (teclas D F J K). Toque riffs criados na hora, clássicos como Für Elise e a 5ª Sinfonia em versão rock, ou músicas do seu próprio aparelho. Sozinho, bata seu recorde ou abra a Mesa de DJ: gire o disco, faça loops, solte a buzina e o DROP, e veja a galera pirar. Com a turma, no X1, dois duelam e a plateia torce ou joga tomate; quem ganha fica e encara o próximo da fila. Ou todo mundo toca junto.",
+    description: "As notas descem pela pista e você toca na hora certa, no celular (tocando nas trilhas) ou no computador (teclas D F J K). Toque riffs criados na hora, clássicos como Für Elise e a 5ª Sinfonia em versão rock, ou músicas do seu próprio aparelho. Sozinho, bata seu recorde ou abra a Mesa de DJ: duas músicas, crossfader, SYNC, scratch, loops, efeitos, buzina e DROP, e veja a galera pirar. Com a turma, no X1, dois duelam e a plateia torce ou joga tomate; quem ganha fica e encara o próximo da fila. Ou todo mundo toca junto.",
     piece: "estrela",
     tint: "var(--color-chiclete-t)",
     players: { min: 1, max: 12 },

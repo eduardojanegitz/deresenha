@@ -78,7 +78,7 @@ interface SoloConfig {
 export function GuitarraGame() {
   const [config, setConfig] = useState<SoloConfig>({ mode: "notas", djMusic: "demo", playlist: "classicos", level: "medio", rounds: 3, files: [] });
   const [key, setKey] = useState<number | null>(null);
-  const djSource = useMemo<DjSource>(() => (config.djMusic === "arquivo" && config.files[0] ? { kind: "file", file: config.files[0] } : { kind: "demo" }), [config.djMusic, config.files]);
+  const djSource = useMemo<DjSource>(() => ({ files: config.djMusic === "arquivo" ? config.files.slice(0, 2) : [] }), [config.djMusic, config.files]);
   if (key !== null && config.mode === "dj") return <DjMode key={key} source={djSource} onExit={() => setKey(null)} />;
   if (key !== null) return <GuitarSolo key={key} config={config} onRematch={() => setKey(Date.now())} onSetup={() => setKey(null)} />;
   const dj = config.mode === "dj";
@@ -86,14 +86,14 @@ export function GuitarraGame() {
   const filePicker = (
     <div className="grid gap-3">
       <p className="text-[16px]">
-        {dj ? "Escolha uma música do aparelho (MP3, M4A, WAV)." : "Escolha uma ou mais músicas do aparelho (MP3, M4A, WAV)."} O jogo ouve a música e acha as batidas ali mesmo: o arquivo não sai do seu aparelho.
+        {dj ? "Escolha até duas músicas do aparelho (MP3, M4A, WAV): uma em cada disco. Com uma só, a outra fica com uma batida pronta." : "Escolha uma ou mais músicas do aparelho (MP3, M4A, WAV)."} O jogo ouve a música e acha as batidas ali mesmo: o arquivo não sai do seu aparelho.
       </p>
       <label className="btn btn-ghost cursor-pointer">
-        {config.files.length ? (dj ? "Trocar a música" : "Trocar as músicas") : dj ? "Escolher música do aparelho" : "Escolher músicas do aparelho"}
+        {config.files.length ? "Trocar as músicas" : "Escolher músicas do aparelho"}
         <input
           type="file"
           accept="audio/*"
-          multiple={!dj}
+          multiple
           className="sr-only"
           onChange={(e) => {
             hostAudio();
@@ -105,9 +105,9 @@ export function GuitarraGame() {
       </label>
       {config.files.length > 0 && (
         <ol className="grid gap-1 text-[15px]">
-          {(dj ? config.files.slice(0, 1) : config.files).map((f, i) => (
+          {(dj ? config.files.slice(0, 2) : config.files).map((f, i) => (
             <li key={`${i}-${f.name}`} className="truncate">
-              {dj ? "🎵" : `${i + 1}.`} {f.name}
+              {dj ? (i === 0 ? "💿 A:" : "💿 B:") : `${i + 1}.`} {f.name}
             </li>
           ))}
         </ol>
@@ -118,9 +118,9 @@ export function GuitarraGame() {
     return (
       <SetupShell
         title="Mesa de DJ"
-        subtitle="Você é o DJ: gire o disco para fazer scratch, abafe e afine o som, faça loops, solte a buzina e prepare o DROP. A galera de bonecos reage a cada jogada, e na batida vale o dobro."
+        subtitle="Você é o DJ: duas músicas, uma em cada disco. Junte as batidas com o SYNC, passe de uma para a outra no crossfader, corte o grave, marque pontos, faça scratch, loops, eco e o DROP. A galera de bonecos reage a cada jogada, e na batida vale o dobro."
         canStart={!mine || config.files.length > 0}
-        hint="Escolha a música do aparelho."
+        hint="Escolha as músicas do aparelho."
         onStart={() => {
           hostAudio(); // o toque libera o som no navegador
           setKey(Date.now());
@@ -131,7 +131,7 @@ export function GuitarraGame() {
         <ChipGroup
           label="Música"
           options={[
-            { value: "demo", label: "Batida da casa" },
+            { value: "demo", label: "Batidas prontas" },
             { value: "arquivo", label: "Do meu aparelho" },
           ]}
           value={[config.djMusic]}
