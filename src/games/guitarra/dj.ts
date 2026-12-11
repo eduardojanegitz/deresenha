@@ -848,8 +848,9 @@ export class DjMixer {
    * Mixagem automática, do jeito dos DJs: a outra música entra no começo de um compasso, no mesmo
    * andamento; o crossfader passa devagar por 4 compassos e, na metade, os graves trocam de lugar
    * (nunca dois baixos ao mesmo tempo). No fim, a música de antes para.
+   * `bars`: 4 é a passagem devagar; 1 é a passagem rápida (entra já na próxima batida).
    */
-  automix(onDone?: () => void): boolean {
+  automix(onDone?: () => void, bars = 4): boolean {
     const from = (this.xfade < 0.5 ? 0 : 1) as 0 | 1;
     const to = (1 - from) as 0 | 1;
     const A = this.decks[from];
@@ -860,10 +861,10 @@ export class DjMixer {
     const beat = A.beatSec / A.tempo;
     let wait = 0;
     if (!B.playing) {
-      wait = A.untilNext(4, 0.6);
+      wait = bars >= 4 ? A.untilNext(4, 0.6) : A.untilNext(1, 0.05);
       B.playAt(ac.currentTime + wait, B.cues[0] ?? B.offsetMs / 1000);
     } else B.syncPhase(A);
-    const len = 4 * 4 * beat;
+    const len = bars * 4 * beat;
     B.setEq("low", -1);
     this.automixSwap = window.setTimeout(() => {
       // Metade da passagem: troca os graves.
@@ -887,6 +888,40 @@ export class DjMixer {
     }, 40);
     return true;
   }
+  /**
+   * Corte seco: o crossfader pula de uma vez para o outro disco. Se o outro disco estiver parado,
+   * ele entra na próxima batida (no mesmo andamento) e o corte acontece nessa hora. O disco de
+   * antes continua tocando por baixo, mudo, para dar para cortar de volta na hora.
+   */
+  cut(onDone?: () => void): boolean {
+    const from = (this.xfade < 0.5 ? 0 : 1) as 0 | 1;
+    const to = (1 - from) as 0 | 1;
+    const A = this.decks[from];
+    const B = this.decks[to];
+    if (!B || (!A?.playing && !B.playing)) return false;
+    this.cancelAutomix();
+    window.clearTimeout(this.cutTimer);
+    const go = () => {
+      this.setCrossfader(to);
+      onDone?.();
+    };
+    if (B.playing) {
+      if (A?.playing) {
+        B.syncTempo(A);
+        B.syncPhase(A);
+      }
+      go();
+      return true;
+    }
+    // Só o A toca: o B entra na batida seguinte.
+    B.syncTempo(A!);
+    const wait = A!.untilNext(1, 0.03);
+    B.playAt(this.ac.currentTime + wait, B.cues[0] ?? B.offsetMs / 1000);
+    this.cutTimer = window.setTimeout(go, wait * 1000);
+    return true;
+  }
+  private cutTimer = 0;
+
   cancelAutomix() {
     if (!this.automixing) return;
     window.clearInterval(this.automixTimer);

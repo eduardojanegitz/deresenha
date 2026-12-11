@@ -370,7 +370,7 @@ function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: 
     },
     [mixer],
   );
-  const automix = useCallback(() => {
+  const automix = useCallback((bars = 4) => {
     const to: 0 | 1 = mixer.xfade < 0.5 ? 1 : 0;
     const ok = mixer.automix(() => {
       statsRef.current.mixes++;
@@ -378,11 +378,22 @@ function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: 
       score("mixou", 12, "🎚️ Mixou!");
       setAct(to);
       force();
-    });
+    }, bars);
     if (ok) {
-      score("automix", 4, "🎚️");
+      score(bars >= 4 ? "automix" : "automix-rapido", 4, bars >= 4 ? "🎚️" : "⚡");
       setAct(to);
     } else pop("Toque um disco e tenha música no outro");
+    force();
+  }, [mixer, score, pop]);
+  /** Corte seco: o som pula na hora para o outro disco. */
+  const cutTo = useCallback(() => {
+    const to: 0 | 1 = mixer.xfade < 0.5 ? 1 : 0;
+    const ok = mixer.cut(() => {
+      setAct(to);
+      force();
+    });
+    if (ok) score("corte", 4, `✂️ Corte para o ${DECK_NAME[to]}`);
+    else pop("Tenha música no outro disco");
     force();
   }, [mixer, score, pop]);
 
@@ -491,7 +502,9 @@ function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: 
         return setX(mixer.xfade + (e.key === "ArrowLeft" ? -0.1 : 0.1));
       }
       if (k === "N") return setAct((x) => (1 - x) as 0 | 1);
-      if (k === "M") return automix();
+      if (k === "M") return automix(4);
+      if (k === "B") return automix(1);
+      if (e.key === "," || e.code === "Comma") return cutTo();
       if (k === "L") return sync(a);
       const ci = CUE_KEYS.indexOf(k);
       if (ci >= 0) return cue(a, ci);
@@ -515,7 +528,7 @@ function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: 
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [mixer, togglePlay, setX, automix, sync, cue, rollOn, rollOff, hit, toggleFx, doSample, hitPad]);
+  }, [mixer, togglePlay, setX, automix, cutTo, sync, cue, rollOn, rollOff, hit, toggleFx, doSample, hitPad]);
 
   // Laço de cada quadro: discos girando, ondas, galera pulando, luzes e barras do som.
   useEffect(() => {
@@ -1212,16 +1225,35 @@ function DjBoard({ mixer, pendingB, onExit, room }: { mixer: DjMixer; pendingB: 
           </div>
           <button
             className="min-h-12 rounded-[16px] border-b-4 border-[#2f8f72] bg-[#43c59e] px-3 font-display text-[16px] font-black text-black/75 select-none active:translate-y-[2px] active:border-b-2 disabled:opacity-60"
-            onClick={automix}
+            onClick={() => automix(4)}
             disabled={!!auto}
             title="A outra música entra no compasso, no mesmo andamento, e o crossfader passa sozinho em 4 compassos, trocando os graves no meio"
           >
             {auto ? `🎚️ Passando para o ${DECK_NAME[1 - auto.from]}… ${Math.round(auto.progress * 100)}%` : `🎚️ Passar para o ${DECK_NAME[xTarget]} como DJ`}
             <span className="ml-1 hidden text-[11px] text-black/45 lg:inline">M</span>
           </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              className="min-h-11 rounded-[14px] border-b-4 border-[#b08a1d] bg-[var(--color-gema)] px-2 font-display text-[15px] font-black text-black/75 select-none active:translate-y-[2px] active:border-b-2 disabled:opacity-60"
+              onClick={() => automix(1)}
+              disabled={!!auto}
+              title="Mesma passagem, mas em 1 compasso só: a outra música entra já na próxima batida"
+            >
+              ⚡ Passar rápido
+              <span className="ml-1 hidden text-[11px] text-black/45 lg:inline">B</span>
+            </button>
+            <button
+              className="min-h-11 rounded-[14px] border-b-4 border-[#a8325a] bg-[var(--color-chiclete)] px-2 font-display text-[15px] font-black text-black/75 select-none active:translate-y-[2px] active:border-b-2"
+              onClick={cutTo}
+              title="O som pula na hora para o outro disco. O de antes segue tocando mudo, para cortar de volta"
+            >
+              ✂️ Corte seco
+              <span className="ml-1 hidden text-[11px] text-black/45 lg:inline">,</span>
+            </button>
+          </div>
         </div>
         <p className="hidden text-[13px] leading-relaxed text-white/45 lg:block">
-          Teclado: Espaço toca/pausa o disco escolhido · N troca de disco · L SYNC · Z X C V marcações · segure 1 2 3 4 para os loops · Q W E R efeitos · T Y U I O ligam efeitos · A a K sons · 5 a = bateria · ← → crossfader · M passa para o outro disco. Na batida vale o dobro; repetir o mesmo cansa a galera; duas músicas atravessadas esfriam a pista.
+          Teclado: Espaço toca/pausa o disco escolhido · N troca de disco · L SYNC · Z X C V marcações · segure 1 2 3 4 para os loops · Q W E R efeitos · T Y U I O ligam efeitos · A a K sons · 5 a = bateria · ← → crossfader · M passa para o outro disco devagar (4 compassos) · B passa rápido (1 compasso) · vírgula corta na hora. Na batida vale o dobro; repetir o mesmo cansa a galera; duas músicas atravessadas esfriam a pista.
         </p>
       </div>
 
