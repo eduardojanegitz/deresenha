@@ -90,6 +90,8 @@ export interface RoomState {
   penaltiesOff?: boolean;
   /** Pacotes da turma que quem comanda trouxe do celular dele (tema "meu-..."). */
   custom?: Record<string, RoomCustomSet>;
+  /** Nome que quem comanda deu à sala (opcional). */
+  name?: string;
 }
 
 export interface RoomCustomSet {
@@ -198,6 +200,9 @@ export type RoomAction =
   | { type: "leave" }
   | { type: "time-up" }
   | { type: "back-to-lobby" }
+  /** Revanche direta: volta ao lobby e começa de novo, com a mesma turma e a mesma configuração. */
+  | { type: "rematch" }
+  | { type: "rename"; name: string }
   | { type: "close" }
   | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction | ExtraAction };
 
@@ -258,13 +263,20 @@ export const withDefaults = (s: RoomState): RoomState =>
         themes: { ...s.themes, quiz: s.themes.quiz ?? [], "voce-prefere": s.themes["voce-prefere"] ?? [], limite: s.themes.limite ?? [], mentira: s.themes.mentira ?? [], "quem-sou-eu": s.themes["quem-sou-eu"] ?? [], ...Object.fromEntries(EXTRA_GAMES.map((g) => [g, s.themes[g] ?? [...EXTRA_DEFAULT_THEMES[g]]])) },
       };
 
+/** Máximo de pessoas: o da sala, ou menos se o jogo escolhido tiver esse ajuste (`maxPlayers`). */
+export function roomCap(s: Pick<RoomState, "game" | "config">): number {
+  const max = isExtraGame(s.game) ? Number(s.config.extra?.[s.game]?.maxPlayers) : NaN;
+  return Number.isInteger(max) && max >= 2 ? Math.min(MAX_ROOM_PLAYERS, max) : MAX_ROOM_PLAYERS;
+}
+
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
 export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number): RoomState {
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   assertRule(s.status === "lobby", "started", "A partida já começou. Peça para quem comanda voltar ao lobby para você entrar.");
   const nick = normalizeNickname(p.nickname);
   assertRule(nick.length >= 1 && nick.length <= 24, "nickname", "O apelido precisa ter de 1 a 24 letras.");
-  assertRule(activePlayers(s).length < MAX_ROOM_PLAYERS, "full", `A sala está cheia (máximo de ${MAX_ROOM_PLAYERS}).`);
+  const cap = roomCap(s);
+  assertRule(activePlayers(s).length < cap, "full", `A sala está cheia (máximo de ${cap}).`);
   const same = activePlayers(s).find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
   assertRule(!same, "nickname-taken", `Já tem alguém chamado ${same?.nickname} na sala. Escolha outro apelido.`);
   return { ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] };
@@ -503,6 +515,8 @@ function rememberSeen(s: RoomState): RoomState["seen"] {
   if (s.match?.game === "limite") return { ...s.seen, limite: s.match.state.used.slice(-500) };
   // Infiltrado: lembra quem já foi infiltrado, para a revanche não repetir sempre as mesmas pessoas.
   if (s.match?.game === "infiltrado") return { ...s.seen, impostores: (s.match.state.recentImpostors ?? []).slice(-24) };
+  // Respostas Sem Perguntas: a revanche não repete as perguntas recentes da turma.
+  if (s.match?.game === "respostas") return { ...s.seen, respostas: ((s.match.state as ExtraState & { used?: string[] }).used ?? []).slice(-300) };
   return s.seen;
 }
 
@@ -637,7 +651,9 @@ function extraCtx(s: RoomState, actorId: string, ctx: RoomCtx): ExtraCtx {
   const custom = Object.entries(s.custom ?? {})
     .filter(([, c]) => c.game === want)
     .flatMap(([id, c]) => toPrompts({ id: id.replace(/^meu-/, ""), lines: c.lines }));
-  return { rng: ctx.rng, now: ctx.now, actorId, isHost: isHost(s, actorId), absent: absentIds(s), themes: s.themes[game] ?? [], custom };
+  const online = new Set(activePlayers(s).filter((p) => p.id === actorId || ctx.now - (ctx.presence[p.id] ?? 0) < ONLINE_WINDOW_MS).map((p) => p.id));
+  const seen = isExtraGame(game) ? (s.seen?.[game] ?? []) : [];
+  return { rng: ctx.rng, now: ctx.now, actorId, isHost: isHost(s, actorId), absent: absentIds(s), themes: s.themes[game] ?? [], custom, online, seen };
 }
 
 function extraAuto(s: RoomState, game: ExtraGame, m: ExtraState, c: ExtraCtx): RoomState {
@@ -876,6 +892,19 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
       assertRule(s.status === "ended" || s.status === "playing", "phase", "Já está no lobby.");
       return { ...s, status: "lobby", match: null, deadline: null, seen: rememberSeen(s), players: s.players.filter((p) => !p.left).map((p) => ({ ...p, ready: p.id === s.hostId })) };
 
+    case "rematch": {
+      requireHost(s, actorId);
+      assertRule(s.status === "ended", "phase", "A partida ainda não acabou.");
+      const lobby = reduceRoomInner(s, actorId, { type: "back-to-lobby" }, base);
+      return reduceRoomInner(lobby, actorId, { type: "start" }, base);
+    }
+
+    case "rename": {
+      requireHost(s, actorId);
+      const name = normalizeNickname(a.name).slice(0, 32);
+      return { ...s, name: name || undefined };
+    }
+
     case "close":
       requireHost(s, actorId);
       return { ...s, status: "closed", deadline: null };
@@ -923,6 +952,9 @@ export interface RoomView {
   penalty: { playerId: string; text: string; n: number } | null;
   penaltiesOn: boolean;
   customThemes: { id: string; name: string; game: CustomGame }[];
+  name: string | null;
+  /** Máximo de pessoas na sala para o jogo escolhido. */
+  cap: number;
 }
 
 export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Record<string, number>>, now: number): RoomView {
@@ -964,5 +996,7 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     penalty: s.status === "ended" ? (s.penalty ?? null) : null,
     penaltiesOn: !s.penaltiesOff,
     customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
+    name: s.name ?? null,
+    cap: roomCap(s),
   };
 }

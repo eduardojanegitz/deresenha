@@ -418,3 +418,15 @@ html[data-embed] [data-topbar] {
     display: none;
   }
 }
+
+/* Respostas Sem Perguntas: tarja preta de documento censurado. */
+.rsp-bar {
+  background-color: var(--color-tinta);
+  background-image: repeating-linear-gradient(-45deg, transparent 0 7px, rgb(255 255 255 / 0.07) 7px 9px);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.18);
+  transition: background-color 0.15s;
+}
+[data-tone="noite"] .rsp-bar { background-color: #050b09; box-shadow: inset 0 0 0 2px var(--line); }
+.rsp-bar:not(:disabled):hover { background-color: var(--color-lilas-d); }
+.rsp-bar:focus-visible { outline: 3px solid var(--color-chiclete); }
+.rsp-bar-on, .rsp-bar-on:not(:disabled):hover { background-color: var(--color-gema); box-shadow: 0 0 0 3px var(--color-tinta); }

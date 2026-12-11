@@ -40,7 +40,32 @@ export type Room = ReturnType<typeof useRoom>;
 
 /** `embed`: a sala aberta dentro da janelinha flutuante (sem barra do topo, sem novo botão de janelinha). */
 /** Jogos que ganham mais largura no computador. */
-const WIDE: Record<string, string> = { truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", dj: "lg:max-w-[1240px]", digita: "lg:max-w-[960px]", "bingo-bola": "lg:max-w-[1080px]", "grade-bola": "lg:max-w-[1080px]" };
+/** Nome da sala (opcional), salvo quando o campo perde o foco ou com Enter. */
+function RoomName({ name, onSave }: { name: string | null; onSave: (name: string) => void }) {
+  const [text, setText] = useState(name ?? "");
+  useEffect(() => setText(name ?? ""), [name]);
+  const save = () => {
+    if (text.trim() !== (name ?? "")) onSave(text.trim());
+  };
+  return (
+    <label className="grid gap-2">
+      <span className="label">Nome da sala (opcional)</span>
+      <input
+        className="input"
+        value={text}
+        maxLength={32}
+        placeholder="Ex.: Resenha de sexta"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+      />
+    </label>
+  );
+}
+
+const WIDE: Record<string, string> = { respostas: "lg:max-w-[1120px]", truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", dj: "lg:max-w-[1240px]", digita: "lg:max-w-[960px]", "bingo-bola": "lg:max-w-[1080px]", "grade-bola": "lg:max-w-[1080px]" };
 
 export function RoomScreen({ code, embed = false }: { code: string; embed?: boolean }) {
   const pip = usePip(code);
@@ -306,7 +331,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
   return (
     <div className="grid gap-6">
       <div>
-        <h1>Lobby</h1>
+        <h1 className="[overflow-wrap:anywhere]">{view.name ?? "Lobby"}</h1>
         <p className="muted mt-1">{GAME_NAME[view.game]}{GAME_NAME[view.game].endsWith("?") ? "" : "."} {amHost ? "Você comanda a sala." : `${host?.nickname ?? "Alguém"} comanda a sala.`}</p>
       </div>
       <ShareCard code={view.code} />
@@ -314,7 +339,10 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
       <NightCard view={view} room={room} gameName={GAME_NAME} />
 
       <section className="grid gap-2.5" aria-label="Quem está na sala">
-        <h2>Na sala ({active.length})</h2>
+        <h2>
+          Na sala ({active.length}
+          {view.cap < 12 ? ` de ${view.cap}` : ""})
+        </h2>
         <motion.ul layout className="grid gap-2">
           <AnimatePresence initial={false}>
             {active.map((p) => (
@@ -346,6 +374,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
       {amHost ? (
         <section className="grid gap-6" aria-label="Configuração">
           <h2>Partida</h2>
+          <RoomName name={view.name} onSave={(name) => room.act({ type: "rename", name }, { quiet: true })} />
           <div className="grid gap-2.5">
             <span className="label" id="jogo">
               Jogo
@@ -426,6 +455,30 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
           )}
           {isExtraGame(view.game) ? (
             <>
+              {EXTRA_UI[view.game].presets && (
+                <div className="grid gap-2.5">
+                  <span className="label" id="atalhos">
+                    Jeitos de jogar
+                  </span>
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="atalhos">
+                    {EXTRA_UI[view.game].presets!.map((p) => {
+                      const cur = view.config.extra?.[view.game as "respostas"] ?? {};
+                      const on = Object.entries(p.config).every(([k, v]) => String(cur[k]) === String(v));
+                      return (
+                        <button
+                          key={p.label}
+                          aria-pressed={on}
+                          onClick={() => room.act({ type: "configure", extra: p.config }, { quiet: true })}
+                          className={`grid gap-0.5 rounded-[18px] border-[2.5px] bg-[var(--card)] px-3 py-2.5 text-left ${on ? "border-[var(--color-tinta)] shadow-[inset_0_0_0_1.5px_var(--color-tinta)]" : "border-[var(--line)]"}`}
+                        >
+                          <b className="font-display text-[16px] font-extrabold">{p.label}</b>
+                          <span className="text-[13.5px] text-[var(--fg-2)]">{p.hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {EXTRA_UI[view.game].max > 0 && (
                 <Stepper
                   label={EXTRA_UI[view.game].roundsLabel}

@@ -22,10 +22,69 @@ import { DigitaRoom, GuitarraRoom } from "./RitmoRooms";
 import { DjBattleRoom } from "./DjRooms";
 import { BingoRoom, GradeRoom } from "./BolaRooms";
 import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
+import { RespostasRoom } from "./RespostasRoom";
 import type { Room } from "./RoomScreen";
 
 /** Nome, peça, configuração e resumo de cada jogo extra no lobby. */
-export const EXTRA_UI: Record<ExtraGame, { name: string; piece: PieceKind; roundsLabel: string; max: number; min: number; summary: (c: ExtraConfig) => string; seconds?: number[]; secondsLabel?: string; noThemes?: boolean; options?: { key: string; label: string; values: { value: string; label: string }[] }[] }> = {
+export const EXTRA_UI: Record<
+  ExtraGame,
+  {
+    name: string;
+    piece: PieceKind;
+    roundsLabel: string;
+    max: number;
+    min: number;
+    summary: (c: ExtraConfig) => string;
+    seconds?: number[];
+    secondsLabel?: string;
+    noThemes?: boolean;
+    options?: { key: string; label: string; values: { value: string; label: string }[] }[];
+    /** Combinações prontas que aparecem no lobby como atalho (quem comanda ainda pode ajustar tudo). */
+    presets?: { label: string; hint: string; config: Record<string, string | number> }[];
+  }
+> = {
+  respostas: {
+    name: "Respostas Sem Perguntas",
+    piece: "pino",
+    roundsLabel: "Rodadas",
+    min: 3,
+    max: 15,
+    seconds: [15, 20, 30, 45],
+    secondsLabel: "Tempo de cada vez",
+    options: [
+      {
+        key: "mode",
+        label: "Modo",
+        values: [
+          { value: "classico", label: "Clássico (um de cada vez)" },
+          { value: "caos", label: "Caos (todo mundo chuta)" },
+          { value: "relampago", label: "Relâmpago (palavras saem sozinhas)" },
+        ],
+      },
+      {
+        key: "level",
+        label: "Dificuldade",
+        values: [
+          { value: "misto", label: "Misturado" },
+          { value: "facil", label: "Fácil" },
+          { value: "medio", label: "Médio" },
+          { value: "dificil", label: "Difícil" },
+        ],
+      },
+      { key: "offTurn", label: "Chute fora da vez (Clássico)", values: [{ value: "false", label: "Não, só na sua vez" }, { value: "true", label: "Sim, um por vez de cada um" }] },
+      { key: "maxPlayers", label: "Máximo de pessoas", values: ["2", "4", "6", "8", "10", "12"].map((n) => ({ value: n, label: n })) },
+    ],
+    presets: [
+      { label: "Rapidinha", hint: "4 rodadas, Relâmpago", config: { rounds: 4, seconds: 20, mode: "relampago", level: "facil" } },
+      { label: "Clássica", hint: "6 rodadas, um de cada vez", config: { rounds: 6, seconds: 30, mode: "classico", level: "misto" } },
+      { label: "Caos total", hint: "8 rodadas, todo mundo chuta", config: { rounds: 8, seconds: 20, mode: "caos", level: "misto" } },
+      { label: "Pra quem manja", hint: "8 rodadas difíceis", config: { rounds: 8, seconds: 45, mode: "classico", level: "dificil" } },
+    ],
+    summary: (c) => {
+      const mode = c.mode === "caos" ? "Caos, todo mundo chuta a qualquer hora" : c.mode === "relampago" ? "Relâmpago, as palavras aparecem sozinhas" : `Clássico, ${c.seconds} s por vez`;
+      return `${c.rounds} rodadas, ${mode}. Descubra a pergunta com o mínimo de palavras`;
+    },
+  },
   provavel: { name: "Quem é mais provável?", piece: "pino", roundsLabel: "Perguntas", min: 3, max: 20, summary: (c) => `${c.rounds} perguntas, quem pensar igual à turma pontua` },
   "eu-nunca": { name: "Eu Nunca", piece: "bolota", roundsLabel: "Frases", min: 3, max: 30, summary: (c) => `${c.rounds} frases, cada "já fiz" soma um ponto` },
   complete: { name: "Complete a frase", piece: "capsula", roundsLabel: "Frases", min: 2, max: 15, summary: (c) => `${c.rounds} frases, a resposta mais votada pontua` },
@@ -819,6 +878,7 @@ export function SexoRoom({ view, room }: Common) {
 
 export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
+  if (g === "respostas") return <RespostasRoom view={view} room={room} />;
   if (g === "sexo") return <SexoRoom view={view} room={room} />;
   if (g === "stop") return <StopRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "quem-disse") return <QuemDisseRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;

@@ -57,6 +57,11 @@ export const THEMES: Theme[] = [
   // Temas da Mentira Sincera que ainda não existiam (ver ./mentira.ts).
   ...MENTIRA_THEMES.filter((t) => !TURMA_THEMES.some((x) => x.id === t.id)),
   { id: "natal", label: "Natal e Ano Novo" },
+  // Categorias do Respostas Sem Perguntas que ainda não existiam (ver ./respostas.ts).
+  { id: "historia", label: "História" },
+  { id: "ciencia-tec", label: "Ciência e tecnologia" },
+  { id: "curiosidades", label: "Curiosidades" },
+  { id: "aleatorias", label: "Aleatórias" },
   ...SEXO_THEMES,
   ...VD_THEMES,
 ];

@@ -31,14 +31,16 @@ import { createTermometro, DEFAULT_TERMOMETRO_CONFIG, reduceTermometro, TERMOMET
 import { createSexo, DEFAULT_SEXO_CONFIG, reduceSexo, SEXO_MIN, viewSexoFor, type SexoState } from "@/engine/sexo";
 import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTelefoneFor, type TelefoneState } from "@/engine/telefone";
 import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, viewProvavelFor, type PromptItem, type ProvavelState } from "@/engine/provavel";
+import { createRsp, DEFAULT_RSP_CONFIG, reduceRsp, RSP_LEVELS, RSP_MIN, RSP_MODES, RSP_SECONDS, rspDeck, viewRspFor, type RspEnv, type RspLevel, type RspMode, type RspState } from "@/engine/respostas";
+import { RSP_CARDS, RSP_THEMES } from "@/content/respostas";
 
 /**
  * Jogos que só existem no Modo Sala e entram por este registro: cada um diz como começa,
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "dj" | "digita" | "bingo-bola" | "grade-bola";
-export const EXTRA_GAMES: ExtraGame[] = ["provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "dj", "digita", "bingo-bola", "grade-bola"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "dj" | "digita" | "bingo-bola" | "grade-bola" | "respostas";
+export const EXTRA_GAMES: ExtraGame[] = ["respostas", "provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "dj", "digita", "bingo-bola", "grade-bola"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -55,6 +57,10 @@ export interface ExtraCtx {
   themes: string[];
   /** Conteúdo extra da turma para este jogo, já convertido (ver Pacotes da turma). */
   custom: PromptItem[];
+  /** Quem deu sinal nos últimos segundos (quem age agora conta sempre como conectado). */
+  online: Set<string>;
+  /** Conteúdo que esta sala já viu em partidas anteriores deste jogo. */
+  seen: string[];
 }
 
 export interface ExtraDef<S extends ExtraState = ExtraState> {
@@ -1008,7 +1014,81 @@ const gradeBola: ExtraDef<GradeState> = {
   },
 };
 
+/* ---------- Respostas Sem Perguntas ---------- */
+
+const rspEnv = (ctx: ExtraCtx): RspEnv => ({ now: ctx.now, absent: ctx.absent, online: ctx.online });
+const rspPool = (s: RspState | null, c: ExtraConfig, ctx: ExtraCtx) => rspDeck(RSP_CARDS, ctx.themes, (s?.config.level ?? c.level) as RspLevel, Number(s?.config.rounds ?? c.rounds));
+const rspHigh = (s: RspState) => {
+  const best = s.players
+    .map((p) => ({ p, st: s.stats[p.id] }))
+    .filter((x) => x.st?.best)
+    .sort((a, b) => a.st!.bestFrac! - b.st!.bestFrac!)[0];
+  return best ? ` ${best.p.name} matou uma com só ${best.st!.best!.revealed} de ${best.st!.best!.total} palavras à mostra.` : "";
+};
+const respostas: ExtraDef<RspState> = {
+  min: RSP_MIN,
+  defaults: { ...DEFAULT_RSP_CONFIG, maxPlayers: 12 },
+  config(c) {
+    const rounds = Number(c.rounds);
+    const seconds = Number(c.seconds);
+    const maxPlayers = Number(c.maxPlayers ?? 12);
+    assertRule(Number.isInteger(rounds) && rounds >= 3 && rounds <= 15, "rounds", "Escolha de 3 a 15 rodadas.");
+    assertRule(RSP_SECONDS.includes(seconds), "seconds", "Tempo por vez inválido.");
+    assertRule(RSP_MODES.includes(c.mode as RspMode), "mode", "Modo de jogo inválido.");
+    assertRule(RSP_LEVELS.includes(c.level as RspLevel), "level", "Dificuldade inválida.");
+    assertRule([2, 4, 6, 8, 10, 12].includes(maxPlayers), "maxPlayers", "Escolha o máximo de jogadores.");
+    return { rounds, seconds, mode: c.mode as RspMode, level: c.level as RspLevel, offTurn: c.offTurn === true || c.offTurn === "true", maxPlayers };
+  },
+  themes: RSP_THEMES.map((t) => t.id),
+  create: (c, players, ctx) =>
+    createRsp(
+      { rounds: Number(c.rounds), seconds: Number(c.seconds), mode: c.mode as RspMode, level: c.level as RspLevel, offTurn: c.offTurn === true || c.offTurn === "true" },
+      players,
+      rspPool(null, c, ctx),
+      ctx.rng,
+      rspEnv(ctx),
+      ctx.seen,
+    ),
+  act(s, raw, ctx) {
+    const a = parse(
+      z.object({
+        type: z.enum(["pick", "guess", "skip", "skip-idle", "ping"]),
+        index: z.number().int().min(0).max(60).optional(),
+        turn: z.number().int().min(0).max(1_000_000).optional(),
+        text: z.string().max(200).optional(),
+      }),
+      raw,
+    );
+    const pool = rspPool(s, {}, ctx);
+    const env = rspEnv(ctx);
+    switch (a.type) {
+      case "pick":
+        return reduceRsp(s, { type: "pick", playerId: ctx.actorId, index: a.index ?? -1, turn: a.turn ?? -1 }, pool, ctx.rng, env);
+      case "guess":
+        return reduceRsp(s, { type: "guess", playerId: ctx.actorId, text: a.text ?? "" }, pool, ctx.rng, env);
+      case "skip":
+        // "skip", e não "pass": o esquema de ações da sala já tem um "pass" (de outro jogo) que descartaria o `turn`.
+        return reduceRsp(s, { type: "pass", playerId: ctx.actorId, turn: a.turn ?? -1 }, pool, ctx.rng, env);
+      case "skip-idle":
+        return reduceRsp(s, { type: "skip-idle", turn: a.turn ?? -1 }, pool, ctx.rng, env);
+      case "ping":
+        // Só acorda a partida (ver `auto`): usado na tela de espera por reconexão.
+        return s;
+    }
+  },
+  auto: (s, ctx) => reduceRsp(s, { type: "auto" }, rspPool(s, {}, ctx), ctx.rng, rspEnv(ctx)),
+  view: (s, viewer) => viewRspFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  deadline: (s) => (s.phase === "end" ? null : s.deadline),
+  timeUp: (s, ctx) => reduceRsp(s, { type: "time-up" }, rspPool(s, {}, ctx), ctx.rng, rspEnv(ctx)),
+  highlight(s) {
+    const top = topOf(s.scores);
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "foi o Mestre" : "foram os Mestres"} das Perguntas.${rspHigh(s)}` : null;
+  },
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
+  respostas: respostas as unknown as ExtraDef,
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
   complete: complete as unknown as ExtraDef,

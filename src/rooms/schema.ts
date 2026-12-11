@@ -115,6 +115,8 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("leave") }),
   z.object({ type: z.literal("time-up") }),
   z.object({ type: z.literal("back-to-lobby") }),
+  z.object({ type: z.literal("rematch") }),
+  z.object({ type: z.literal("rename"), name: z.string().max(40) }),
   z.object({ type: z.literal("close") }),
   z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction, extraActionSchema]) }),
 ]);

@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 213 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 258 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -53,6 +53,12 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `grade.ts`, telas comuns em `src/games/bola/` (`Play.tsx` serve sala e modo sozinho; `BolaGames.tsx` é o
   modo sozinho; `ui.tsx` tem foto, escudo e busca), sala em `BolaRooms.tsx`. Fotos vêm da Wikipédia na hora
   (cache no aparelho, chave `deresenha:foto:*`); sem foto, aparecem as iniciais.
+  Respostas Sem Perguntas (`respostas`): motor `src/engine/respostas.ts` (fases, vez, pausa, prêmios), juiz de palpites
+  `src/engine/respostas-match.ts` (sem IA: normaliza, sinônimos, erros de digitação, `CHANGERS` que mudam o sentido,
+  detecta quem mandou a resposta), 189 cartas em `src/content/respostas.ts`, tela `RespostasRoom.tsx`, falas em
+  `src/games/respostas/lines.ts`. A frase só sai do servidor como tamanhos; texto, pergunta e chutes dos outros só na
+  revelação. `EXTRA_UI.presets` cria os atalhos "Jeitos de jogar" no lobby; `maxPlayers` no config limita a sala
+  (`roomCap`). Sala tem nome opcional (`rename`) e revanche com a mesma turma (`rematch`).
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
@@ -71,12 +77,12 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (32)
+## Jogos prontos (33)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
 671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera, Bingo da Bola, Grade da Bola e Duelo de guitarra (estes três também sozinho).
-Só sala: Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
+Só sala: Respostas Sem Perguntas (frase tarjada; revelar palavras e adivinhar a PERGUNTA; menos palavras = mais pontos; modos Clássico, Caos e Relâmpago), Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
 Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha, com STOP e 3 s de tolerância, "não vale" pela maioria),
 Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez),
 Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora secreta de 20 a 45 s; o prazo
