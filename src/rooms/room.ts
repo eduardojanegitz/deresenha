@@ -35,6 +35,7 @@ import {
 } from "@/engine/quem-sala";
 import { createMissions, finishMissions, reduceMissions, syncMissions, viewMissions, type MissionAction, type MissionsResult, type MissionsState, type MissionsView } from "@/engine/missoes";
 import { PENALTIES } from "@/content/sala";
+import { addMoments, missionMoments, momentsBetween, type FilmMoment } from "@/film/moments";
 import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
@@ -91,6 +92,8 @@ export interface RoomState {
   penaltiesOff?: boolean;
   /** Pacotes da turma que quem comanda trouxe do celular dele (tema "meu-..."). */
   custom?: Record<string, RoomCustomSet>;
+  /** Melhores momentos para o Filme da noite. Não vão na visão da sala: só quem abre o filme busca. */
+  moments?: FilmMoment[];
   /** Missões secretas em andamento: valem por baixo de qualquer jogo, até alguém encerrar. */
   missions?: MissionsState | null;
   /** Resultado das últimas missões, até começarem outras. */
@@ -710,10 +713,19 @@ function applyMissions(s: RoomState, actorId: string, a: MissionAction, ctx: Roo
       const medal = NIGHT_MEDALS[places.indexOf(missionsResult.scores[p.id] ?? 0)] ?? 0;
       if (medal) night.scores[p.id] = (night.scores[p.id] ?? 0) + medal;
     }
-    return { ...s, missions: null, missionsResult, night };
+    return { ...s, missions: null, missionsResult, night, moments: addMoments(s.moments ?? [], missionsFilm(s)) };
   }
   return { ...s, missions: reduceMissions(s.missions, actorId, a, active, ctx.now, ctx.rng) };
 }
+
+const missionsFilm = (s: RoomState): FilmMoment[] =>
+  missionMoments(s.missions?.feed ?? [], (id) => {
+    const p = s.players.find((x) => x.id === id);
+    return p ? { name: p.nickname, piece: p.piece, accessory: p.accessory ?? null } : null;
+  });
+
+/** Tudo que pode entrar no Filme da noite agora, contando as missões que ainda estão valendo. */
+export const filmMoments = (s: RoomState): FilmMoment[] => addMoments(s.moments ?? [], missionsFilm(s)).sort((a, b) => a.at - b.at);
 
 /* ---------- fim de partida: placar da noite e prenda ---------- */
 
@@ -752,7 +764,9 @@ function finishMatch(s: RoomState, ctx: RoomCtx): RoomState {
 }
 
 export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
-  const next = withMissions(reduceRoomInner(raw, actorId, a, ctx), ctx.rng);
+  let next = withMissions(reduceRoomInner(raw, actorId, a, ctx), ctx.rng);
+  const fresh = next.match === raw.match ? [] : momentsBetween(raw.match, next.match, ctx.now);
+  if (fresh.length > 0) next = { ...next, moments: addMoments(next.moments ?? [], fresh) };
   // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
   if (raw.status !== "ended" && next.status === "ended") return finishMatch(next, ctx);
   return next;
@@ -790,7 +804,7 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
 
     case "reset-night":
       requireHost(s, actorId);
-      return { ...s, night: { scores: {}, matches: [] }, penalty: null };
+      return { ...s, night: { scores: {}, matches: [] }, moments: [], penalty: null };
 
     case "reroll-penalty": {
       requireHost(s, actorId);

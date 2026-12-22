@@ -2,7 +2,7 @@ import type { Accessory } from "@/engine/core";
 import { EXTRA_DEFAULT_THEMES } from "@/rooms/extra";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { RuleError, type PieceKind } from "@/engine/core";
-import { createRoomState, joinRoom, reduceRoom, rejoinRoom, viewRoom, viewRoomForTv, type RoomAction, type RoomState, type RoomView, type TvView } from "@/rooms/room";
+import { createRoomState, filmMoments, joinRoom, reduceRoom, rejoinRoom, viewRoom, viewRoomForTv, type RoomAction, type RoomState, type RoomView, type TvView } from "@/rooms/room";
 import { CODE_ALPHABET, CODE_LENGTH } from "@/rooms/schema";
 import { contentFor } from "./content";
 import { after } from "next/server";
@@ -107,6 +107,12 @@ async function loadContext(code: string, token: string | null, opts: { knownVers
   if (!ctx.me) throw new RoomError(401, "bad-token", "Sua entrada nesta sala não vale mais. Entre de novo com um apelido.");
   const presence = Object.fromEntries(Object.entries(ctx.presence).map(([k, v]) => [k, Number(v)]));
   return { row: { id: ctx.id, version: ctx.version, state: ctx.state, expired: false }, playerId: ctx.me, presence, dup: ctx.dup };
+}
+
+/** Momentos do Filme da noite, para quem está na sala. */
+export async function getFilm(code: string, token: string | null) {
+  const { row } = await loadContext(code, token);
+  return filmMoments(row.state);
 }
 
 /** Confere a credencial e devolve a sala e quem é (para rotas que não mexem no jogo). */

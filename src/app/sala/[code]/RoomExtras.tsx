@@ -1,11 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { REACTIONS, type RoomGame, type RoomView } from "@/rooms/room";
 import { Sheet, Toggle } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { Filme } from "./Filme";
 import type { Room } from "./RoomScreen";
 
 type Float = { key: number; e: string; name: string; x: number };
@@ -113,6 +114,8 @@ export function PenaltyCard({ view, room }: { view: RoomView; room: Room }) {
 /** Placar da noite no lobby, com o botão da retrospectiva. */
 export function NightCard({ view, room, gameName }: { view: RoomView; room: Room; gameName: Record<RoomGame, string> }) {
   const [retro, setRetro] = useState(false);
+  const [film, setFilm] = useState(false);
+  const closeFilm = useCallback(() => setFilm(false), []);
   const [copied, setCopied] = useState(false);
   const amHost = view.me === view.hostId;
   const night = view.night;
@@ -159,6 +162,10 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
         </ol>
       )}
       <p className="text-[13px] text-[var(--fg-2)]">Em cada partida com placar: 1º lugar vale 3 medalhas, 2º vale 2 e 3º vale 1.</p>
+      <button className="btn btn-rosa" onClick={() => setFilm(true)}>
+        Fazer o filme da noite
+      </button>
+      {film && <Filme view={view} room={room} gameName={gameName} onClose={closeFilm} />}
       <div className="grid grid-cols-2 gap-2">
         <button className="btn btn-gema !py-2.5" onClick={() => setRetro(true)}>
           Retrospectiva

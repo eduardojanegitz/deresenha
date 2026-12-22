@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 275 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 283 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -74,6 +74,12 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   72 missões em `src/content/missoes.ts`, telas em `Missions.tsx` (cartão do lobby, botão fixo, folha e aviso) e
   `MissionTv.tsx` (plantão no telão). Cumprir +3 (a maioria anula em até 3 min), descobrir +2, acusar errado −1.
   As 4 opções da acusação só saem do servidor depois de "Quero acusar". Encerrar revela tudo e dá medalhas da noite.
+- Filme da noite (`src/film/*`): vídeo vertical 720×1280 de cerca de 30 s, gravado no próprio aparelho (canvas +
+  `MediaRecorder`, MP4 quando dá; a gravação leva a duração do vídeo). `moments.ts` guarda em `state.moments` poucos
+  momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões); eles **não**
+  vão em `viewRoom`, só por `/api/rooms/[code]/film`. Jogo novo com boa cena: um caso em `momentsBetween`, a duração em
+  `script.ts` e o desenho em `draw.ts`; sem isso entra a frase do `highlight`. `music.ts` gera a trilha (original, sem
+  direitos). Tela `Filme.tsx`, aberta pelo botão no placar da noite do lobby. O primeiro quadro é a capa do vídeo.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,
