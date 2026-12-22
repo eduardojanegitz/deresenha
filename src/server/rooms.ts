@@ -2,7 +2,7 @@ import type { Accessory } from "@/engine/core";
 import { EXTRA_DEFAULT_THEMES } from "@/rooms/extra";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { RuleError, type PieceKind } from "@/engine/core";
-import { createRoomState, joinRoom, reduceRoom, rejoinRoom, viewRoom, type RoomAction, type RoomState, type RoomView } from "@/rooms/room";
+import { createRoomState, joinRoom, reduceRoom, rejoinRoom, viewRoom, viewRoomForTv, type RoomAction, type RoomState, type RoomView, type TvView } from "@/rooms/room";
 import { CODE_ALPHABET, CODE_LENGTH } from "@/rooms/schema";
 import { contentFor } from "./content";
 import { after } from "next/server";
@@ -201,6 +201,24 @@ export async function getView(code: string, token: string | null, knownVersion?:
   const { row, playerId, presence } = await loadContext(code, token, { knownVersion });
   if (knownVersion === row.version) return { version: row.version, view: null };
   return { version: row.version, view: viewRoom(row.state, playerId, presence, Date.now()) };
+}
+
+/**
+ * O telão pergunta só pelo código, sem credencial: não é jogador, não ocupa lugar e não pode
+ * agir. O que ele recebe é o que já pode aparecer na frente de todo mundo (`viewRoomForTv`).
+ */
+export async function getTvView(code: string, knownVersion?: number): Promise<{ version: number; view: TvView | null }> {
+  const known = knownVersion ?? null;
+  const rows = (await db()`
+    select r.id, r.version, case when r.version = ${known}::int then null else r.state end as state, r.expires_at < now() as expired,
+      (select coalesce(json_object_agg(p.id, extract(epoch from p.last_seen) * 1000), '{}'::json) from room_players p where p.room_id = r.id) as presence
+    from rooms r where r.code = ${code}`) as (Omit<RoomRow, "state"> & { state: RoomState | null; presence: Record<string, number | string> })[];
+  const row = rows[0];
+  if (!row) throw new RoomError(404, "not-found", "Não encontramos uma sala com esse código. Confira as letras.");
+  if (row.expired) throw new RoomError(410, "expired", "Essa sala expirou. Crie uma nova para jogar.");
+  if (!row.state) return { version: row.version, view: null };
+  const presence = Object.fromEntries(Object.entries(row.presence).map(([k, v]) => [k, Number(v)]));
+  return { version: row.version, view: viewRoomForTv(row.state, presence, Date.now()) };
 }
 
 export async function act(code: string, token: string | null, clientActionId: string, action: RoomAction) {

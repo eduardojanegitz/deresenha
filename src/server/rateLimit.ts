@@ -14,6 +14,8 @@ export const LIMITS = {
   join: { max: 30, windowMs: 60_000 },
   action: { max: 400, windowMs: 60_000 },
   read: { max: 400, windowMs: 60_000 },
+  /** Telão, sem credencial: folga para duas TVs na mesma casa, pouco para sair chutando códigos. */
+  tv: { max: 150, windowMs: 60_000 },
 } as const;
 
 export function clientIp(req: Request) {

@@ -269,6 +269,28 @@ function ShareCard({ code }: { code: string }) {
   );
 }
 
+/** Convite para pôr a sala na TV: abre o telão aqui ou ensina a abrir em outro aparelho. */
+function TvCard({ code }: { code: string }) {
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.host), []);
+  return (
+    <section className="card grid gap-3 rounded-[24px] p-4" aria-label="Modo TV">
+      <div className="flex items-center gap-3">
+        <Piece kind="estrela" mood="happy" size={44} />
+        <div>
+          <h2 className="text-xl">Tem uma TV aí?</h2>
+          <p className="muted text-[15px] [overflow-wrap:anywhere]">
+            Abra <b>{host}/tv</b> no navegador dela e digite <b>{code}</b>. Com cabo ou espelhamento, abra o telão por aqui.
+          </p>
+        </div>
+      </div>
+      <a className="btn btn-ghost" href={`/tv/${code}`} target="_blank" rel="noopener">
+        Abrir o telão
+      </a>
+    </section>
+  );
+}
+
 function Lobby({ view, room }: { view: RoomView; room: Room }) {
   const me = view.players.find((p) => p.id === view.me)!;
   const host = view.players.find((p) => p.id === view.hostId);
@@ -335,6 +357,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
         <p className="muted mt-1">{GAME_NAME[view.game]}{GAME_NAME[view.game].endsWith("?") ? "" : "."} {amHost ? "Você comanda a sala." : `${host?.nickname ?? "Alguém"} comanda a sala.`}</p>
       </div>
       <ShareCard code={view.code} />
+      <TvCard code={view.code} />
       <PushCard code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       <NightCard view={view} room={room} gameName={GAME_NAME} />
 

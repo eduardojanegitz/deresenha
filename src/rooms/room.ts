@@ -1000,3 +1000,28 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     cap: roomCap(s),
   };
 }
+
+/* ---------- Modo TV: o telão da festa ---------- */
+
+/** Jogos com tela própria no telão. Nos outros, a TV mostra só o nome do jogo e o pódio no fim. */
+export const TV_GAMES: readonly RoomGame[] = ["quiz", "provavel"];
+
+export interface TvView extends RoomView {
+  /** Pontos finais da partida, de qualquer jogo com placar. Só depois que ela acaba. */
+  final: Record<string, number> | null;
+}
+
+/**
+ * O que a TV recebe. Ela não é um jogador e fica à vista de todo mundo, então a partida só
+ * sai daqui para os jogos de TV_GAMES: em Infiltrado ou Quem Sou Eu?, por exemplo, a visão
+ * de "alguém de fora" poderia entregar segredos.
+ */
+export function viewRoomForTv(raw: RoomState, presence: Readonly<Record<string, number>>, now: number): TvView {
+  const v = viewRoom(raw, "", presence, now);
+  return {
+    ...v,
+    match: v.match && TV_GAMES.includes(v.match.game) ? v.match : null,
+    customThemes: [],
+    final: raw.status === "ended" ? matchScores(raw) : null,
+  };
+}

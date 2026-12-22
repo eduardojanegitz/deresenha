@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 258 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 264 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -64,6 +64,12 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
   basta um motor em `src/engine`, uma entrada em `EXTRA` e uma tela em `src/app/sala/[code]/ExtraRooms.tsx`
   (ou `DrawRooms.tsx`), mais a entrada em `src/games/registry.ts` e o `GameId` em `src/content/types.ts`.
+- Modo TV (`/tv` pede o código, `/tv/CODIGO` é o telão): só leitura e sem credencial, por `/api/rooms/[code]/tv` →
+  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos jogos em `TV_GAMES`** (hoje Quiz e
+  Quem é mais provável?), porque a visão de "alguém de fora" pode entregar segredos nos outros; neles aparece "este jogo
+  acontece nos celulares" e o pódio no fim. Jogo novo na TV: conferir a view, pôr em `TV_GAMES`, tela em
+  `src/app/tv/[code]/TvGames.tsx` e um caso no `Stage` do `TvScreen.tsx`. Medidas em `em` (a letra base segue a tela).
+  Virada do ano em `src/rooms/virada.ts` (relógio do aparelho); ensaiar com `/tv/CODIGO?virada=70`.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

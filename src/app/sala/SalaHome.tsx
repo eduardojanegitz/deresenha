@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -94,6 +95,14 @@ export function SalaHome() {
           {busy ? "Criando…" : "Criar sala"}
         </button>
       </form>
+
+      <Link href="/tv" className="card flex items-center gap-3 rounded-[24px] px-5 py-4 md:col-span-2">
+        <Piece kind="estrela" mood="happy" size={44} />
+        <span>
+          <b className="font-display block text-lg font-extrabold">Pôr uma sala na TV</b>
+          <span className="muted text-[15px]">A TV ou o notebook vira o telão da festa, com QR Code, placar e pódio.</span>
+        </span>
+      </Link>
     </div>
   );
 }
