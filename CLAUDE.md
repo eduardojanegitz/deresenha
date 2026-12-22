@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 283 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 295 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -80,6 +80,13 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   vão em `viewRoom`, só por `/api/rooms/[code]/film`. Jogo novo com boa cena: um caso em `momentsBetween`, a duração em
   `script.ts` e o desenho em `draw.ts`; sem isso entra a frase do `highlight`. `music.ts` gera a trilha (original, sem
   direitos). Tela `Filme.tsx`, aberta pelo botão no placar da noite do lobby. O primeiro quadro é a capa do vídeo.
+- Noite no automático (`state.auto`): quem comanda escolhe clima e duração, confere a sequência e a sala emenda os jogos
+  até a grande final (medalhas em dobro). Planejamento puro em `src/rooms/auto.ts` (`AUTO_CATALOG`: climas, mínimo de
+  pessoas, rodadas e minutos de cada jogo; `refit` corta, troca ou acrescenta jogos conforme o relógio e a turma); fases
+  `review → intro → play → result → … → over` em `applyAuto`/`nextStep` (`room.ts`). Quem avisa que o prazo passou são os
+  celulares (`tick`), o servidor confere. O que estava escolhido no lobby volta no fim (`before`). Telas em
+  `Automatico.tsx` e `AutoTv.tsx`. Dentro de cada jogo, quem comanda continua passando as rodadas. Jogo novo que qualquer
+  turma entende em 20 s: uma linha no `AUTO_CATALOG`; tema picante novo: `NOT_FAMILY`.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

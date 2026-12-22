@@ -1,5 +1,6 @@
 import { EXTRA_GAMES, extraActionSchema } from "./extra";
 import { z } from "zod";
+import { AUTO_MINUTES, AUTO_MOODS } from "./auto";
 import { PIECE_KINDS } from "@/engine/core";
 
 /** Validação de tudo que chega do cliente. Compartilhado entre rotas e telas. */
@@ -80,6 +81,17 @@ const missionAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("contest"), n: missionN }),
 ]);
 
+const autoAction = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("plan"), mood: z.enum(AUTO_MOODS), minutes: z.number().refine((m) => AUTO_MINUTES.includes(m), "Duração inválida.") }),
+  z.object({ type: z.literal("go") }),
+  z.object({ type: z.literal("hold"), on: z.boolean() }),
+  z.object({ type: z.literal("skip") }),
+  z.object({ type: z.literal("swap"), index: z.number().int().min(0).max(40) }),
+  z.object({ type: z.literal("finale") }),
+  z.object({ type: z.literal("stop") }),
+  z.object({ type: z.literal("tick") }),
+]);
+
 export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu", ...EXTRA_GAMES] as [string, ...string[]]) }),
   z.object({ type: z.literal("set-ready"), ready: z.boolean() }),
@@ -128,6 +140,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("back-to-lobby") }),
   z.object({ type: z.literal("rematch") }),
   z.object({ type: z.literal("missions"), action: missionAction }),
+  z.object({ type: z.literal("auto"), action: autoAction }),
   z.object({ type: z.literal("rename"), name: z.string().max(40) }),
   z.object({ type: z.literal("close") }),
   z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction, extraActionSchema]) }),

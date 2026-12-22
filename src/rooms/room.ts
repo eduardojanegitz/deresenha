@@ -9,7 +9,7 @@
 import type { Accessory } from "@/engine/core";
 import { toChallenges, toPrompts, validateSet, type CustomGame } from "@/custom/customSets";
 import type { InfiltradoChallenge, LimiteChallenge, MentiraChallenge, NotaChallenge, PrefereChallenge, QuemChallenge, QuizChallenge } from "@/content/types";
-import { assertRule, PIECE_KINDS, type PieceKind, type Player, type Rng } from "@/engine/core";
+import { assertRule, PIECE_KINDS, RuleError, type PieceKind, type Player, type Rng } from "@/engine/core";
 import {
   createInfiltrado,
   INFILTRADO_MODES,
@@ -35,6 +35,7 @@ import {
 } from "@/engine/quem-sala";
 import { createMissions, finishMissions, reduceMissions, syncMissions, viewMissions, type MissionAction, type MissionsResult, type MissionsState, type MissionsView } from "@/engine/missoes";
 import { PENALTIES } from "@/content/sala";
+import { AUTO_CATALOG, INTRO_MS, PENALTY_MS, pickGame, planNight, refit, RESULT_MS, roundsPatch, STALE_MS, themesForMood, type AutoAction, type AutoNight, type AutoStep } from "./auto";
 import { addMoments, missionMoments, momentsBetween, type FilmMoment } from "@/film/moments";
 import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
@@ -98,6 +99,8 @@ export interface RoomState {
   missions?: MissionsState | null;
   /** Resultado das últimas missões, até começarem outras. */
   missionsResult?: MissionsResult | null;
+  /** Noite no automático: a sequência de jogos e em que ponto dela a sala está. */
+  auto?: AutoNight | null;
   /** Nome que quem comanda deu à sala (opcional). */
   name?: string;
 }
@@ -212,6 +215,7 @@ export type RoomAction =
   | { type: "rematch" }
   | { type: "rename"; name: string }
   | { type: "missions"; action: MissionAction }
+  | { type: "auto"; action: AutoAction }
   | { type: "close" }
   | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction | ExtraAction };
 
@@ -727,6 +731,130 @@ const missionsFilm = (s: RoomState): FilmMoment[] =>
 /** Tudo que pode entrar no Filme da noite agora, contando as missões que ainda estão valendo. */
 export const filmMoments = (s: RoomState): FilmMoment[] => addMoments(s.moments ?? [], missionsFilm(s)).sort((a, b) => a.at - b.at);
 
+/* ---------- noite no automático ---------- */
+
+/** Noite em andamento (a que já acabou só fica guardada para o lobby mostrar o resultado). */
+export const autoRunning = <A extends Pick<AutoNight, "stage">>(a: A | null | undefined): a is A => !!a && a.stage !== "over";
+
+const toLobby = (s: RoomState): RoomState => ({ ...s, status: "lobby", match: null, deadline: null, seen: rememberSeen(s), players: s.players.filter((p) => !p.left).map((p) => ({ ...p, ready: p.id === s.hostId })) });
+
+/** Deixa a sala pronta para um jogo da sequência: jogo, rodadas e temas do clima escolhido. */
+function setStep(s: RoomState, x: AutoStep, ctx: RoomCtx): RoomState {
+  const g = x.game;
+  const { rounds, extra } = roundsPatch(g, activePlayers(s).length, x.final);
+  const config = { ...s.config };
+  if (isExtraGame(g)) config.extra = { ...config.extra, [g]: EXTRA[g].config({ ...(config.extra?.[g] ?? EXTRA_DEFAULT_CONFIG[g]), ...extra }) };
+  else if (rounds && g === "quiz") config.quiz = { ...config.quiz, questions: rounds };
+  else if (rounds && g === "voce-prefere") config.prefere = { ...config.prefere, rounds };
+  else if (rounds && g === "limite") config.limite = { ...config.limite, rounds };
+  else if (rounds && g === "mentira") config.mentira = { ...config.mentira, turns: rounds };
+  else if (rounds && g === "nota") config.nota = { ...config.nota, mode: "secreta", rounds };
+  else if (rounds && g === "infiltrado") config.infiltrado = { ...config.infiltrado, rounds };
+  const pool: readonly { theme: string }[] = g === "nota" ? ctx.pools.nota.filter((c) => c.kind === "secreta") : g === "infiltrado" ? ctx.pools.infiltrado : g === "quiz" ? ctx.pools.quiz : g === "voce-prefere" ? ctx.pools.prefere : g === "limite" ? ctx.pools.limite : g === "mentira" ? ctx.pools.mentira : [];
+  const all = isExtraGame(g) ? EXTRA[g].themes : [...new Set(pool.map((c) => c.theme))];
+  // Parte sempre do que a turma tinha marcado antes da noite começar.
+  const chosen = (s.auto?.before?.themes[g] ?? s.themes[g]).filter((t) => all.includes(t) || t.startsWith("meu-"));
+  return { ...s, game: g, config, themes: { ...s.themes, [g]: themesForMood(s.auto!.mood, chosen, all) } };
+}
+
+/** Fecha a noite: devolve as escolhas do lobby e, se chegou ao fim, guarda para mostrar o campeão. */
+function endAuto(s: RoomState, finished: boolean): RoomState {
+  const { before, ...a } = s.auto!;
+  // Encerrar no meio de um jogo não troca o jogo que está na tela.
+  const back = before && s.status !== "lobby" ? { ...before, game: s.game } : before;
+  return { ...s, ...(back ?? {}), auto: finished ? { ...a, stage: "over", nextAt: null } : null };
+}
+
+/** Vai para a tela do próximo jogo (ou encerra, se o último já foi). */
+function nextStep(raw: RoomState, ctx: RoomCtx, finale = false): RoomState {
+  const s = raw.status === "lobby" ? raw : toLobby(raw);
+  let a = s.auto!;
+  if (finale && a.i + 1 < a.steps.length - 1) a = { ...a, steps: [...a.steps.slice(0, a.i + 1), a.steps.at(-1)!] };
+  // Indo direto para a final de propósito, não entra jogo a mais por sobrar tempo.
+  else a = { ...a, steps: refit(a, activePlayers(s).length, ctx.now, ctx.rng) };
+  const x = a.steps[a.i + 1];
+  if (!x) return endAuto({ ...s, auto: a }, true);
+  return setStep({ ...s, auto: { ...a, i: a.i + 1, stage: "intro", nextAt: ctx.now + INTRO_MS } }, x, ctx);
+}
+
+/** Começa o jogo da vez. Se ele não servir para a turma que ficou, troca por outro que sirva. */
+function beginStep(s: RoomState, base: RoomCtx): RoomState {
+  let cur = s;
+  for (let tries = 0; tries < 4; tries++) {
+    const a = cur.auto!;
+    const x = a.steps[a.i]!;
+    const n = activePlayers(cur).length;
+    if (n >= (AUTO_CATALOG[x.game]?.min ?? 99)) {
+      try {
+        // Refaz a preparação: alguém pode ter entrado ou saído durante a contagem.
+        const ready = setStep(cur, x, base);
+        return { ...reduceRoomInner({ ...ready, auto: { ...a, stage: "play", nextAt: null } }, s.hostId, { type: "start" }, base) };
+      } catch (e) {
+        if (!(e instanceof RuleError)) throw e;
+      }
+    }
+    const other = pickGame(a.mood, n, a.steps.map((y) => y.game), base.rng, { finale: x.final });
+    if (!other) break;
+    cur = { ...cur, auto: { ...a, steps: a.steps.map((y, i) => (i === a.i ? other : y)) } };
+  }
+  throw new RuleError("players", "Não tem jogo para o número de pessoas de agora. Chame mais alguém para a sala.");
+}
+
+function applyAuto(s: RoomState, actorId: string, act: AutoAction, ctx: RoomCtx, base: RoomCtx): RoomState {
+  const n = activePlayers(s).length;
+  if (act.type === "plan") {
+    requireHost(s, actorId);
+    assertRule(s.status === "lobby" && (!autoRunning(s.auto) || s.auto.stage === "review"), "phase", "Termine o que está rolando antes de montar outra noite.");
+    const steps = planNight(act.mood, act.minutes, n, ctx.rng);
+    assertRule(steps.length > 1, "players", "Precisa de pelo menos 2 pessoas na sala para montar a noite.");
+    const before = s.auto?.before ?? { game: s.game, config: s.config, themes: s.themes };
+    return { ...s, auto: { mood: act.mood, minutes: act.minutes, steps, i: 0, stage: "review", nextAt: null, endsAt: null, before } };
+  }
+  const a = s.auto;
+  assertRule(autoRunning(a), "off", "A noite no automático não está ligada.");
+  if (act.type === "tick") {
+    assertRule(a.nextAt !== null && ctx.now >= a.nextAt, "too-early", "Ainda não é hora.");
+    if (ctx.now - a.nextAt > STALE_MS) return { ...s, auto: { ...a, nextAt: ctx.now + INTRO_MS } };
+    if (a.stage === "result") return nextStep(s, ctx);
+    try {
+      return beginStep(s, base);
+    } catch (e) {
+      // Faltou gente: para e espera, em vez de insistir.
+      if (e instanceof RuleError) return { ...s, auto: { ...a, nextAt: null } };
+      throw e;
+    }
+  }
+  requireHost(s, actorId);
+  switch (act.type) {
+    case "go":
+      assertRule(a.stage !== "play", "phase", "O jogo já começou.");
+      if (a.stage === "result") return nextStep(s, ctx);
+      return beginStep(a.stage === "review" ? { ...s, auto: { ...a, endsAt: ctx.now + a.minutes * 60_000 } } : s, base);
+    case "hold":
+      assertRule(a.stage === "intro" || a.stage === "result", "phase", "Não tem contagem para segurar agora.");
+      return { ...s, auto: { ...a, nextAt: act.on ? null : ctx.now + INTRO_MS / 2 } };
+    case "skip":
+      assertRule(a.stage !== "review", "phase", "A noite ainda não começou.");
+      return nextStep(s, ctx);
+    case "finale":
+      assertRule(a.stage !== "review" && a.i < a.steps.length - 1, "phase", "A final já é agora.");
+      return nextStep(s, ctx, true);
+    case "swap": {
+      const first = a.stage === "review" || a.stage === "intro" ? a.i : a.i + 1;
+      const old = a.steps[act.index];
+      assertRule(old && act.index >= first, "target", "Esse jogo já passou.");
+      const other = pickGame(a.mood, n, a.steps.map((x) => x.game), ctx.rng, { finale: old.final, near: [a.steps[act.index - 1]?.game, a.steps[act.index + 1]?.game] });
+      assertRule(other, "none", "Não sobrou outro jogo para essa turma.");
+      const next = { ...s, auto: { ...a, steps: a.steps.map((x, i) => (i === act.index ? other : x)) } };
+      if (a.stage !== "intro" || act.index !== a.i) return next;
+      return setStep({ ...next, auto: { ...next.auto, nextAt: a.nextAt === null ? null : ctx.now + INTRO_MS } }, other, ctx);
+    }
+    case "stop":
+      // No meio de um jogo ou no resultado, a turma termina o que está vendo; só não emenda mais.
+      return endAuto(s, false);
+  }
+}
+
 /* ---------- fim de partida: placar da noite e prenda ---------- */
 
 /** Pontos da partida que acabou, quando o jogo tem placar (Telefone sem fio, por exemplo, não tem). */
@@ -742,13 +870,15 @@ function finishMatch(s: RoomState, ctx: RoomCtx): RoomState {
   const present = s.match.state.players.map((p) => p.id).filter((id) => s.players.some((p) => p.id === id && !p.left));
   const night: RoomNight = { scores: { ...(s.night?.scores ?? {}) }, matches: [...(s.night?.matches ?? [])] };
   let winners: string[] = [];
+  // A grande final da noite no automático vale o dobro: dá para virar o placar.
+  const weight = s.auto?.stage === "play" && s.auto.steps[s.auto.i]?.final ? 2 : 1;
   let last: string | null = null;
   if (scores) {
     // Colocação com empate: quem empata divide a mesma medalha.
     const values = [...new Set(present.map((id) => scores[id] ?? 0))].sort((a, b) => b - a);
     present.forEach((id) => {
       const place = values.indexOf(scores[id] ?? 0);
-      const medal = NIGHT_MEDALS[place] ?? 0;
+      const medal = (NIGHT_MEDALS[place] ?? 0) * weight;
       if (medal > 0 && (scores[id] ?? 0) > 0) night.scores[id] = (night.scores[id] ?? 0) + medal;
     });
     winners = present.filter((id) => (scores[id] ?? 0) === values[0]);
@@ -768,7 +898,10 @@ export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: 
   const fresh = next.match === raw.match ? [] : momentsBetween(raw.match, next.match, ctx.now);
   if (fresh.length > 0) next = { ...next, moments: addMoments(next.moments ?? [], fresh) };
   // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
-  if (raw.status !== "ended" && next.status === "ended") return finishMatch(next, ctx);
+  if (raw.status !== "ended" && next.status === "ended") {
+    const done = finishMatch(next, ctx);
+    return done.auto?.stage === "play" ? { ...done, auto: { ...done.auto, stage: "result", nextAt: ctx.now + (done.penalty ? PENALTY_MS : RESULT_MS) } } : done;
+  }
   return next;
 }
 
@@ -824,12 +957,14 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
     case "set-game":
       requireHost(s, actorId);
       assertRule(s.status === "lobby", "phase", "Dá para trocar de jogo só no lobby.");
+      assertRule(!autoRunning(s.auto), "auto", "A noite está no automático. Encerre para escolher os jogos na mão.");
       assertRule(ROOM_GAMES.includes(a.game), "game", "Esse jogo ainda não funciona em salas.");
       return { ...s, game: a.game };
 
     case "configure": {
       requireHost(s, actorId);
       assertRule(s.status === "lobby", "phase", "Dá para mudar a configuração só no lobby.");
+      assertRule(!autoRunning(s.auto), "auto", "A noite está no automático. Encerre para mudar a configuração.");
       const nota = { ...s.config.nota, ...a.config };
       assertRule(Number.isInteger(nota.rounds) && nota.rounds >= 1 && nota.rounds <= 12, "rounds", "Escolha entre 1 e 12 rodadas.");
       assertRule([0, 30, 45, 60, 90].includes(nota.timerSec), "timer", "Tempo inválido.");
@@ -862,6 +997,8 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
     case "start": {
       requireHost(s, actorId);
       assertRule(s.status === "lobby", "phase", "A partida já começou.");
+      if (s.auto?.stage === "over") return reduceRoomInner({ ...s, auto: null }, actorId, a, base);
+      if (s.auto && s.auto.stage !== "play") return applyAuto(s, actorId, { type: "go" }, ctx, base);
       const players = matchPlayers(s);
       const min = minPlayersFor(s);
       assertRule(players.length >= min, "players", `Esse jogo precisa de pelo menos ${min} pessoas na sala.`);
@@ -942,17 +1079,21 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
     case "back-to-lobby":
       requireHost(s, actorId);
       assertRule(s.status === "ended" || s.status === "playing", "phase", "Já está no lobby.");
-      return { ...s, status: "lobby", match: null, deadline: null, seen: rememberSeen(s), players: s.players.filter((p) => !p.left).map((p) => ({ ...p, ready: p.id === s.hostId })) };
+      // No automático, sair do jogo é ir para o próximo.
+      return autoRunning(s.auto) ? nextStep(s, ctx) : toLobby(s);
 
     case "rematch": {
       requireHost(s, actorId);
       assertRule(s.status === "ended", "phase", "A partida ainda não acabou.");
-      const lobby = reduceRoomInner(s, actorId, { type: "back-to-lobby" }, base);
-      return reduceRoomInner(lobby, actorId, { type: "start" }, base);
+      const auto = autoRunning(s.auto) ? { ...s.auto, stage: "play" as const, nextAt: null } : s.auto;
+      return reduceRoomInner({ ...toLobby(s), auto }, actorId, { type: "start" }, base);
     }
 
     case "missions":
       return applyMissions(s, actorId, a.action, ctx);
+
+    case "auto":
+      return applyAuto(s, actorId, a.action, ctx, base);
 
     case "rename": {
       requireHost(s, actorId);
@@ -1010,6 +1151,8 @@ export interface RoomView {
   /** Missões secretas do ponto de vista de quem pede: só a própria missão. */
   missions: MissionsView | null;
   missionsResult: MissionsResult | null;
+  /** Noite no automático, sem o que ficou guardado do lobby. */
+  auto: Omit<AutoNight, "before"> | null;
   name: string | null;
   /** Máximo de pessoas na sala para o jogo escolhido. */
   cap: number;
@@ -1056,6 +1199,7 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
     missions: s.missions ? viewMissions(s.missions, viewerId) : null,
     missionsResult: s.missionsResult ?? null,
+    auto: s.auto ? (({ before: _b, ...rest }) => rest)(s.auto) : null,
     name: s.name ?? null,
     cap: roomCap(s),
   };

@@ -16,7 +16,8 @@ import { guessersOf } from "@/engine/nota";
 import { EndPhase, RevealPhase } from "@/games/nota/NotaGame";
 import { usePip, useStartAlert } from "@/rooms/alerts";
 import { useRoom } from "@/rooms/client";
-import { customGameFor, minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatchView, type RoomView } from "@/rooms/room";
+import { autoRunning, customGameFor, minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatchView, type RoomView } from "@/rooms/room";
+import { AutoCard, AutoLobby, AutoNext, AutoOver, AutoPlaying } from "./Automatico";
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
@@ -93,7 +94,10 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
     <div className={`mx-auto px-4 pt-1 pb-16 max-w-[560px] ${view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}>
       {needsTap && <SoundTapBanner />}
       <ConnectionBanner conn={conn} />
-      {view.status === "lobby" || !view.match ? (
+      {view.status === "ended" && view.auto?.stage === "result" && <AutoNext view={view} room={room} />}
+      {view.status === "lobby" && autoRunning(view.auto) ? (
+        <AutoRoom view={view} room={room} />
+      ) : view.status === "lobby" || !view.match ? (
         <Lobby view={view} room={room} />
       ) : view.match.game === "nota" ? (
         <NotaRoom view={view} room={room} />
@@ -113,10 +117,22 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
         <InfiltradoRoom view={view} room={room} />
       )}
       {view.status === "ended" && <PenaltyCard view={view} room={room} />}
+      {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
       {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
       <Missions view={view} room={room} />
       <Reactions view={view} room={room} />
     </div>
+  );
+}
+
+/** Lobby da noite no automático, com a mesma folha de saída do lobby comum. */
+function AutoRoom({ view, room }: { view: RoomView; room: Room }) {
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <>
+      <AutoLobby view={view} room={room} onLeave={() => setLeaving(true)} />
+      <LeaveSheet open={leaving} onClose={() => setLeaving(false)} room={room} amHost={view.me === view.hostId} />
+    </>
   );
 }
 
@@ -358,6 +374,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
         <h1 className="[overflow-wrap:anywhere]">{view.name ?? "Lobby"}</h1>
         <p className="muted mt-1">{GAME_NAME[view.game]}{GAME_NAME[view.game].endsWith("?") ? "" : "."} {amHost ? "Você comanda a sala." : `${host?.nickname ?? "Alguém"} comanda a sala.`}</p>
       </div>
+      {view.auto?.stage === "over" && <AutoOver view={view} />}
       <ShareCard code={view.code} />
       <TvCard code={view.code} />
       <PushCard code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
@@ -399,7 +416,8 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
 
       {amHost ? (
         <section className="grid gap-6" aria-label="Configuração">
-          <h2>Partida</h2>
+          <AutoCard view={view} room={room} />
+          <h2>Ou escolha o jogo</h2>
           <RoomName name={view.name} onSave={(name) => room.act({ type: "rename", name }, { quiet: true })} />
           <div className="grid gap-2.5">
             <span className="label" id="jogo">

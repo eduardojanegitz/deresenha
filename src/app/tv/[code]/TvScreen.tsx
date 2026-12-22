@@ -14,6 +14,7 @@ import type { TvView } from "@/rooms/room";
 import { useTv, useWakeLock } from "@/rooms/tvClient";
 import { useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { AutoIntroTv, AutoNextTv, AutoOverTv } from "./AutoTv";
 import { MissionTv } from "./MissionTv";
 import { ProvavelTv, QuizTv } from "./TvGames";
 import { TvPiece } from "./tvUi";
@@ -43,7 +44,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
           <div className="grid min-h-full grid-rows-[auto_1fr] overflow-hidden gap-[1.5em] px-[3em] pt-[1.6em] pb-[2.4em]">
             <header className="flex items-center gap-[1em]">
               <Monogram className="h-[2.8em] w-auto" />
-              <b className="font-display min-w-0 truncate text-[1.5em] font-extrabold">{view.name ?? getGame(view.game)?.name}</b>
+              <b className="font-display min-w-0 truncate text-[1.5em] font-extrabold">{view.name ?? (view.auto?.stage === "review" || view.auto?.stage === "over" ? "Noite no automático" : getGame(view.game)?.name)}</b>
               <span className="ml-auto flex shrink-0 items-center gap-[1em]">
                 {offline && (
                   <span className="rounded-full bg-[var(--color-aviso)] px-[1em] py-[.35em] font-bold text-[var(--color-tinta)]" role="status">
@@ -51,7 +52,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
                   </span>
                 )}
                 <ViradaPill v={virada} />
-                {view.status !== "lobby" && (
+                {(view.status !== "lobby" || view.auto) && (
                   <span className="text-[1.2em] font-bold">
                     Sala <span className="num">{view.code}</span>
                   </span>
@@ -71,8 +72,16 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
 }
 
 function Stage({ view, serverNow }: { view: TvView; serverNow: () => number }) {
-  if (view.status === "lobby") return <LobbyTv view={view} />;
-  if (view.status === "ended") return <EndTv view={view} />;
+  if (view.status === "lobby") return view.auto?.stage === "over" ? <AutoOverTv view={view} /> : view.auto ? <AutoIntroTv view={view} serverNow={serverNow} /> : <LobbyTv view={view} />;
+  if (view.status === "ended")
+    return view.auto?.stage === "result" ? (
+      <div className="grid grid-rows-[1fr_auto] gap-[.8em] text-[.84em]">
+        <EndTv view={view} />
+        <AutoNextTv view={view} serverNow={serverNow} />
+      </div>
+    ) : (
+      <EndTv view={view} />
+    );
   if (view.match?.game === "quiz") return <QuizTv s={view.match.state as QuizView} view={view} serverNow={serverNow} />;
   if (view.match?.game === "provavel") return <ProvavelTv s={view.match.state as ProvavelView} view={view} />;
   return <PhonesTv view={view} />;
