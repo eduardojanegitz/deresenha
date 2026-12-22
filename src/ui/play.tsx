@@ -1,5 +1,6 @@
 "use client";
 
+import { IconX } from "./Icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Piece, type Mood } from "@/brand/Piece";
@@ -441,7 +442,8 @@ export function Podium({ entries, unit = "pts" }: { entries: { id: string; name:
 
 /* ---------- folha inferior (confirmações) ---------- */
 
-export function Sheet({ open, onClose, title, children, piece }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; piece?: React.ReactNode }) {
+/** `tall`: folha alta e larga, com botão de fechar, para listas compridas. */
+export function Sheet({ open, onClose, title, children, piece, tall = false }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; piece?: React.ReactNode; tall?: boolean }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -460,14 +462,14 @@ export function Sheet({ open, onClose, title, children, piece }: { open: boolean
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50">
+        <div className="fixed inset-0 z-[55]">
           <motion.div className="absolute inset-0 bg-[rgba(10,30,24,.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
             ref={ref}
             role="dialog"
             aria-modal="true"
             aria-labelledby={id}
-            className="absolute inset-x-0 bottom-0 mx-auto grid max-w-[520px] gap-3.5 rounded-t-[28px] bg-white px-5 pt-[26px] pb-[calc(20px+env(safe-area-inset-bottom))] text-[var(--color-tinta)]"
+            className={`absolute inset-x-0 bottom-0 mx-auto grid ${tall ? "h-[92dvh] max-w-[820px] content-start" : "max-h-[92dvh] max-w-[520px]"} gap-3.5 overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-[26px] pb-[calc(20px+env(safe-area-inset-bottom))] text-[var(--color-tinta)]`}
             initial={reduce ? { opacity: 0 } : { y: "100%" }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: "100%" }}
@@ -476,6 +478,11 @@ export function Sheet({ open, onClose, title, children, piece }: { open: boolean
             <h2 id={id} className="flex items-center gap-3">
               {piece}
               {title}
+              {tall && (
+                <button className="ml-auto grid size-11 place-items-center rounded-full bg-[var(--color-sup-2)]" aria-label="Fechar" onClick={onClose}>
+                  <IconX />
+                </button>
+              )}
             </h2>
             {children}
           </motion.div>

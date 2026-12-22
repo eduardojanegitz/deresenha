@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
-import { standings } from "@/engine/core";
+import { standings, type PieceKind } from "@/engine/core";
 import { getGame } from "@/games/registry";
 import { AUTO_MINUTES, type AutoAction, type AutoMood } from "@/rooms/auto";
 import type { RoomView } from "@/rooms/room";
@@ -61,60 +61,78 @@ export function useAutoCountdown(view: RoomView, serverNow: () => number, onDue?
 
 /* ---------- montar ---------- */
 
-export function AutoCard({ view, room }: { view: RoomView; room: Room }) {
-  const [open, setOpen] = useState(false);
-  const [mood, setMood] = useState<AutoMood>("amigos");
-  const [minutes, setMinutes] = useState(90);
-  const people = view.players.filter((p) => !p.left).length;
+const MOOD_LOOK: Record<AutoMood, { piece: PieceKind; tint: string }> = {
+  familia: { piece: "tijolo", tint: "var(--color-gema-t)" },
+  amigos: { piece: "capsula", tint: "var(--color-menta-t)" },
+  casal: { piece: "bolota", tint: "var(--color-chiclete-t)" },
+  ousado: { piece: "pino", tint: "var(--color-lilas-t)" },
+};
+
+/** Aba do lobby em que quem comanda escolhe clima e tempo. O botão de montar é o principal do lobby. */
+export function AutoSetup({ mood, setMood, minutes, setMinutes }: { mood: AutoMood; setMood: (m: AutoMood) => void; minutes: number; setMinutes: (m: number) => void }) {
   return (
-    <section className="card grid gap-4 rounded-[24px] p-4" aria-label="Noite no automático">
-      <div className="flex items-center gap-3">
-        <Piece kind="capsula" mood="happy" size={44} />
-        <div>
-          <h2 className="text-xl">Noite no automático</h2>
-          <p className="muted text-[15px]">Diga o clima e o tempo. A sala escolhe os jogos, emenda um no outro e fecha com uma grande final.</p>
+    <section className="card grid gap-5 rounded-[28px] p-5" aria-label="Noite no automático">
+      <p className="leading-snug">A sala escolhe os jogos, passa de um para o outro sozinha e fecha com uma grande final.</p>
+      <div className="grid gap-2.5">
+        <span className="label" id="clima">
+          Clima
+        </span>
+        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-labelledby="clima">
+          {(Object.keys(MOOD_NAME) as AutoMood[]).map((m) => (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={mood === m}
+              onClick={() => setMood(m)}
+              className={`grid justify-items-center gap-1.5 rounded-[22px] px-2 py-3.5 text-[var(--color-tinta)] ${mood === m ? "shadow-[inset_0_0_0_3px_var(--color-tinta)]" : ""}`}
+              style={{ background: MOOD_LOOK[m].tint }}
+            >
+              <Piece kind={MOOD_LOOK[m].piece} mood={mood === m ? "happy" : "neutral"} size={52} />
+              <b className="font-display text-[17px] font-extrabold">{MOOD_NAME[m]}</b>
+            </button>
+          ))}
         </div>
+        <p className="muted text-[15px] leading-snug" aria-live="polite">
+          {MOOD_HINT[mood]}
+        </p>
       </div>
-      {open ? (
-        <>
-          <ChipGroup label="Clima" options={(Object.keys(MOOD_NAME) as AutoMood[]).map((m) => ({ value: m, label: MOOD_NAME[m] }))} value={[mood]} onToggle={setMood} />
-          <p className="muted -mt-1 text-[15px]">{MOOD_HINT[mood]}</p>
-          <ChipGroup label="Quanto tempo vocês têm" options={AUTO_MINUTES.map((m) => ({ value: m, label: hours(m) }))} value={[minutes]} onToggle={setMinutes} />
-          <button className="btn btn-gema" disabled={people < 2 || room.pending} onClick={() => send(room, { type: "plan", mood, minutes })}>
-            Montar a noite
-          </button>
-          {people < 2 && <p className="muted text-center text-[14px]">Precisa de pelo menos 2 pessoas na sala.</p>}
-        </>
-      ) : (
-        <button className="btn btn-gema" onClick={() => setOpen(true)}>
-          Escolher clima e tempo
-        </button>
-      )}
+      <ChipGroup label="Quanto tempo vocês têm" options={AUTO_MINUTES.map((m) => ({ value: m, label: hours(m) }))} value={[minutes]} onToggle={setMinutes} />
     </section>
   );
 }
 
 /* ---------- a sequência ---------- */
 
+/** Horário aproximado daqui a tantos minutos, de 5 em 5: "21h35". */
+const clockAt = (minutes: number) => {
+  const d = new Date(Math.round((Date.now() + minutes * 60_000) / 300_000) * 300_000);
+  return `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
 function Steps({ view, room, from }: { view: RoomView; room: Room; from: number }) {
   const a = view.auto!;
   const amHost = view.me === view.hostId;
+  const review = a.stage === "review";
   return (
-    <ol className="grid gap-2">
+    <ol className="card overflow-hidden rounded-[28px] pt-2">
       {a.steps.map((x, i) => {
         const g = getGame(x.game);
         if (i < from || !g) return null;
+        const at = clockAt(a.steps.slice(review ? 0 : a.i, i).reduce((sum, y) => sum + y.minutes, 0));
         return (
-          <li key={`${i}-${x.game}`} className={`flex items-center gap-3 rounded-[18px] px-3 py-2 ${x.final ? "bg-[var(--color-gema)] text-[var(--color-tinta)]" : "card"}`}>
-            <Piece kind={g.piece} mood={x.final ? "happy" : "neutral"} size={38} accessory={x.final ? "coroa" : null} />
-            <span className="min-w-0 flex-1">
-              <b className="block leading-tight">{g.name}</b>
-              <span className={`text-[14px] ${x.final ? "" : "text-[var(--fg-2)]"}`}>
-                {x.final ? "Grande final, medalhas em dobro" : `Uns ${x.minutes} min`}
-              </span>
+          <li key={`${i}-${x.game}`} className={`relative grid grid-cols-[52px_44px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 ${x.final ? "mt-2 bg-[var(--color-gema)] py-4 text-[var(--color-tinta)]" : "py-2"}`}>
+            <span className="num text-[16px]">{at}</span>
+            {/* O fio que liga um jogo ao outro. */}
+            {!x.final && <span className="absolute top-0 bottom-0 left-[99px] w-1 -translate-x-1/2 bg-[var(--line)]" aria-hidden="true" />}
+            <span className="relative">
+              <Piece kind={g.piece} mood={x.final ? "happy" : "neutral"} size={42} accessory={x.final ? "coroa" : null} />
+            </span>
+            <span className="min-w-0">
+              <b className={`block font-display leading-tight font-extrabold ${x.final ? "text-[20px]" : "text-[17px]"}`}>{g.name}</b>
+              <span className={`text-[14px] ${x.final ? "" : "text-[var(--fg-2)]"}`}>{x.final ? "Final, medalhas em dobro" : `uns ${x.minutes} min`}</span>
             </span>
             {amHost && (
-              <button className="min-h-11 shrink-0 px-2 text-[15px] font-semibold underline underline-offset-4" disabled={room.pending} aria-label={`Trocar ${g.name} por outro jogo`} onClick={() => send(room, { type: "swap", index: i })}>
+              <button className="-mr-1 min-h-11 px-1 text-[15px] font-semibold underline underline-offset-4" disabled={room.pending} aria-label={`Trocar ${g.name} por outro jogo`} onClick={() => send(room, { type: "swap", index: i })}>
                 Trocar
               </button>
             )}
@@ -137,7 +155,7 @@ export function AutoLobby({ view, room, onLeave }: { view: RoomView; room: Room;
   const g = getGame(x.game)!;
   const review = a.stage === "review";
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 pt-4">
       {review ? (
         <>
           <div>
@@ -320,7 +338,7 @@ export function AutoOver({ view }: { view: RoomView }) {
         </span>
       )}
       {view.missions && <p className="text-[15px]">As missões secretas ainda valem. Encerrem para somar as medalhas delas.</p>}
-      {view.night.matches.length > 0 && <p className="text-[15px]">Aproveite e faça o filme da noite, logo abaixo no placar.</p>}
+      {view.night.matches.length > 0 && <p className="text-[15px]">Aproveite e faça o filme da noite, no placar da noite.</p>}
     </section>
   );
 }

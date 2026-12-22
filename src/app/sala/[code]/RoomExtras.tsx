@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { REACTIONS, type RoomGame, type RoomView } from "@/rooms/room";
-import { Sheet, Toggle } from "@/ui/play";
+import { Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { Filme } from "./Filme";
 import type { Room } from "./RoomScreen";
@@ -56,7 +56,7 @@ export function Reactions({ view, room }: { view: RoomView; room: Room }) {
           ))}
         </AnimatePresence>
       </div>
-      <div className="fixed right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-50 flex items-center gap-1.5">
+      <div className="fixed right-3 bottom-[calc(14px+var(--dock,0px)+env(safe-area-inset-bottom))] z-50 flex items-center gap-1.5">
         <AnimatePresence>
           {open && (
             <motion.div initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} className="flex gap-0.5 rounded-full bg-[var(--card)] p-1 shadow-[0_6px_20px_rgba(0,0,0,.25)]" role="group" aria-label="Mandar reação">
@@ -148,11 +148,11 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
         <p className="muted text-[15px]">Ninguém ganhou medalha ainda. A próxima partida com placar vale!</p>
       ) : (
         <ol className="grid gap-1.5">
-          {ranked.map(([id, v], i) => {
+          {ranked.map(([id, v]) => {
             const p = view.players.find((x) => x.id === id);
             return (
               <li key={id} className="flex items-center gap-2.5">
-                <span className="num w-5 text-center text-[var(--fg-2)]">{i + 1}</span>
+                <span className="num w-5 text-center text-[var(--fg-2)]">{ranked.filter(([, x]) => x > v).length + 1}</span>
                 {p ? <Piece kind={p.piece} size={30} mood={v === top ? "happy" : "neutral"} accessory={v === top ? "coroa" : p.accessory} /> : <span className="size-[30px]" />}
                 <b className="flex-1">{name(id)}</b>
                 <span className="font-display font-black">{v}</span>
@@ -228,15 +228,5 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
         </div>
       </Sheet>
     </section>
-  );
-}
-
-/** Interruptor das prendas no lobby (só quem comanda). */
-export function PenaltyToggle({ view, room }: { view: RoomView; room: Room }) {
-  if (view.me !== view.hostId) return null;
-  return (
-    <Toggle checked={view.penaltiesOn} onChange={(on) => room.act({ type: "set-penalties", on }, { quiet: true })}>
-      Prenda para o último lugar no fim de cada partida
-    </Toggle>
   );
 }

@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 295 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 298 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -87,6 +87,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   celulares (`tick`), o servidor confere. O que estava escolhido no lobby volta no fim (`before`). Telas em
   `Automatico.tsx` e `AutoTv.tsx`. Dentro de cada jogo, quem comanda continua passando as rodadas. Jogo novo que qualquer
   turma entende em 20 s: uma linha no `AUTO_CATALOG`; tema picante novo: `NOT_FAMILY`.
+- Lobby da sala (`Lobby.tsx`): mesa de feltro (código, QR, turma com medalhas, convidar), jogo escolhido (`GameCard`),
+  extras em linhas (`Row`/`SwitchRow`; explicação longa vai numa `Sheet`) e **um** botão principal preso embaixo
+  (`sticky-cta`; `--dock` no `RoomScreen.tsx` sobe reações e missão). No computador são duas colunas. Lista de jogos em
+  `GamePicker.tsx` (busca, assuntos, sortear); jogo novo de sala precisa de assunto em `src/games/categories.ts`.
+  Ajustes de cada jogo em `GameSettings.tsx`; nomes, código e folha de sair em `roomParts.tsx`.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

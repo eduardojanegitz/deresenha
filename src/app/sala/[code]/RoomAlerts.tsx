@@ -2,39 +2,41 @@
 
 import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
+import { SwitchRow } from "./roomParts";
 import { usePush } from "@/rooms/alerts";
 
 /** Cartão do lobby: pedir para ser avisado no celular quando a partida começar. */
-export function PushCard({ code, token, amHost }: { code: string; token: string | null; amHost: boolean }) {
+export function PushRow({ code, token, amHost }: { code: string; token: string | null; amHost: boolean }) {
   const { state, error, enable, disable } = usePush(code, token);
   if (state === "hidden" || state === "loading") return null;
   const text: Record<string, string> = {
-    unsupported: "Este navegador não recebe notificações. O alerta toca só com a sala aberta na tela.",
-    "ios-install": "No iPhone, o aviso só chega com o DeResenha instalado na tela inicial (botão Compartilhar, depois Adicionar à Tela de Início). Instale e abra a sala por lá.",
-    denied: "As notificações deste site estão bloqueadas. Libere nas configurações do navegador para receber o aviso.",
-    off: amHost ? "Vai sair da tela enquanto espera a turma? Ative o aviso e o celular toca quando alguém precisar de você." : "Pode mexer em outros apps enquanto espera: quando a partida começar, o celular avisa.",
-    busy: "Ativando o aviso…",
-    on: "Aviso ligado. Quando a partida começar, o celular avisa mesmo com o DeResenha fechado.",
+    unsupported: "Este navegador não recebe avisos. O alerta toca só com a sala aberta na tela.",
+    "ios-install": "No iPhone, primeiro instale o DeResenha: botão Compartilhar, depois Adicionar à Tela de Início.",
+    denied: "Os avisos deste site estão bloqueados. Libere nas configurações do navegador.",
+    off: amHost ? "O celular toca quando precisarem de você" : "O celular toca mesmo se você sair do site",
+    busy: "Ativando…",
+    on: "Ligado, mesmo com o DeResenha fechado",
   };
   const canToggle = state === "off" || state === "on" || state === "busy";
   return (
-    <section className="card flex items-start gap-3 rounded-[22px] p-4" aria-label="Aviso de início">
-      <Piece kind="capsula" mood={state === "on" ? "happy" : "wow"} size={40} />
-      <div className="grid flex-1 gap-2">
-        <b className="font-display text-lg leading-tight font-extrabold">{state === "on" ? "Você vai ser avisado" : "Avisar quando começar"}</b>
-        <p className="muted text-[15px] leading-snug">{text[state]}</p>
-        {canToggle && (
-          <button className={`btn btn-small ${state === "on" ? "btn-ghost" : "btn-gema"}`} disabled={state === "busy"} onClick={state === "on" ? disable : enable}>
-            {state === "on" ? "Desligar o aviso" : "Ativar o aviso"}
-          </button>
-        )}
-        {error && (
-          <p role="alert" className="text-[14px] font-semibold text-[var(--color-erro)]">
-            {error}
+    <li className="py-3">
+      {canToggle ? (
+        <SwitchRow piece="capsula" mood={state === "on" ? "happy" : "wow"} title="Avisar quando começar" hint={text[state]!} checked={state !== "off"} onChange={(on) => state !== "busy" && void (on ? enable() : disable())} />
+      ) : (
+        <div className="flex items-center gap-3">
+          <Piece kind="capsula" mood="sleep" size={40} />
+          <p>
+            <b className="block leading-tight">Avisar quando começar</b>
+            <span className="muted block text-[14px] leading-snug">{text[state]}</span>
           </p>
-        )}
-      </div>
-    </section>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-[14px] font-semibold text-[var(--color-erro)]">
+          {error}
+        </p>
+      )}
+    </li>
   );
 }
 

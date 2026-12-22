@@ -36,17 +36,18 @@ function Ranking({ view, scores, notes = {} }: { view: RoomView; scores: Record<
 }
 
 /** Cartão do lobby: ligar as missões e, depois de encerrar, ver o resultado. */
-export function MissionsCard({ view, room }: { view: RoomView; room: Room }) {
+/** `bare`: dentro de uma folha que já tem título. */
+export function MissionsCard({ view, room, bare = false }: { view: RoomView; room: Room; bare?: boolean }) {
   const amHost = view.me === view.hostId;
   const result = view.missionsResult;
   if (view.missions || (!amHost && !result)) return null;
   const people = view.players.filter((p) => !p.left).length;
   return (
-    <section className="card grid gap-3 rounded-[24px] p-4" aria-label="Missões secretas">
+    <section className={bare ? "grid gap-4" : "card grid gap-3 rounded-[24px] p-4"} aria-label="Missões secretas">
       <div className="flex items-center gap-3">
-        <Piece kind="pino" mood="sus" size={44} />
+        {!bare && <Piece kind="pino" mood="sus" size={44} />}
         <div>
-          <h2 className="text-xl">{result ? "As missões que sobraram" : "Missões secretas"}</h2>
+          {!bare && <h2 className="text-xl">{result ? "As missões que sobraram" : "Missões secretas"}</h2>}
           <p className="muted text-[15px]">{result ? "Agora todo mundo sabe quem estava tramando o quê." : "Cada um recebe uma missão para cumprir com a turma sem ninguém perceber. Vale a noite toda, no meio dos outros jogos."}</p>
         </div>
       </div>
@@ -75,7 +76,7 @@ export function Missions({ view, room }: { view: RoomView; room: Room }) {
   return (
     <>
       <button
-        className="fixed bottom-[calc(14px+env(safe-area-inset-bottom))] left-3 z-40 flex h-12 items-center gap-1.5 rounded-full bg-[var(--color-lilas)] pr-4 pl-2 font-bold text-[var(--color-tinta)] shadow-[0_4px_0_var(--color-lilas-d)] active:translate-y-0.5"
+        className="fixed bottom-[calc(14px+var(--dock,0px)+env(safe-area-inset-bottom))] left-3 z-40 flex h-12 items-center gap-1.5 rounded-full bg-[var(--color-lilas)] pr-4 pl-2 font-bold text-[var(--color-tinta)] shadow-[0_4px_0_var(--color-lilas-d)] active:translate-y-0.5"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
       >
