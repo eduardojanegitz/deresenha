@@ -15,7 +15,7 @@ export function TopBar() {
   const { muted, toggle } = useSound();
   const nav = [
     { href: "/jogos", label: "Jogos" },
-    { href: "/marca", label: "Marca" },
+    { href: "/sala", label: "Sala" },
   ];
   const back = () => {
     if (window.history.length > 1) router.back();

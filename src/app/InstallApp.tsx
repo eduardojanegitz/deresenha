@@ -157,7 +157,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 /** Um pedaço de tela inicial com o ícone do DeResenha entre outros apps. */
 function HomeScreen() {
   return (
-    <div aria-hidden="true" className="mx-auto h-[132px] w-[120px] rounded-t-[30px] border-[5px] border-b-0 border-[#062a20] bg-[#0a4f3c] px-3 pt-4 sm:mx-0">
+    <div aria-hidden="true" className="hidden h-[132px] w-[120px] rounded-t-[30px] border-[5px] border-b-0 border-[#062a20] bg-[#0a4f3c] px-3 pt-4 sm:block">
       <div className="grid grid-cols-3 gap-2">
         {[0, 1, 2, 3].map((i) => (
           <i key={i} className="block aspect-square rounded-[9px] bg-white/15" />

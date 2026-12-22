@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { GAMES, MODE_LABEL, type PlayMode } from "@/games/registry";
 import { IconPhone, IconPhones } from "@/ui/Icons";
@@ -16,6 +16,10 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 export function Library() {
   const [f, setF] = useState<Filter>("all");
+  // "Jogar num celular só", na página inicial, já chega com o filtro certo.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("num") === "celular") setF("shared");
+  }, []);
   const list = GAMES.filter((g) => f === "all" || (f === "ready" ? g.status === "ready" : g.modes.includes(f)));
   return (
     <>
@@ -26,7 +30,7 @@ export function Library() {
           </button>
         ))}
       </div>
-      {f === "room" && <p className="muted mt-3.5 text-[15px]">Cada um no seu celular é o Modo Sala. Por enquanto ele funciona no Jogo da Nota e no Infiltrado.</p>}
+      {f === "room" && <p className="muted mt-3.5 text-[15px]">Uma pessoa cria a sala e a turma entra pelo código, cada um no próprio celular.</p>}
       <ul className="mt-[18px] grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
         {list.map((g) => {
           const ready = g.status === "ready";

@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Piece } from "@/brand/Piece";
 import type { Accessory, PieceKind } from "@/engine/core";
 import { api, saveCreds } from "@/rooms/client";
-import { codeSchema } from "@/rooms/schema";
+import { ROOM_GAMES } from "@/rooms/room";
+import { CodeEntry } from "../CodeEntry";
 import { PiecePicker } from "./PiecePicker";
 
 /** Criar ou entrar numa sala: o caminho mais curto até o lobby. */
@@ -15,10 +16,8 @@ export function SalaHome() {
   const [nickname, setNickname] = useState("");
   const [piece, setPiece] = useState<PieceKind>("bolota");
   const [accessory, setAccessory] = useState<Accessory | null>(null);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [codeErr, setCodeErr] = useState<string | null>(null);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,54 +30,18 @@ export function SalaHome() {
     router.push(`/sala/${res.data.code}`);
   };
 
-  const join = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = codeSchema.safeParse(code);
-    if (!parsed.success) return setCodeErr(parsed.error.issues[0]?.message ?? "Código inválido.");
-    router.push(`/sala/${parsed.data}`);
-  };
-
   return (
     <div className="mx-auto grid max-w-[960px] gap-6 px-4 pt-2 pb-16 md:grid-cols-2">
       <div className="md:col-span-2">
         <h1>Cada um no seu celular</h1>
-        <p className="muted mt-2 max-w-[52ch]">Uma pessoa cria a sala e a turma entra pelo código, pelo link ou pelo QR Code. Sem cadastro. Dá para jogar 25 jogos assim, do Quiz Relâmpago ao Truco, com reações ao vivo e placar da noite.</p>
+        <p className="muted mt-2 max-w-[52ch]">Uma pessoa cria a sala e a turma entra pelo código, pelo link ou pelo QR Code. Sem cadastro. Dá para jogar {ROOM_GAMES.length} jogos assim, do Quiz Relâmpago ao Truco, com reações ao vivo e placar da noite.</p>
       </div>
 
-      <form onSubmit={join} className="card flex flex-col gap-4 rounded-[28px] p-5" noValidate>
-        <div className="flex items-center gap-3">
-          <Piece kind="bolota" mood="wow" size={48} />
-          <h2>Entrar numa sala</h2>
-        </div>
-        <label className="grid gap-2">
-          <span className="label">Código da sala</span>
-          <input
-            className="input num h-16 text-center text-[32px] tracking-[0.3em] uppercase"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase().slice(0, 4));
-              setCodeErr(null);
-            }}
-            inputMode="text"
-            autoCapitalize="characters"
-            autoComplete="off"
-            maxLength={4}
-            placeholder="ABCD"
-            aria-invalid={!!codeErr}
-            aria-describedby="code-err"
-          />
-        </label>
-        <p id="code-err" role="alert" className="text-[15px] font-semibold text-[var(--color-erro)] empty:hidden">
-          {codeErr}
-        </p>
-        <p className="muted text-[15px]">Peça o código de 4 letras para quem criou a sala, ou abra o link ou o QR Code que a pessoa mandou.</p>
-        {/* O botão fica no pé do cartão, alinhado com o "Criar sala" ao lado. */}
-        <button className="btn mt-auto" type="submit">
-          Entrar
-        </button>
-      </form>
+      <section data-tone="noite" className="grid self-start rounded-[28px] bg-[var(--color-noite-2)] px-5 py-7 text-[var(--fg)] shadow-[0_7px_0_var(--color-noite-3)]" aria-label="Entrar numa sala">
+        <CodeEntry />
+      </section>
 
-      <form onSubmit={create} className="card flex flex-col gap-4 rounded-[28px] p-5" noValidate>
+      <form id="criar" onSubmit={create} className="card scroll-mt-24 flex flex-col gap-4 rounded-[28px] p-5" noValidate>
         <div className="flex items-center gap-3">
           <Piece kind="tijolo" mood="happy" size={48} />
           <h2>Criar uma sala</h2>

@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Piece, PIECES } from "@/brand/Piece";
 import { PIECE_KINDS, type PieceKind } from "@/engine/core";
 import { useSound } from "@/ui/sound";
@@ -9,10 +9,10 @@ import { useSound } from "@/ui/sound";
 let landedThisSession = false;
 
 /**
- * A mesa de feltro com as cinco peças. Na primeira visita, elas pulam para a mesa logo
+ * A mesa de feltro (a mesma do lobby) com as peças sentadas na borda. Na primeira visita, elas pulam para a mesa logo
  * depois da assinatura. Tocar numa peça faz ela pular e falar.
  */
-export function GamePieceTable() {
+export function GamePieceTable({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion();
   const row = useRef<HTMLDivElement>(null);
   // A entrada é decidida só no navegador (o servidor sempre desenha as peças no lugar),
@@ -35,6 +35,11 @@ export function GamePieceTable() {
     };
   }, [reduce]);
   const [said, setSaid] = useState<{ k: PieceKind; n: number } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const id = window.setTimeout(() => setSaid(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [said]);
   const [hopping, setHopping] = useState<PieceKind | null>(null);
   const { play } = useSound();
   return (
@@ -58,28 +63,26 @@ export function GamePieceTable() {
             </button>
           ))}
         </div>
-        <div className="-mt-1.5 h-[22px] rounded-xl bg-[var(--color-feltro)] shadow-[0_5px_0_var(--color-feltro-d)]" />
-      </div>
-      <div className="font-display mt-4 min-h-[46px] text-lg leading-snug font-extrabold text-[var(--color-tinta)]" aria-live="polite">
-        <AnimatePresence mode="wait">
-          {said && (
-            <motion.span
-              key={said.n}
-              className="inline-block rounded-2xl bg-white px-3.5 py-2.5 shadow-[0_3px_0_var(--color-linha)]"
-              initial={{ opacity: 0, scale: 0.7, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              transition={{ type: "spring", stiffness: 500, damping: 22 }}
-            >
-              {PIECES[said.k].name}: {PIECES[said.k].line}
-            </motion.span>
-          )}
-          {!said && (
-            <motion.span key="hint" className="inline-block py-2.5 text-base font-semibold text-[var(--fg-2)]" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.5 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
-              Toque numa peça para ela falar.
-            </motion.span>
-          )}
-        </AnimatePresence>
+        <div data-tone="noite" className="-mt-1.5 rounded-[32px] bg-[var(--color-noite-2)] px-4 pt-7 pb-5 text-[var(--fg)] shadow-[0_7px_0_var(--color-noite-3)]">
+          {children}
+        </div>
+        {/* A fala aparece por cima, sem empurrar a página, e some sozinha. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 text-center" aria-live="polite">
+          <AnimatePresence mode="wait">
+            {said && (
+              <motion.span
+                key={said.n}
+                className="font-display inline-block rounded-2xl bg-white px-3.5 py-2.5 text-[17px] leading-snug font-extrabold text-[var(--color-tinta)] shadow-[0_4px_0_var(--color-linha),0_10px_30px_rgba(20,36,30,.18)]"
+                initial={{ opacity: 0, scale: 0.7, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                transition={{ type: "spring", stiffness: 500, damping: 22 }}
+              >
+                {PIECES[said.k].line}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );

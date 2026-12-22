@@ -25,14 +25,25 @@ export function loadCreds(code: string): Creds | null {
   } catch {}
   return null;
 }
+const LAST = "deresenha:ultima-sala";
+/** Código da última sala em que este aparelho entrou, para oferecer a volta na página inicial. */
+export function lastRoom(): string | null {
+  try {
+    return localStorage.getItem(LAST);
+  } catch {
+    return null;
+  }
+}
 export function saveCreds(code: string, c: Creds) {
   try {
+    localStorage.setItem(LAST, code);
     localStorage.setItem(key(code), JSON.stringify(c));
   } catch {}
 }
 export function clearCreds(code: string) {
   try {
     localStorage.removeItem(key(code));
+    if (lastRoom() === code) localStorage.removeItem(LAST);
   } catch {}
 }
 
