@@ -20,6 +20,7 @@ import { customGameFor, minPlayersFor, ROOM_GAMES, type RoomGame, type RoomMatch
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
+import { Missions, MissionsCard } from "./Missions";
 import { QuemRoom } from "./QuemRoom";
 import { NightCard, PenaltyCard, PenaltyToggle, Reactions } from "./RoomExtras";
 import { customThemeId, loadSets, validateSet, type CustomSet } from "@/custom/customSets";
@@ -113,6 +114,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       )}
       {view.status === "ended" && <PenaltyCard view={view} room={room} />}
       {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
+      <Missions view={view} room={room} />
       <Reactions view={view} room={room} />
     </div>
   );
@@ -360,6 +362,7 @@ function Lobby({ view, room }: { view: RoomView; room: Room }) {
       <TvCard code={view.code} />
       <PushCard code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       <NightCard view={view} room={room} gameName={GAME_NAME} />
+      <MissionsCard view={view} room={room} />
 
       <section className="grid gap-2.5" aria-label="Quem está na sala">
         <h2>

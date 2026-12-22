@@ -14,6 +14,7 @@ import type { TvView } from "@/rooms/room";
 import { useTv, useWakeLock } from "@/rooms/tvClient";
 import { useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { MissionTv } from "./MissionTv";
 import { ProvavelTv, QuizTv } from "./TvGames";
 import { TvPiece } from "./tvUi";
 import { useVirada, ViradaPill, ViradaTakeover } from "./ViradaTv";
@@ -61,6 +62,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
             <Stage view={view} serverNow={serverNow} />
           </div>
           <Floating view={view} />
+          <MissionTv view={view} />
           <ViradaTakeover v={virada} view={view} />
         </>
       )}

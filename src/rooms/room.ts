@@ -33,6 +33,7 @@ import {
   type QuemSalaState,
   type QuemSalaView,
 } from "@/engine/quem-sala";
+import { createMissions, finishMissions, reduceMissions, syncMissions, viewMissions, type MissionAction, type MissionsResult, type MissionsState, type MissionsView } from "@/engine/missoes";
 import { PENALTIES } from "@/content/sala";
 import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
@@ -90,6 +91,10 @@ export interface RoomState {
   penaltiesOff?: boolean;
   /** Pacotes da turma que quem comanda trouxe do celular dele (tema "meu-..."). */
   custom?: Record<string, RoomCustomSet>;
+  /** Missões secretas em andamento: valem por baixo de qualquer jogo, até alguém encerrar. */
+  missions?: MissionsState | null;
+  /** Resultado das últimas missões, até começarem outras. */
+  missionsResult?: MissionsResult | null;
   /** Nome que quem comanda deu à sala (opcional). */
   name?: string;
 }
@@ -203,6 +208,7 @@ export type RoomAction =
   /** Revanche direta: volta ao lobby e começa de novo, com a mesma turma e a mesma configuração. */
   | { type: "rematch" }
   | { type: "rename"; name: string }
+  | { type: "missions"; action: MissionAction }
   | { type: "close" }
   | { type: "game"; action: NotaRoomAction | InfiltradoRoomAction | QuizRoomAction | PrefereRoomAction | LimiteRoomAction | MentiraRoomAction | QuemRoomAction | ExtraAction };
 
@@ -270,7 +276,7 @@ export function roomCap(s: Pick<RoomState, "game" | "config">): number {
 }
 
 /** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
-export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number): RoomState {
+export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number, rng: Rng = Math.random): RoomState {
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   assertRule(s.status === "lobby", "started", "A partida já começou. Peça para quem comanda voltar ao lobby para você entrar.");
   const nick = normalizeNickname(p.nickname);
@@ -279,7 +285,14 @@ export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece:
   assertRule(activePlayers(s).length < cap, "full", `A sala está cheia (máximo de ${cap}).`);
   const same = activePlayers(s).find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
   assertRule(!same, "nickname-taken", `Já tem alguém chamado ${same?.nickname} na sala. Escolha outro apelido.`);
-  return { ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] };
+  return withMissions({ ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] }, rng);
+}
+
+/** Quem entrou ganha missão; quem foi removido perde a dele. */
+function withMissions(s: RoomState, rng: Rng): RoomState {
+  if (!s.missions) return s;
+  const missions = syncMissions(s.missions, activePlayers(s).map((p) => p.id), s.players.map((p) => p.id), rng);
+  return missions === s.missions ? s : { ...s, missions };
 }
 
 const matchPlayerIds = (s: RoomState) => s.match?.state.players.map((p) => p.id) ?? [];
@@ -677,6 +690,31 @@ function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
   return infiltradoAuto(s, s.match.state as InfiltradoState, ctx);
 }
 
+/* ---------- missões secretas ---------- */
+
+function applyMissions(s: RoomState, actorId: string, a: MissionAction, ctx: RoomCtx): RoomState {
+  const active = activePlayers(s).map((p) => p.id);
+  if (a.type === "start") {
+    requireHost(s, actorId);
+    assertRule(!s.missions, "running", "As missões já estão valendo.");
+    return { ...s, missions: createMissions(active, ctx.rng), missionsResult: null };
+  }
+  assertRule(s.missions, "off", "As missões não estão valendo.");
+  if (a.type === "stop") {
+    requireHost(s, actorId);
+    const missionsResult = finishMissions(s.missions, ctx.now);
+    // O pódio das missões também vale medalha no placar da noite.
+    const night: RoomNight = { scores: { ...(s.night?.scores ?? {}) }, matches: s.night?.matches ?? [] };
+    const places = [...new Set(Object.values(missionsResult.scores))].filter((v) => v > 0).sort((x, y) => y - x);
+    for (const p of s.players) {
+      const medal = NIGHT_MEDALS[places.indexOf(missionsResult.scores[p.id] ?? 0)] ?? 0;
+      if (medal) night.scores[p.id] = (night.scores[p.id] ?? 0) + medal;
+    }
+    return { ...s, missions: null, missionsResult, night };
+  }
+  return { ...s, missions: reduceMissions(s.missions, actorId, a, active, ctx.now, ctx.rng) };
+}
+
 /* ---------- fim de partida: placar da noite e prenda ---------- */
 
 /** Pontos da partida que acabou, quando o jogo tem placar (Telefone sem fio, por exemplo, não tem). */
@@ -714,7 +752,7 @@ function finishMatch(s: RoomState, ctx: RoomCtx): RoomState {
 }
 
 export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
-  const next = reduceRoomInner(raw, actorId, a, ctx);
+  const next = withMissions(reduceRoomInner(raw, actorId, a, ctx), ctx.rng);
   // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
   if (raw.status !== "ended" && next.status === "ended") return finishMatch(next, ctx);
   return next;
@@ -899,6 +937,9 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
       return reduceRoomInner(lobby, actorId, { type: "start" }, base);
     }
 
+    case "missions":
+      return applyMissions(s, actorId, a.action, ctx);
+
     case "rename": {
       requireHost(s, actorId);
       const name = normalizeNickname(a.name).slice(0, 32);
@@ -952,6 +993,9 @@ export interface RoomView {
   penalty: { playerId: string; text: string; n: number } | null;
   penaltiesOn: boolean;
   customThemes: { id: string; name: string; game: CustomGame }[];
+  /** Missões secretas do ponto de vista de quem pede: só a própria missão. */
+  missions: MissionsView | null;
+  missionsResult: MissionsResult | null;
   name: string | null;
   /** Máximo de pessoas na sala para o jogo escolhido. */
   cap: number;
@@ -996,6 +1040,8 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     penalty: s.status === "ended" ? (s.penalty ?? null) : null,
     penaltiesOn: !s.penaltiesOff,
     customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
+    missions: s.missions ? viewMissions(s.missions, viewerId) : null,
+    missionsResult: s.missionsResult ?? null,
     name: s.name ?? null,
     cap: roomCap(s),
   };

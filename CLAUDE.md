@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 264 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 275 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -70,6 +70,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   acontece nos celulares" e o pódio no fim. Jogo novo na TV: conferir a view, pôr em `TV_GAMES`, tela em
   `src/app/tv/[code]/TvGames.tsx` e um caso no `Stage` do `TvScreen.tsx`. Medidas em `em` (a letra base segue a tela).
   Virada do ano em `src/rooms/virada.ts` (relógio do aparelho); ensaiar com `/tv/CODIGO?virada=70`.
+- Missões secretas (`state.missions`): jogo por baixo dos outros, vale a noite toda. Motor `src/engine/missoes.ts`,
+  72 missões em `src/content/missoes.ts`, telas em `Missions.tsx` (cartão do lobby, botão fixo, folha e aviso) e
+  `MissionTv.tsx` (plantão no telão). Cumprir +3 (a maioria anula em até 3 min), descobrir +2, acusar errado −1.
+  As 4 opções da acusação só saem do servidor depois de "Quero acusar". Encerrar revela tudo e dá medalhas da noite.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

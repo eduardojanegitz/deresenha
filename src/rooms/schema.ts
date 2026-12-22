@@ -69,6 +69,17 @@ const quemAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("finish") }),
 ]);
 
+const missionN = z.number().int().min(1).max(1e6);
+const missionAction = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("stop") }),
+  z.object({ type: z.literal("claim"), n: missionN }),
+  z.object({ type: z.literal("swap"), n: missionN }),
+  z.object({ type: z.literal("open"), targetId: z.string().uuid(), n: missionN }),
+  z.object({ type: z.literal("accuse"), targetId: z.string().uuid(), n: missionN, choice: z.number().int().min(0).max(3) }),
+  z.object({ type: z.literal("contest"), n: missionN }),
+]);
+
 export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set-game"), game: z.enum(["nota", "infiltrado", "quiz", "voce-prefere", "limite", "mentira", "quem-sou-eu", ...EXTRA_GAMES] as [string, ...string[]]) }),
   z.object({ type: z.literal("set-ready"), ready: z.boolean() }),
@@ -116,6 +127,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("time-up") }),
   z.object({ type: z.literal("back-to-lobby") }),
   z.object({ type: z.literal("rematch") }),
+  z.object({ type: z.literal("missions"), action: missionAction }),
   z.object({ type: z.literal("rename"), name: z.string().max(40) }),
   z.object({ type: z.literal("close") }),
   z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction, extraActionSchema]) }),
