@@ -75,8 +75,28 @@ let cache: { at: number; bundle: ContentBundle } | null = null;
 
 const fallback = (): ContentBundle => ({ themes: THEMES, challenges: CHALLENGES.filter((c) => c.status === "published"), settings: {}, source: "fallback" });
 
-export async function loadContent(): Promise<ContentBundle> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.bundle;
+let loading: Promise<ContentBundle> | null = null;
+
+/**
+ * Criar uma sala precisa do conteúdo de sete jogos ao mesmo tempo. Com o cache vencido, todos
+ * esperam a mesma busca, em vez de cada um pedir a biblioteca inteira ao banco.
+ */
+export function loadContent(): Promise<ContentBundle> {
+  if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.bundle);
+  if (loading) return loading;
+  const mine: Promise<ContentBundle> = fetchContent().then((bundle) => {
+    // Se o painel salvou algo no meio da busca, este resultado já nasceu velho: não vai para o cache.
+    if (loading === mine) {
+      loading = null;
+      if (bundle.source === "db") cache = { at: Date.now(), bundle };
+    }
+    return bundle;
+  });
+  loading = mine;
+  return mine;
+}
+
+async function fetchContent(): Promise<ContentBundle> {
   try {
     const [themes, rows, settings] = await Promise.all([
       db()`select id, label from themes where active order by label` as unknown as Promise<Theme[]>,
@@ -86,14 +106,12 @@ export async function loadContent(): Promise<ContentBundle> {
       db()`select game, enabled, default_rounds from game_settings` as unknown as Promise<{ game: GameId; enabled: boolean; default_rounds: number }[]>,
     ]);
     if (rows.length === 0) return fallback(); // banco vazio (sem seed): usa o embutido
-    const bundle: ContentBundle = {
+    return {
       themes: featuredFirst(themes),
       challenges: rows.map(rowToChallenge).filter((c): c is Challenge => c !== null),
       settings: Object.fromEntries(settings.map((s) => [s.game, { enabled: s.enabled, defaultRounds: s.default_rounds }])),
       source: "db",
     };
-    cache = { at: Date.now(), bundle };
-    return bundle;
   } catch (e) {
     console.error("[conteúdo] usando conteúdo embutido:", e instanceof Error ? e.message : e);
     return fallback();
@@ -103,6 +121,7 @@ export async function loadContent(): Promise<ContentBundle> {
 /** Chamado pelo painel depois de salvar, para as mudanças valerem na hora nesta instância. */
 export function invalidateContent() {
   cache = null;
+  loading = null;
 }
 
 export async function contentFor<G extends GameId>(game: G) {
