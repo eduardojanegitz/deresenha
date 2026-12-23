@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 320 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 324 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -34,7 +34,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Next.js 15 (App Router) + React 19 + TypeScript estrito + Tailwind v4 + Motion + zod + vitest.
 - `src/engine/*`: motores puros `create/reduce/viewFor` de cada jogo (testáveis sem tela).
 - Telas dos jogos extras: `ExtraRooms.tsx` (registro `EXTRA_UI` com nome, peça, rodadas, tempo e rótulos),
-  `DrawRooms.tsx`, `MoreRooms.tsx` (Stop, Quem disse isso?, Dicionário maluco, Termômetro) e
+  `DrawRooms.tsx`, `StopRoom.tsx` (Stop), `MoreRooms.tsx` (Quem disse isso?, Dicionário maluco, Termômetro) e
   `FestaRooms.tsx` (Emoji Charada, Bomba-relógio, Fake ou fato, Concordo ou discordo) e `JogosRooms.tsx`
   (Pensou igual, Palavra proibida, Verdade ou desafio). `defaultThemes` no `ExtraDef` escolhe os temas
   que já vêm marcados (o "Ousado" do Verdade ou desafio começa desligado). O Truco tem tela própria (no computador, a partir de 1024 px, a mesa fica grande à esquerda e placar, mão e botões à direita),
@@ -122,7 +122,8 @@ Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute fin
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,
 671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera, Bingo da Bola, Grade da Bola e Duelo de guitarra (estes três também sozinho).
 Só sala: Respostas Sem Perguntas (frase tarjada; revelar palavras e adivinhar a PERGUNTA; menos palavras = mais pontos; modos Clássico, Caos e Relâmpago), Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
-Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha, com STOP e 3 s de tolerância, "não vale" pela maioria),
+Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha: sorteio da letra, STOP só com tudo preenchido na letra certa e 3 s de tolerância, conferência de uma categoria por
+vez com "Não vale" pela maioria e "Conferi" de cada um, placar entre letras; categorias sorteadas, escolhidas ou inventadas, em `config.fields` separadas por `|`),
 Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez),
 Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora secreta de 20 a 45 s; o prazo
 não toca tique-taque), Fake ou fato (o tema é só o assunto, para não entregar a resposta), Concordo ou discordo

@@ -3,53 +3,94 @@ import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS
 import { seeded, type Player } from "./core";
 import { createDicionario, reduceDicionario, viewDicionarioFor } from "./dicionario";
 import { createQuemDisse, reduceQuemDisse, viewQuemDisseFor } from "./quemdisse";
-import { createStop, normalizeAnswer, reduceStop, stopOpen, STOP_GRACE_MS, viewStopFor } from "./stop";
+import { EXTRA, type ExtraState } from "@/rooms/extra";
+import { createStop, normalizeAnswer, parseFields, reduceStop, startsWith, STOP_CHECK_MS, STOP_DRAW_MS, stopOpen, STOP_GRACE_MS, viewStopFor } from "./stop";
 import { createTermometro, reduceTermometro, viewTermometroFor } from "./termometro";
 
 const players: Player[] = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), piece: "bolota" }));
 
 describe("Stop", () => {
-  const start = () => createStop({ rounds: 2, seconds: 0 }, players.slice(0, 3), STOP_CATEGORIES, seeded(1), 0);
-
-  it("pontua 10 para resposta só sua, 5 repetida e 0 para letra errada ou anulada", () => {
+  const cfg = (rounds: number, seconds = 0) => ({ rounds, seconds, letters: "comuns" as const });
+  const T = STOP_DRAW_MS;
+  const start = () => createStop(cfg(2), players.slice(0, 3), STOP_CATEGORIES, seeded(1), 0);
+  const filled = () => {
     let s = start();
     const L = s.letter;
-    const fill = (first: string) => s.categories.map(() => `${L}${first}`);
-    s = reduceStop(s, { type: "write", playerId: "a", answers: fill("aaa"), now: 1 }, seeded(2));
-    s = reduceStop(s, { type: "write", playerId: "b", answers: [`${L}aaa`, ...s.categories.slice(1).map(() => `${L}bbb`)], now: 1 }, seeded(2));
-    s = reduceStop(s, { type: "write", playerId: "c", answers: ["Zzz", `${L}ccc`], now: 1 }, seeded(2));
-    s = reduceStop(s, { type: "stop", playerId: "a", now: 10 }, seeded(2));
+    s = reduceStop(s, { type: "write", playerId: "a", answers: s.categories.map(() => `${L}aaa`), now: T }, seeded(2));
+    s = reduceStop(s, { type: "write", playerId: "b", answers: [`${L}aaa`, ...s.categories.slice(1).map(() => `${L}bbb`)], now: T }, seeded(2));
+    return reduceStop(s, { type: "write", playerId: "c", answers: ["Zzz", `${L}ccc`], now: T }, seeded(2));
+  };
+
+  it("confere uma categoria por vez, pontua 10, 5 ou 0 e a maioria anula", () => {
+    let s = reduceStop(filled(), { type: "stop", playerId: "a", now: T + 10 }, seeded(2));
+    const L = s.letter;
     // Nos segundos de tolerância ainda dá para mandar; depois, não.
-    expect(stopOpen(s, 10 + STOP_GRACE_MS)).toBe(true);
-    expect(() => reduceStop(s, { type: "write", playerId: "c", answers: [], now: 11 + STOP_GRACE_MS }, seeded(2))).toThrow();
-    s = reduceStop(s, { type: "time-up", now: 11 + STOP_GRACE_MS }, seeded(2));
-    expect(s.phase).toBe("check");
-    const v = viewStopFor(s, "a");
-    expect(v.points.a![0]).toBe(5); // igual à do B
-    expect(v.points.b![0]).toBe(5);
-    expect(v.points.c![0]).toBe(0); // não começa com a letra
-    expect(v.points.c![1]).toBe(10);
-    expect(v.points.a![1]).toBe(10);
-    // Um "não vale" sozinho não anula; a maioria dos outros (A e B) anula.
+    expect(stopOpen(s, T + 10 + STOP_GRACE_MS)).toBe(true);
+    expect(() => reduceStop(s, { type: "write", playerId: "c", answers: [], now: T + 11 + STOP_GRACE_MS }, seeded(2))).toThrow();
+    s = reduceStop(s, { type: "time-up", now: 9000 }, seeded(2));
+    expect([s.phase, s.field, s.until]).toEqual(["check", 0, 9000 + STOP_CHECK_MS]);
+    let v = viewStopFor(s, "a");
+    expect([v.points.a, v.points.b, v.points.c]).toEqual([[5], [5], [0]]);
+    // A categoria seguinte ainda é segredo e não pode ser anulada antes da hora.
+    expect(v.answers.c).toEqual(["Zzz"]);
+    expect(() => reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1 }, seeded(2))).toThrow();
+    s = reduceStop(s, { type: "next", now: 9100 }, seeded(2));
     s = reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1 }, seeded(2));
     expect(viewStopFor(s, "a").points.c![1]).toBe(10);
     s = reduceStop(s, { type: "mark", playerId: "b", targetId: "c", field: 1 }, seeded(2));
-    expect(viewStopFor(s, "a").points.c![1]).toBe(0);
-    s = reduceStop(s, { type: "next", now: 20 }, seeded(2));
-    expect(s.round).toBe(2);
+    v = viewStopFor(s, "a");
+    expect([v.points.a![1], v.points.c![1]]).toEqual([10, 0]);
+    while (s.phase === "check") s = reduceStop(s, { type: "next", now: 9200 }, seeded(2));
+    expect(s.phase).toBe("score");
+    expect(s.scores).toEqual({ a: 55, b: 55, c: 0 });
+    expect([s.stops.a, s.uniques.a]).toEqual([1, 5]);
+    s = reduceStop(s, { type: "next", now: 9300 }, seeded(2));
+    expect([s.phase, s.round]).toEqual(["write", 2]);
     expect(s.letter).not.toBe(L);
   });
 
-  it("só pede STOP quem preencheu tudo, e o fim do tempo abre a tolerância", () => {
-    let s = createStop({ rounds: 1, seconds: 60 }, players.slice(0, 2), STOP_CATEGORIES, seeded(3), 0);
-    expect(() => reduceStop(s, { type: "stop", playerId: "a", now: 5 }, seeded(4))).toThrow();
-    expect(s.deadline).toBe(60000);
-    s = reduceStop(s, { type: "time-up", now: 60000 }, seeded(4));
-    expect(s.stopAt).toBe(60000);
-    s = reduceStop(s, { type: "time-up", now: 63001 }, seeded(4));
-    expect(s.phase).toBe("check");
-    s = reduceStop(s, { type: "next", now: 70000 }, seeded(4));
+  it("confirmação de uma categoria que já passou não conta para a seguinte", () => {
+    let s = reduceStop(filled(), { type: "close", now: 5000 }, seeded(2));
+    s = reduceStop(s, { type: "ready", playerId: "a", field: 0, now: 5001 }, seeded(2));
+    expect(s.ready).toEqual(["a"]);
+    s = reduceStop(s, { type: "next", now: 5002 }, seeded(2));
+    s = reduceStop(s, { type: "ready", playerId: "b", field: 0, now: 5003 }, seeded(2));
+    expect([s.field, s.ready]).toEqual([1, []]);
+  });
+
+  it("só pede STOP quem preencheu tudo com a letra certa e depois do sorteio", () => {
+    const s = filled();
+    expect(() => reduceStop(s, { type: "stop", playerId: "c", now: T }, seeded(4))).toThrow();
+    expect(() => reduceStop(s, { type: "stop", playerId: "a", now: T - 1 }, seeded(4))).toThrow("Espere");
+    expect(startsWith("  Água", "A")).toBe(true);
+    expect(startsWith("", "A")).toBe(false);
+  });
+
+  it("o tempo começa depois do sorteio, abre a tolerância e, sem respostas, pula a conferência", () => {
+    let s = createStop(cfg(1, 60), players.slice(0, 2), STOP_CATEGORIES, seeded(3), 0);
+    expect(s.deadline).toBe(60000 + T);
+    s = reduceStop(s, { type: "time-up", now: 64000 }, seeded(4));
+    expect([s.phase, s.stopAt]).toEqual(["write", 64000]);
+    s = reduceStop(s, { type: "time-up", now: 67001 }, seeded(4));
+    expect(s.phase).toBe("score");
+    s = reduceStop(s, { type: "time-up", now: 90000 }, seeded(4));
     expect(s.phase).toBe("end");
+  });
+
+  it("na sala, passa de categoria quando todo mundo conectado confirma", () => {
+    const def = EXTRA.stop;
+    const ctx = (online: string[]) => ({ rng: seeded(1), now: 5000, actorId: "a", isHost: true, absent: new Set<string>(), themes: [], custom: [], online: new Set(online), seen: [] });
+    let s = reduceStop(filled(), { type: "close", now: 5000 }, seeded(2)) as ExtraState;
+    s = def.act(s, { type: "ready", field: 0 }, ctx(["a", "b"]));
+    expect(def.auto(s, ctx(["a", "b"]))).toBe(s);
+    expect(def.auto(s, ctx(["a"]))).toMatchObject({ phase: "check", field: 1, ready: [] });
+    expect(() => def.config({ ...def.defaults, fields: "Nome|Cor" })).toThrow("categorias");
+  });
+
+  it("usa as categorias da turma, na ordem dela e sem repetidas", () => {
+    const fields = parseFields(" Nome | nome||Apelido do  Beto|Animal|Cor ");
+    expect(fields).toEqual(["Nome", "Apelido do Beto", "Animal", "Cor"]);
+    expect(createStop(cfg(1), players, STOP_CATEGORIES, seeded(1), 0, fields).categories).toEqual(fields);
   });
 
   it("compara respostas sem acento nem maiúscula", () => {

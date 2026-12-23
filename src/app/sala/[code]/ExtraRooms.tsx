@@ -21,7 +21,8 @@ import { TrucoRoom } from "./TrucoRoom";
 import { DigitaRoom, GuitarraRoom } from "./RitmoRooms";
 import { DjBattleRoom } from "./DjRooms";
 import { BingoRoom, GradeRoom } from "./BolaRooms";
-import { DicionarioRoom, QuemDisseRoom, StopRoom, TermometroRoom } from "./MoreRooms";
+import { DicionarioRoom, QuemDisseRoom, TermometroRoom } from "./MoreRooms";
+import { StopRoom } from "./StopRoom";
 import { RespostasRoom } from "./RespostasRoom";
 import type { Room } from "./RoomScreen";
 
@@ -107,9 +108,25 @@ export const EXTRA_UI: Record<
     min: 2,
     max: 12,
     noThemes: true,
-    seconds: [0, 60, 90, 120],
+    seconds: [60, 90, 120, 0],
     secondsLabel: "Tempo por letra",
-    summary: (c) => `${c.rounds} letras, ${c.seconds ? `${c.seconds} s por letra` : "sem tempo, vale o STOP"}`,
+    options: [
+      {
+        key: "letters",
+        label: "Letras",
+        values: [
+          { value: "comuns", label: "Só as boas de jogar" },
+          { value: "todas", label: "Todas, até K, W e Y" },
+        ],
+      },
+    ],
+    presets: [
+      { label: "Rapidinha", hint: "3 letras, 60 s cada", config: { rounds: 3, seconds: 60, letters: "comuns" } },
+      { label: "Clássica", hint: "5 letras, 90 s cada", config: { rounds: 5, seconds: 90, letters: "comuns" } },
+      { label: "Raiz", hint: "5 letras, só o STOP acaba", config: { rounds: 5, seconds: 0, letters: "comuns" } },
+      { label: "Pra quem manja", hint: "8 letras, até as difíceis", config: { rounds: 8, seconds: 60, letters: "todas" } },
+    ],
+    summary: (c) => `${c.rounds} letras, ${c.seconds ? `${c.seconds} s por letra` : "sem tempo, vale o STOP"}, ${c.fields ? `${String(c.fields).split("|").length} categorias da turma` : "6 categorias sorteadas"}`,
   },
   "quem-disse": { name: "Quem disse isso?", piece: "pino", roundsLabel: "Perguntas", min: 2, max: 12, summary: (c) => `${c.rounds} perguntas, acerte quem escreveu cada resposta` },
   dicionario: { name: "Dicionário maluco", piece: "tijolo", roundsLabel: "Palavras", min: 2, max: 15, noThemes: true, summary: (c) => `${c.rounds} palavras difíceis, invente e engane a turma` },

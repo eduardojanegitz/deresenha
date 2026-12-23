@@ -26,7 +26,7 @@ import { createEmoji, DEFAULT_EMOJI_CONFIG, EMOJI_MIN, EMOJI_SECONDS, reduceEmoj
 import { createFakeFato, DEFAULT_FAKEFATO_CONFIG, FAKEFATO_MIN, reduceFakeFato, viewFakeFatoFor, type FakeFatoState } from "@/engine/fakefato";
 import { createDicionario, DEFAULT_DICIONARIO_CONFIG, DICIONARIO_MIN, reduceDicionario, viewDicionarioFor, type DicionarioState } from "@/engine/dicionario";
 import { createQuemDisse, DEFAULT_QUEM_DISSE_CONFIG, guessedAll, QUEM_DISSE_MIN, reduceQuemDisse, viewQuemDisseFor, type QuemDisseState } from "@/engine/quemdisse";
-import { createStop, DEFAULT_STOP_CONFIG, reduceStop, STOP_GRACE_MS, STOP_MIN, STOP_SECONDS, viewStopFor, type StopState } from "@/engine/stop";
+import { createStop, DEFAULT_STOP_CONFIG, parseFields, reduceStop, STOP_FIELDS_MAX, STOP_FIELDS_MIN, STOP_GRACE_MS, STOP_MIN, STOP_SECONDS, viewStopFor, type StopState } from "@/engine/stop";
 import { createTermometro, DEFAULT_TERMOMETRO_CONFIG, reduceTermometro, TERMOMETRO_MIN, viewTermometroFor, type TermometroState } from "@/engine/termometro";
 import { createSexo, DEFAULT_SEXO_CONFIG, reduceSexo, SEXO_MIN, viewSexoFor, type SexoState } from "@/engine/sexo";
 import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTelefoneFor, type TelefoneState } from "@/engine/telefone";
@@ -319,19 +319,22 @@ const sexo: ExtraDef<SexoState> = {
 
 const stop: ExtraDef<StopState> = {
   min: STOP_MIN,
-  defaults: { ...DEFAULT_STOP_CONFIG },
+  // `fields`: categorias escolhidas pela turma, separadas por "|". Vazio = o app sorteia.
+  defaults: { ...DEFAULT_STOP_CONFIG, fields: "" },
   config(c) {
     const rounds = c.rounds;
     const seconds = c.seconds;
     assertRule(typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 2 && rounds <= 12, "rounds", "Escolha de 2 a 12 letras.");
     assertRule(typeof seconds === "number" && STOP_SECONDS.includes(seconds), "seconds", "Tempo por letra inválido.");
-    return { rounds, seconds };
+    const fields = parseFields(String(c.fields ?? ""));
+    assertRule(fields.length === 0 || (fields.length >= STOP_FIELDS_MIN && fields.length <= STOP_FIELDS_MAX), "fields", `Escolha de ${STOP_FIELDS_MIN} a ${STOP_FIELDS_MAX} categorias.`);
+    return { rounds, seconds, letters: c.letters === "todas" ? "todas" : "comuns", fields: fields.join("|") };
   },
   themes: [],
-  create: (c, players, ctx) => createStop({ rounds: Number(c.rounds), seconds: Number(c.seconds) }, players, STOP_CATEGORIES, ctx.rng, ctx.now),
+  create: (c, players, ctx) => createStop({ rounds: Number(c.rounds), seconds: Number(c.seconds), letters: c.letters === "todas" ? "todas" : "comuns" }, players, STOP_CATEGORIES, ctx.rng, ctx.now, parseFields(String(c.fields ?? ""))),
   act(s, raw, ctx) {
     const a = parse(
-      z.object({ type: z.enum(["write", "stop", "mark", "close", "next"]), answers: z.array(z.string().max(80)).max(12).optional(), targetId: z.string().max(64).optional(), field: z.number().int().min(0).max(11).optional() }),
+      z.object({ type: z.enum(["write", "stop", "mark", "ready", "close", "next"]), answers: z.array(z.string().max(80)).max(12).optional(), targetId: z.string().max(64).optional(), field: z.number().int().min(0).max(11).optional() }),
       raw,
     );
     switch (a.type) {
@@ -341,18 +344,25 @@ const stop: ExtraDef<StopState> = {
         return reduceStop(s, { type: "stop", playerId: ctx.actorId, now: ctx.now }, ctx.rng);
       case "mark":
         return reduceStop(s, { type: "mark", playerId: ctx.actorId, targetId: a.targetId ?? "", field: a.field ?? -1 }, ctx.rng);
+      case "ready":
+        return reduceStop(s, { type: "ready", playerId: ctx.actorId, field: a.field ?? -1, now: ctx.now }, ctx.rng);
       case "close":
         hostOnly(ctx);
-        return reduceStop(s, { type: "close" }, ctx.rng);
+        return reduceStop(s, { type: "close", now: ctx.now }, ctx.rng);
       case "next":
         hostOnly(ctx);
         return reduceStop(s, { type: "next", now: ctx.now }, ctx.rng);
     }
   },
-  auto: (s) => s,
+  auto(s, ctx) {
+    // Todo mundo que está por perto confirmou: próxima categoria sem esperar o relógio.
+    if (s.phase !== "check" || !s.ready?.length) return s;
+    const waiting = s.players.some((p) => !s.ready.includes(p.id) && !ctx.absent.has(p.id) && ctx.online.has(p.id));
+    return waiting ? s : reduceStop(s, { type: "next", now: ctx.now }, ctx.rng);
+  },
   view: (s, viewer) => viewStopFor(s, viewer),
   ended: (s) => s.phase === "end",
-  deadline: (s) => (s.phase !== "write" ? null : s.stopAt !== null ? s.stopAt + STOP_GRACE_MS : s.deadline),
+  deadline: (s) => (s.phase !== "write" ? (s.until ?? null) : s.stopAt !== null ? s.stopAt + STOP_GRACE_MS : s.deadline),
   timeUp: (s, ctx) => reduceStop(s, { type: "time-up", now: ctx.now }, ctx.rng),
   highlight(s) {
     const top = topOf(s.scores);

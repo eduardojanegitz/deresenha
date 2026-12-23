@@ -114,7 +114,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
     limite: z.object({ rounds: z.number().int().min(1).max(20) }).partial().optional(),
     mentira: z.object({ turns: z.number().int().min(1).max(3) }).partial().optional(),
     quem: z.object({ source: z.enum(["amigos", "app"]) }).partial().optional(),
-    extra: z.record(z.string().max(30), z.union([z.number(), z.boolean(), z.string().max(30)])).optional(),
+    extra: z.record(z.string().max(30), z.union([z.number(), z.boolean(), z.string().max(400)])).optional(),
     themes: z.array(z.string().max(40)).max(30).optional(),
   }),
   z.object({ type: z.literal("start") }),

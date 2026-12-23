@@ -1,20 +1,18 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { Player } from "@/engine/core";
 import type { DicionarioView } from "@/engine/dicionario";
 import type { QuemDisseView } from "@/engine/quemdisse";
-import { stopCancelled, type StopView } from "@/engine/stop";
 import { termometroPoints, type TermometroView } from "@/engine/termometro";
 import { NumberPad, Podium, Progress, Scoreboard, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { EndButtons, HostNext, Shell, Status, useCommon, type Common } from "./ExtraRooms";
-import { DeadlineRing, useDeadline } from "./RoomScreen";
 
-/* Telas de Stop, Quem disse isso?, Dicionário maluco e Termômetro (motores em src/engine). */
+/* Telas de Quem disse isso?, Dicionário maluco e Termômetro (motores em src/engine). */
 
 const finder = (players: Player[]) => (id: string) => players.find((p) => p.id === id) ?? ({ id, name: "?", piece: "bolota" } as Player);
 const entriesOf = (players: Player[], scores: Record<string, number>) => players.map((p) => ({ id: p.id, name: p.name, piece: p.piece, score: scores[p.id] ?? 0 }));
@@ -57,197 +55,6 @@ export function WriteBox({ mine, label, placeholder, max, onSend, pending }: { m
         Mandar
       </button>
     </form>
-  );
-}
-
-/* ---------- Stop ---------- */
-
-export function StopRoom({ view, room }: Common) {
-  const s = view.match!.state as StopView;
-  const { amHost, offline, game } = useCommon({ view, room });
-  const { play } = useSound();
-  const reduce = useReducedMotion();
-  const left = useDeadline(view, room);
-  const P = finder(s.players);
-  const [answers, setAnswers] = useState<string[]>(() => s.myAnswers ?? s.categories.map(() => ""));
-  const latest = useRef(answers);
-  const timer = useRef<number | null>(null);
-  useTone(s.phase === "check" ? "noite" : null);
-
-  // Salva sozinho enquanto a pessoa escreve, para o STOP dos outros não pegar nada pela metade.
-  const save = (next: string[]) => {
-    latest.current = next;
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void game({ type: "write", answers: latest.current }, true), 500);
-  };
-  const flush = () => {
-    if (timer.current) window.clearTimeout(timer.current);
-    return game({ type: "write", answers: latest.current }, true);
-  };
-  // Alguém pediu STOP: manda na hora o que tiver escrito.
-  useEffect(() => {
-    if (s.phase === "write" && s.stopAt !== null) {
-      void flush();
-      play("tick");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.stopAt]);
-
-  const letterBadge = (
-    <motion.div
-      initial={reduce ? false : { scale: 0.3, rotate: -20 }}
-      animate={{ scale: 1, rotate: -4 }}
-      transition={{ type: "spring", stiffness: 300, damping: 14 }}
-      className="justify-self-center grid size-[92px] place-items-center rounded-[26px] bg-[var(--color-menta)] text-[var(--color-tinta)] shadow-[0_6px_0_var(--color-menta-d)]"
-      aria-label={`Letra ${s.letter}`}
-    >
-      <span className="font-display text-[60px] leading-none font-black">{s.letter}</span>
-    </motion.div>
-  );
-
-  let body: React.ReactNode;
-  if (s.phase === "write") {
-    const stopped = s.stopAt !== null;
-    const full = answers.every((a) => a.trim());
-    body = (
-      <>
-        <Progress round={s.round} total={s.config.rounds} label="Letra" />
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-          <span />
-          {letterBadge}
-          <div className="justify-self-end">{left !== null && !stopped && <DeadlineRing left={left} total={s.config.seconds} />}</div>
-        </div>
-        {stopped && (
-          <motion.p initial={reduce ? false : { scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} role="alert" className="rounded-[18px] bg-[var(--color-erro)] px-4 py-3 text-center font-display text-[20px] font-black text-white">
-            {s.stoppedBy ? `${s.stoppedBy === view.me ? "Você" : P(s.stoppedBy).name} pediu STOP!` : "Acabou o tempo!"} {left ? `${left}…` : ""}
-          </motion.p>
-        )}
-        <div className="grid gap-2.5">
-          {s.categories.map((c, i) => (
-            <label key={c} className="grid gap-1">
-              <span className="text-[14px] font-bold">{c}</span>
-              <input
-                className="input"
-                value={answers[i] ?? ""}
-                maxLength={40}
-                size={1}
-                autoComplete="off"
-                autoCapitalize="words"
-                placeholder={`${s.letter}…`}
-                onChange={(e) => {
-                  const next = answers.map((a, j) => (j === i ? e.target.value : a));
-                  setAnswers(next);
-                  save(next);
-                }}
-              />
-            </label>
-          ))}
-        </div>
-        {!stopped && (
-          <button
-            className="btn"
-            style={full ? ({ "--c": "var(--color-erro)", "--cd": "#a8232a" } as React.CSSProperties) : undefined}
-            disabled={!full || room.pending}
-            onClick={() =>
-              void flush().then((ok) => {
-                if (ok) void game({ type: "stop" }).then((done) => done && play("win"));
-              })
-            }
-          >
-            {full ? "STOP!" : "Preencha tudo para pedir STOP"}
-          </button>
-        )}
-        <ul className="flex flex-wrap justify-center gap-2" aria-label="Quanto cada um já preencheu">
-          {s.players.map((p) => (
-            <li key={p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--line)] bg-[var(--card)] py-[3px] pr-3 pl-1 text-[14px] font-semibold ${offline.has(p.id) ? "opacity-50" : ""}`}>
-              <Piece kind={p.piece} accessory={p.accessory} size={24} />
-              {p.id === view.me ? "Você" : p.name}
-              <span className="num">
-                {s.filled[p.id] ?? 0}/{s.categories.length}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {amHost && (
-          <button className={linkBtn} onClick={() => game({ type: "close" })}>
-            Encerrar a letra agora e conferir
-          </button>
-        )}
-      </>
-    );
-  } else if (s.phase === "check") {
-    const totals = Object.fromEntries(s.players.map((p) => [p.id, (s.points[p.id] ?? []).reduce((x, y) => x + y, 0)]));
-    body = (
-      <>
-        <Progress round={s.round} total={s.config.rounds} label="Letra" />
-        {letterBadge}
-        <p className="text-center text-[15px] text-[var(--fg-2)]">Toque numa resposta dos outros que não vale. Se a maioria concordar, ela é anulada.</p>
-        {s.categories.map((c, f) => (
-          <section key={c} className="card grid gap-2 rounded-[22px] p-3.5">
-            <h2 className="text-[18px]">{c}</h2>
-            <ul className="grid gap-1.5">
-              {s.players.map((p) => {
-                const text = s.answers[p.id]?.[f] ?? "";
-                const pts = s.points[p.id]?.[f] ?? 0;
-                const marks = s.marks[`${p.id}:${f}`] ?? [];
-                const iMarked = marks.includes(view.me);
-                const cancelled = stopCancelled(s, p.id, f);
-                const canMark = p.id !== view.me && text.length > 0;
-                return (
-                  <li key={p.id}>
-                    <button
-                      disabled={!canMark || room.pending}
-                      aria-pressed={canMark ? iMarked : undefined}
-                      onClick={() => game({ type: "mark", targetId: p.id, field: f }, true)}
-                      className={`grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 rounded-[14px] border-2 px-2 py-1.5 text-left ${iMarked ? "border-[var(--color-erro)]" : "border-transparent"} ${canMark ? "active:scale-[.98]" : ""}`}
-                    >
-                      <Piece kind={p.piece} accessory={p.accessory} size={26} />
-                      <span className="min-w-0">
-                        <span className={`block truncate font-semibold ${cancelled ? "line-through opacity-55" : ""} ${text ? "" : "text-[var(--fg-2)] italic"}`}>{text || "em branco"}</span>
-                        <span className="block text-[12.5px] text-[var(--fg-2)]">
-                          {p.id === view.me ? "você" : p.name}
-                          {marks.length > 0 && ` · ${marks.length} ${marks.length === 1 ? "voto" : "votos"} para anular`}
-                        </span>
-                      </span>
-                      <span className={`num rounded-full px-2.5 py-0.5 text-[15px] ${pts === 10 ? "bg-[var(--color-menta)] text-[var(--color-tinta)]" : pts === 5 ? "bg-[var(--color-gema)] text-[var(--color-tinta)]" : "text-[var(--fg-2)]"}`}>{pts}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-        <div className="card grid gap-1.5 rounded-[22px] p-4">
-          <b>Pontos desta letra</b>
-          {[...s.players]
-            .sort((a, b) => (totals[b.id] ?? 0) - (totals[a.id] ?? 0))
-            .map((p) => (
-              <span key={p.id} className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Piece kind={p.piece} accessory={p.accessory} size={24} />
-                  {p.id === view.me ? "Você" : p.name}
-                </span>
-                <span className="num">+{totals[p.id] ?? 0}</span>
-              </span>
-            ))}
-        </div>
-        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
-      </>
-    );
-  } else {
-    body = (
-      <>
-        <h1 className="text-center">Mais rápido no gatilho</h1>
-        <Podium entries={entriesOf(s.players, s.scores)} />
-        <Scoreboard players={s.players} scores={s.scores} unit="pts" afterPodium />
-        <EndButtons view={view} room={room} />
-      </>
-    );
-  }
-  return (
-    <Shell view={view} room={room} phaseKey={`${s.round}-${s.phase}`}>
-      {body}
-    </Shell>
   );
 }
 

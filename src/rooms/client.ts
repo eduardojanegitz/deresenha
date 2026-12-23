@@ -63,6 +63,9 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   }
 }
 
+/** A sala acabou ou não existe, dito pelo nosso servidor. Um 404 sem código (ex.: publicação em andamento) é só um tropeço. */
+export const roomGone = (e: { status: number; code: string }) => (e.status === 404 || e.status === 410) && e.code !== "http";
+
 export type Connection = "connecting" | "ok" | "reconnecting";
 
 export function useRoom(code: string) {
@@ -100,9 +103,9 @@ export function useRoom(code: string) {
         setCreds(null);
         setView(null);
         version.current = null;
-      } else if (e.status === 404 || e.status === 410) {
+      } else if (roomGone(e)) {
         setFatal({ code: e.code, message: e.message });
-      } else if (e.status === 0 || e.status >= 500) {
+      } else if (e.status === 0 || e.status >= 500 || e.status === 404) {
         setConn("reconnecting");
       }
     },
@@ -126,7 +129,7 @@ export function useRoom(code: string) {
       } else {
         failures++;
         handleError(res);
-        if (res.status === 401 || res.status === 404 || res.status === 410) return;
+        if (res.status === 401 || roomGone(res)) return;
       }
       // Consulta barata (sem estado quando nada mudou): dá para olhar mais vezes com a tela aberta.
       const base = document.visibilityState === "visible" ? 700 : 5000;
