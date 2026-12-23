@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { InfiltradoChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { loadSeen, saveSeen } from "@/history/seen";
@@ -34,8 +34,7 @@ export function InfiltradoGame() {
   const [config, setConfig] = useState<InfiltradoConfig>(DEFAULT_INFILTRADO_CONFIG);
   const content = useGameContent("infiltrado");
   const all = useThemeIds(content.challenges, content.themes);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
   }, [content.settings]);
@@ -53,7 +52,7 @@ export function InfiltradoGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <ModePicker value={modeOf(config)} onChange={(mode) => setConfig((c) => ({ ...c, mode }))} />
       <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />

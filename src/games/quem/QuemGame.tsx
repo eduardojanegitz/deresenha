@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { QuemChallenge } from "@/content/types";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createQuem, DEFAULT_QUEM_CONFIG, QUEM_MIN, QUEM_QUESTION_OPTIONS, QUEM_SECONDS_OPTIONS, quemPoints, reduceQuem, type QuemAction, type QuemConfig, type QuemState } from "@/engine/quem";
 import { FitText } from "@/ui/FitText";
@@ -19,8 +19,7 @@ export function QuemGame() {
   const [config, setConfig] = useState<QuemConfig>(DEFAULT_QUEM_CONFIG);
   const content = useGameContent("quem-sou-eu");
   const all = useThemeIds(content.challenges, content.themes);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: Math.min(5, Math.max(1, content.settings!.defaultRounds)) }));
   }, [content.settings]);
@@ -38,7 +37,7 @@ export function QuemGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <Stepper label="Voltas (cada um adivinha uma vez por volta)" value={config.rounds} min={1} max={5} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
       <ChipGroup label="Perguntas por vez" options={QUEM_QUESTION_OPTIONS.map((v) => ({ value: v, label: String(v) }))} value={[config.questions]} onToggle={(questions) => setConfig((c) => ({ ...c, questions }))} />

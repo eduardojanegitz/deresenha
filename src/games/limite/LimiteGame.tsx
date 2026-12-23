@@ -6,7 +6,7 @@ import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import { sortLimiteThemes } from "@/content/limite";
 import type { LimiteChallenge } from "@/content/types";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { loadSeen, saveSeen } from "@/history/seen";
 import {
@@ -33,8 +33,7 @@ export function LimiteGame() {
   const content = useGameContent("limite");
   const ids = useThemeIds(content.challenges, content.themes);
   const all = useMemo(() => sortLimiteThemes(ids), [ids]);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
   }, [content.settings]);
@@ -52,7 +51,7 @@ export function LimiteGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <Stepper label="Perguntas" value={config.rounds} min={1} max={20} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
     </SetupShell>

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, useEffect } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Difficulty, MimicaChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { createMimica, currentActor, currentTeam, DEFAULT_MIMICA_CONFIG, reduceMimica, totalTurns, type MimicaAction, type MimicaConfig, type MimicaState } from "@/engine/mimica";
@@ -25,8 +25,7 @@ export function MimicaGame() {
   const [config, setConfig] = useState<MimicaConfig>(DEFAULT_MIMICA_CONFIG);
   const content = useGameContent("mimica");
   const all = useThemeIds(content.challenges, content.themes);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, turnsPerTeam: Math.min(10, content.settings!.defaultRounds) }));
   }, [content.settings]);
@@ -68,7 +67,7 @@ export function MimicaGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <ChipGroup label="Tempo por vez" options={[45, 60, 90].map((v) => ({ value: v, label: `${v} s` }))} value={[config.turnSec]} onToggle={(turnSec) => set({ turnSec })} />
       <Stepper label={config.teams === "individual" ? "Vezes por pessoa" : "Vezes por time"} value={config.turnsPerTeam} min={1} max={10} onChange={(turnsPerTeam) => set({ turnsPerTeam })} />

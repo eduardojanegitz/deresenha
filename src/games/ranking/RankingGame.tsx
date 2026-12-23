@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/r
 import { useState, useEffect } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { RankingChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { createRanking, currentItem, DEFAULT_RANKING_CONFIG, reduceRanking, type RankingAction, type RankingConfig, type RankingState } from "@/engine/ranking";
@@ -20,8 +20,7 @@ export function RankingGame() {
   const [config, setConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
   const content = useGameContent("ranking");
   const all = useThemeIds(content.challenges, content.themes);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
   }, [content.settings]);
@@ -39,7 +38,7 @@ export function RankingGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
     </SetupShell>

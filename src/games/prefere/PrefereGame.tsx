@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { PrefereChallenge } from "@/content/types";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, tallyPrefere, type PrefereAction, type PrefereChoice, type PrefereConfig, type PrefereState } from "@/engine/prefere";
 import { EndActions, MatchFrame, SetupShell, Unavailable, type NightLink } from "@/ui/frame";
@@ -18,8 +18,7 @@ export function PrefereGame() {
   const [config, setConfig] = useState<PrefereConfig>(DEFAULT_PREFERE_CONFIG);
   const content = useGameContent("voce-prefere");
   const all = useThemeIds(content.challenges, content.themes);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
   }, [content.settings]);
@@ -37,7 +36,7 @@ export function PrefereGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <Stepper label="Rodadas" value={config.rounds} min={1} max={20} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
       <Toggle checked={config.scoreMajority} onChange={(scoreMajority) => setConfig((c) => ({ ...c, scoreMajority }))}>

@@ -6,7 +6,7 @@ import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import { sortMentiraThemes } from "@/content/mentira";
 import type { MentiraChallenge } from "@/content/types";
-import { useGameContent, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, votersOf, type MentiraAction, type MentiraConfig, type MentiraState, type MentiraVote } from "@/engine/mentira";
 import { EndActions, MatchFrame, SetupShell, Unavailable, type NightLink } from "@/ui/frame";
@@ -20,8 +20,7 @@ export function MentiraGame() {
   const content = useGameContent("mentira");
   const ids = useThemeIds(content.challenges, content.themes);
   const all = useMemo(() => sortMentiraThemes(ids), [ids]);
-  const [themes, setThemes] = useState<string[]>(all);
-  useEffect(() => setThemes(all), [all]);
+  const { themes, toggle } = useThemeChoice(all);
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: MentiraChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -36,7 +35,7 @@ export function MentiraGame() {
         multi
         options={all.map((id) => ({ value: id, label: themeLabel(id) }))}
         value={themes}
-        onToggle={(id) => setThemes((t) => (t.includes(id) ? (t.length === 1 ? t : t.filter((x) => x !== id)) : [...t, id]))}
+        onToggle={toggle}
       />
       <Stepper label="Histórias por pessoa" value={config.turns} min={1} max={3} onChange={(turns) => setConfig((c) => ({ ...c, turns }))} />
     </SetupShell>

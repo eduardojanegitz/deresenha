@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { contentGameOf, customTheme, loadSets, toChallenges, type CustomSet } from "@/custom/customSets";
 import { challengesFor, registerThemes, themesFor } from "./library";
+import { activeThemes, toggleTheme } from "./themeChoice";
 import type { Challenge, GameId, Theme } from "./types";
 
 export type Playable = Extract<GameId, "nota" | "mimica" | "infiltrado" | "ranking" | "voce-prefere" | "quem-sou-eu" | "quiz" | "limite" | "mentira">;
@@ -72,4 +73,12 @@ export function useThemeIds<C extends Challenge>(challenges: C[], themes: Theme[
     const used = new Set(challenges.map((c) => c.theme));
     return themes.filter((t) => used.has(t.id)).map((t) => t.id);
   }, [challenges, themes]);
+}
+
+/** Temas marcados na configuração: todos até a pessoa mexer; depois, a escolha dela resiste à troca de conteúdo. */
+export function useThemeChoice(all: string[]) {
+  const [choice, setChoice] = useState<string[] | null>(null);
+  const themes = useMemo(() => activeThemes(all, choice), [all, choice]);
+  const toggle = useCallback((id: string) => setChoice((c) => toggleTheme(all, c, id)), [all]);
+  return { themes, toggle };
 }
