@@ -1,8 +1,9 @@
 import type { Tipo } from "./marca/Peca";
 
-/** Os 31 jogos prontos, com peça e cor de src/games/registry.ts (copiados para o vídeo ficar isolado). */
+/** Os 33 jogos prontos, com peça e cor de src/games/registry.ts (copiados para o vídeo ficar isolado). */
 export const JOGOS: { nome: string; peca: Tipo; cor: "gema" | "menta" | "lilas" | "ceu" | "chiclete" | "laranja" }[] = [
   { nome: "Jogo da Nota", peca: "tijolo", cor: "gema" },
+  { nome: "Respostas Sem Perguntas", peca: "pino", cor: "lilas" },
   { nome: "Mímica", peca: "capsula", cor: "menta" },
   { nome: "Infiltrado", peca: "pino", cor: "lilas" },
   { nome: "Ranking às Cegas", peca: "meialua", cor: "ceu" },
@@ -30,6 +31,7 @@ export const JOGOS: { nome: string; peca: Tipo; cor: "gema" | "menta" | "lilas" 
   { nome: "Verdade ou desafio", peca: "estrela", cor: "laranja" },
   { nome: "Truco", peca: "tijolo", cor: "menta" },
   { nome: "Duelo de guitarra", peca: "estrela", cor: "chiclete" },
+  { nome: "Batalha de DJ", peca: "estrela", cor: "lilas" },
   { nome: "Corrida de digitação", peca: "capsula", cor: "ceu" },
   { nome: "Bingo da Bola", peca: "bolota", cor: "menta" },
   { nome: "Grade da Bola", peca: "tijolo", cor: "gema" },

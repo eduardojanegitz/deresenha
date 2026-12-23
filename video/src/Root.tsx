@@ -18,11 +18,11 @@ export function RemotionRoot() {
         width={1920}
         height={1080}
         schema={lancamentoSchema}
-        defaultProps={{ url: "", chamada: "Chama a turma.", volumeTrilha: 0.62, volumeVoz: 1 }}
+        defaultProps={{ url: "deresenha.app", chamada: "Chama a turma.", volumeTrilha: 0.62, volumeVoz: 1 }}
       />
       <Folder name="Cenas">
         {CENAS.map((c, i) => (
-          <Composition key={c.id} id={`${i + 1}-${c.id}`} component={CENA_COMPONENTE[c.id]} durationInFrames={c.duracao} fps={60} width={1920} height={1080} defaultProps={{ url: "", chamada: "Chama a turma." }} />
+          <Composition key={c.id} id={`${i + 1}-${c.id}`} component={CENA_COMPONENTE[c.id]} durationInFrames={c.duracao} fps={60} width={1920} height={1080} defaultProps={{ url: "deresenha.app", chamada: "Chama a turma." }} />
         ))}
       </Folder>
     </>

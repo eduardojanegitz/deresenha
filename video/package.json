@@ -8,6 +8,7 @@
     "audio": "node scripts/music.mjs",
     "voz": "python scripts/voz.py",
     "still": "remotion still Lancamento",
+    "site": "node scripts/site.mjs",
     "render": "remotion render Lancamento out/deresenha-lancamento.mp4",
     "typecheck": "tsc --noEmit"
   },

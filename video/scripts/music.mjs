@@ -229,12 +229,16 @@ for (let b = 10; b < 22; b++) {
 for (let b = 22; b < 28; b++) groove(M, b, { kick: 0.8, hat: 0.7, bass: 0.8, pluck: 1, clap: b >= 26 ? 0.7 : 0 }, b - 22);
 crash(M, 26 * BAR, 0.6);
 
-// 28–32: Diferenciais. Groove cheio com guizo de Natal.
-for (let b = 28; b < 33; b++) groove(M, b, { kick: 1, clap: 1, hat: 0.8, bass: 1, pluck: 0.9, lead: b >= 30 ? 0.8 : 0, jingle: 1 }, b - 28);
+// 28–33: Diferenciais. Groove cheio.
+for (let b = 28; b < 34; b++) groove(M, b, { kick: 1, clap: 1, hat: 0.8, hat16: b >= 32, bass: 1, pluck: 0.9, lead: b >= 30 ? 0.8 : 0, jingle: b >= 32 ? 0.6 : 0 }, b - 28);
 crash(M, 28 * BAR, 0.8);
 
-// 33–36: Prenda. A música para; rufar; revelação; melodrama de novela.
-const P = 33 * BAR; // = 66 s (quadro 3960)
+// 34–39: Novidades. Quatro blocos de um compasso e meio, prato em cada corte.
+for (let b = 34; b < 40; b++) groove(M, b, { kick: 0.9, clap: b >= 35 ? 0.9 : 0, hat: 0.9, hat16: true, bass: 1, pluck: 1, lead: b >= 37 ? 0.7 : 0 }, b - 34);
+[34, 35.5, 37, 38.5].forEach((b) => crash(M, b * BAR, 0.6));
+
+// 40–43: Prenda. A música para; rufar; revelação; melodrama de novela.
+const P = 40 * BAR; // = 80 s (quadro 4800)
 snareRoll(M, P + 1.0, P + 3.33, 1.2);
 crash(M, P + 3.33, 1.1);
 stab(M, P + 3.33, [57, 60, 64, 69], 0.8);
@@ -250,16 +254,16 @@ for (const [m, d] of novela) {
   ch.forEach((m) => pluck(M, t, m, 0.5, 0, 0.3));
 });
 
-// 37–39: Encerramento. Pancada, groove e acorde final.
-const Z = 37 * BAR;
+// 44–46: Encerramento. Pancada, groove e acorde final.
+const Z = 44 * BAR;
 crash(M, Z, 1.1);
 stab(M, Z, [60, 64, 67, 72], 1.2);
-for (let b = 37; b < 39; b++) groove(M, b, { kick: 1, clap: 1, hat: 1, bass: 1, pluck: 1, lead: 1 }, b - 37);
-kick(M, 39 * BAR, 1.2);
-crash(M, 39 * BAR, 1);
-stab(M, 39 * BAR, [48, 60, 64, 67, 72], 1);
-pad(M, 39 * BAR, [48, 55, 60, 64, 67], BAR * 0.9, 1.6);
-[72, 76, 79, 84].forEach((m, k) => pluck(M, 39 * BAR + k * 0.07, m, 0.8, k / 2 - 0.75, 0.6));
+for (let b = 44; b < 46; b++) groove(M, b, { kick: 1, clap: 1, hat: 1, bass: 1, pluck: 1, lead: 1 }, b - 44);
+kick(M, 46 * BAR, 1.2);
+crash(M, 46 * BAR, 1);
+stab(M, 46 * BAR, [48, 60, 64, 67, 72], 1);
+pad(M, 46 * BAR, [48, 55, 60, 64, 67], BAR * 0.9, 1.6);
+[72, 76, 79, 84].forEach((m, k) => pluck(M, 46 * BAR + k * 0.07, m, 0.8, k / 2 - 0.75, 0.6));
 
 /* ---------- efeitos avulsos (cada um num arquivo, para usar em <Audio> nas cenas) ---------- */
 const sfx = {

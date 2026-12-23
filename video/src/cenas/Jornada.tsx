@@ -1,5 +1,5 @@
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { COR } from "../marca/cores";
+import { COR, PAR } from "../marca/cores";
 import { DISPLAY, UI } from "../marca/fontes";
 import { Peca, TIPOS, type Tipo } from "../marca/Peca";
 import { Som } from "../Som";
@@ -11,6 +11,7 @@ import { Botao, Cartao, Celular, Fundo } from "../ui/componentes";
  * pelo código e escolhe a peça, contagem 3-2-1 em todos os celulares e, no fim, o placar da noite.
  */
 const CODIGO = "R7KM";
+const LADRILHOS = [PAR.gema, PAR.chiclete, PAR.ceu, PAR.menta];
 const TURMA: { nome: string; tipo: Tipo }[] = [
   { nome: "Bia", tipo: "bolota" },
   { nome: "Léo", tipo: "pino" },
@@ -69,7 +70,7 @@ function TelaAnfitriao({ f }: { f: number }) {
           <div style={{ font: `700 22px ${UI}`, color: COR.tinta2, textAlign: "center" }}>Código da sala</div>
           <div style={{ marginTop: 12, display: "flex", justifyContent: "center", gap: 10, perspective: 600 }}>
             {CODIGO.split("").map((c, k) => (
-              <div key={k} style={{ width: 80, height: 100, borderRadius: 18, background: "#fff", boxShadow: `0 6px 0 ${COR.linha}`, display: "grid", placeItems: "center", font: `900 62px ${DISPLAY}`, color: COR.tinta, transform: `rotateX(${lerp(f, [CRIA + 18 + k * 8, CRIA + 34 + k * 8], [90, 0], suave)}deg)` }}>
+              <div key={k} style={{ width: 80, height: 100, borderRadius: 20, background: LADRILHOS[k]!.c, boxShadow: `0 6px 0 ${LADRILHOS[k]!.d}`, display: "grid", placeItems: "center", font: `900 62px ${DISPLAY}`, color: COR.tinta, transform: `rotateX(${lerp(f, [CRIA + 18 + k * 8, CRIA + 34 + k * 8], [90, 0], suave)}deg)` }}>
                 {c}
               </div>
             ))}

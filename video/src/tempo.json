@@ -7,9 +7,10 @@
     { "id": "problema", "inicio": 720, "duracao": 480 },
     { "id": "demonstracao", "inicio": 1200, "duracao": 1440 },
     { "id": "jornada", "inicio": 2640, "duracao": 720 },
-    { "id": "diferenciais", "inicio": 3360, "duracao": 600 },
-    { "id": "prenda", "inicio": 3960, "duracao": 480 },
-    { "id": "encerramento", "inicio": 4440, "duracao": 360 }
+    { "id": "diferenciais", "inicio": 3360, "duracao": 720 },
+    { "id": "novidades", "inicio": 4080, "duracao": 720 },
+    { "id": "prenda", "inicio": 4800, "duracao": 480 },
+    { "id": "encerramento", "inicio": 5280, "duracao": 360 }
   ],
-  "total": 4800
+  "total": 5640
 }

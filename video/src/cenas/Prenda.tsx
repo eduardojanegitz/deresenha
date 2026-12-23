@@ -7,7 +7,7 @@ import { lerp, mola, respira, sai, sorte, suave, tremor } from "../ui/anim";
 import { Balao, Cartao, Fundo } from "../ui/componentes";
 
 /**
- * Cena 7 (1:06–1:14): o momento de humor. Fim de partida, o Tijolo ficou em último, rufar,
+ * Cena 8 (1:20–1:28): o momento de humor. Fim de partida, o Tijolo ficou em último, rufar,
  * a carta vira com uma prenda de verdade do app (src/content/sala.ts, PENALTIES) e ele se
  * declara para o abajur. O abajur apaga. A turma manda 😂 💀 🤡.
  */

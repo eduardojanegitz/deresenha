@@ -10,7 +10,8 @@ cd video
 npm install
 npm run audio      # gera a trilha e os efeitos (public/audio/, rápido e offline)
 npm run studio     # abre o Remotion Studio
-npm run render     # gera out/deresenha-lancamento.mp4 (1920x1080, 60 fps, 80 s)
+npm run render     # gera out/deresenha-lancamento.mp4 (1920x1080, 60 fps, 94 s)
+npm run site       # depois do render: versão leve 720p, capa e legendas em out/site/
 ```
 
 No Studio, `Lancamento` é o vídeo inteiro (com propriedades editáveis: `url`, `chamada`,
@@ -27,4 +28,5 @@ volumes). A pasta `Cenas` tem cada cena separada para mexer sem rodar tudo.
 - `scripts/music.mjs`: trilha e efeitos sintetizados por código (sem áudio de terceiros).
 - `scripts/voz.py`: narração com voz neural pt-BR (`pip install edge-tts`, precisa de internet).
   Para refazer só algumas falas: `python scripts/voz.py p1 e1`.
+- `src/legendas-en.json`: a legenda em inglês de cada fala (a de português sai da própria narração).
 - `scripts/stills.mjs`: renderiza quadros soltos para revisão (`node scripts/stills.mjs 100 900 2400`).

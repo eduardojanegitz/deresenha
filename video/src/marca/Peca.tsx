@@ -8,7 +8,7 @@ import { COR } from "./cores";
  */
 export type Tipo = "bolota" | "tijolo" | "pino" | "meialua" | "capsula" | "estrela";
 export type Humor = "neutral" | "happy" | "wow" | "sus" | "sad" | "sleep";
-export type Enfeite = "oculos" | "chapeu" | "laco" | "bigode" | "coroa" | "gorro";
+export type Enfeite = "oculos" | "chapeu" | "laco" | "bigode" | "coroa" | "gorro" | "plumas" | "palha" | "bruxa" | "escuros";
 
 export const PECAS: Record<Tipo, { nome: string; c: string; d: string; t: string; face: [number, number] }> = {
   bolota: { nome: "Bolota", c: COR.chiclete, d: COR.chicleteD, t: COR.chicleteT, face: [32, 30] },
@@ -147,6 +147,40 @@ function Extra({ tipo, enfeite }: { tipo: Tipo; enfeite: Enfeite }) {
           <path d={`M20.5 ${top + 1}C21 ${top - 13} 33 ${top - 21} 46 ${top - 12}C43.5 ${top - 9.5} 42.5 ${top - 5} 43.5 ${top + 1}Z`} fill={COR.natal} />
           <circle cx={47} cy={top - 12} r={3.6} fill="#fff" />
           <rect x={18.5} y={top - 2} width={27} height={6.5} rx={3.25} fill="#fff" />
+        </g>
+      );
+    case "plumas":
+      return (
+        <g stroke={ink} strokeWidth={1.7} strokeLinejoin="round">
+          <ellipse cx={22} cy={top - 8} rx={5} ry={10.5} transform={`rotate(-28 22 ${top - 8})`} fill={COR.ceu} />
+          <ellipse cx={42} cy={top - 8} rx={5} ry={10.5} transform={`rotate(28 42 ${top - 8})`} fill={COR.menta} />
+          <ellipse cx={32} cy={top - 11} rx={5.5} ry={12.5} fill={COR.chiclete} />
+          <path d={`M20 ${top + 3}q12-7 24 0l-1.5 4.5q-10.5-6-21 0Z`} fill={COR.gema} />
+          <circle cx={32} cy={top + 1} r={2.4} fill={COR.erro} strokeWidth={1.2} />
+        </g>
+      );
+    case "palha":
+      return (
+        <g stroke={ink} strokeWidth={1.7} strokeLinejoin="round" transform={`rotate(-6 32 ${top})`}>
+          <ellipse cx={32} cy={top + 1.5} rx={21} ry={4.6} fill="#f0c45a" />
+          <path d={`M22 ${top + 1}C22 ${top - 14} 42 ${top - 14} 42 ${top + 1}Z`} fill="#f0c45a" />
+          <path d={`M22.3 ${top - 2.5}H41.7L42 ${top + 1}H22Z`} fill={COR.erro} strokeWidth={1.2} />
+        </g>
+      );
+    case "bruxa":
+      return (
+        <g stroke={ink} strokeWidth={1.7} strokeLinejoin="round" transform={`rotate(-7 32 ${top})`}>
+          <ellipse cx={32} cy={top + 1.5} rx={20} ry={4.2} fill="#5b3a94" />
+          <path d={`M22 ${top + 1}L31 ${top - 17}L41 ${top - 20}L37.5 ${top - 13.5}L42 ${top + 1}Z`} fill="#5b3a94" />
+          <path d={`M23.3 ${top - 3}H41L42 ${top + 1}H22Z`} fill={COR.laranja} strokeWidth={1.2} />
+        </g>
+      );
+    case "escuros":
+      return (
+        <g stroke={ink} strokeWidth={1.7} strokeLinejoin="round" fill="#1d2b33">
+          <path d={`M${fx - 14.5} ${fy - 9}H${fx - 1.5}V${fy - 4.5}Q${fx - 2} ${fy + 1.5} ${fx - 8} ${fy + 1.5}T${fx - 14.5} ${fy - 4.5}Z`} />
+          <path d={`M${fx + 14.5} ${fy - 9}H${fx + 1.5}V${fy - 4.5}Q${fx + 2} ${fy + 1.5} ${fx + 8} ${fy + 1.5}T${fx + 14.5} ${fy - 4.5}Z`} />
+          <path d={`M${fx - 2} ${fy - 8}h4`} />
         </g>
       );
   }

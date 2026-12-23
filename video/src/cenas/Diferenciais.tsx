@@ -1,21 +1,21 @@
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { COR } from "../marca/cores";
 import { DISPLAY, UI } from "../marca/fontes";
-import { Peca, TIPOS } from "../marca/Peca";
+import { Peca, TIPOS, type Enfeite } from "../marca/Peca";
 import { Som } from "../Som";
 import { lerp, mola, pulo, respira, sai, sorte, suave } from "../ui/anim";
 import { Botao, Cartao, Celular, Fundo, Palavras } from "../ui/componentes";
 
 /**
- * Cena 6 (0:56–1:06): os diferenciais, em tipografia cinética.
+ * Cena 6 (0:56–1:08): os diferenciais, em tipografia cinética.
  * Sem cadastro (o formulário leva um carimbo), direto no navegador, num celular só passando
- * de mão em mão ou cada um no seu, reações ao vivo, placar da noite e o tema de Natal.
+ * de mão em mão ou cada um no seu, reações ao vivo, placar da noite e os visuais do site.
  */
 const REACOES = ["😂", "🔥", "😱", "👏", "💀", "😍", "🤡", "🎉"];
 const B = 150; // celular de mão em mão
 const CADA = 300; // cada um no seu
-const C = 390; // reações, placar, Natal
-const NATAL = 505;
+const C = 390; // reações, placar, visuais
+const VISUAL = 510;
 
 function Cadastro({ f }: { f: number }) {
   const carimbo = mola(f, 58, { stiffness: 420, damping: 13 });
@@ -42,45 +42,35 @@ function Cadastro({ f }: { f: number }) {
   );
 }
 
-function Neve({ f }: { f: number }) {
-  const t = f - NATAL;
-  if (t < 0) return null;
+/** O visual do site inteiro muda (src/brand/seasons.ts): fundo, o que cai na tela e o enfeite das peças. */
+const VISUAIS: { nome: string; fundo: string; enfeite: Enfeite; cai: string[]; forma: "redondo" | "papel" }[] = [
+  { nome: "Natal", fundo: "#124a33", enfeite: "gorro", cai: ["#ffffff", "#e3f1ff"], forma: "redondo" },
+  { nome: "Carnaval", fundo: "#541467", enfeite: "plumas", cai: [COR.chiclete, COR.gema, COR.menta, COR.ceu], forma: "papel" },
+  { nome: "Festa Junina", fundo: "#60301a", enfeite: "palha", cai: [COR.laranja, COR.gema], forma: "redondo" },
+  { nome: "Halloween", fundo: "#32204f", enfeite: "bruxa", cai: [COR.laranja, COR.lilas], forma: "papel" },
+  { nome: "Praia", fundo: "#0c5467", enfeite: "escuros", cai: [COR.ceu, COR.menta], forma: "redondo" },
+];
+const TROCA = 40;
+
+function Caindo({ t, visual }: { t: number; visual: (typeof VISUAIS)[number] }) {
   return (
-    <AbsoluteFill style={{ pointerEvents: "none" }}>
-      {Array.from({ length: 70 }, (_, i) => {
+    <AbsoluteFill>
+      {Array.from({ length: 60 }, (_, i) => {
         const x = sorte(i) * 1920 + Math.sin((t + i * 30) / 40) * 30;
-        const vel = 2 + sorte(i + 99) * 3;
-        const y = ((t * vel + sorte(i + 7) * 1200) % 1200) - 60;
-        const r = 4 + sorte(i + 3) * 8;
-        return <div key={i} style={{ position: "absolute", left: x, top: y, width: r, height: r, borderRadius: "50%", background: "#fff", opacity: lerp(t, [0, 20], [0, 0.9]), boxShadow: "0 0 6px rgba(110,160,210,.5)" }} />;
+        const y = ((t * (2 + sorte(i + 99) * 3) + sorte(i + 7) * 1200) % 1200) - 60;
+        const r = 7 + sorte(i + 3) * 11;
+        const papel = visual.forma === "papel";
+        return <div key={i} style={{ position: "absolute", left: x, top: y, width: r * (papel ? 1.7 : 1), height: r, borderRadius: papel ? 3 : "50%", background: visual.cai[i % visual.cai.length], opacity: 0.85, transform: `rotate(${papel ? t * 3 + i * 40 : 0}deg)` }} />;
       })}
     </AbsoluteFill>
   );
 }
 
-function Luzinhas({ f }: { f: number }) {
-  const t = f - NATAL;
-  if (t < 0) return null;
-  const cores = [COR.natal, COR.gema, COR.menta, COR.ceu, COR.chiclete];
-  return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 80, opacity: lerp(t, [0, 15], [0, 1]) }}>
-      <svg width={1920} height={80} style={{ position: "absolute" }}>
-        <path d="M0 20 Q 120 60 240 20 T 480 20 T 720 20 T 960 20 T 1200 20 T 1440 20 T 1680 20 T 1920 20" stroke="#2f4a3c" strokeWidth={4} fill="none" />
-      </svg>
-      {Array.from({ length: 16 }, (_, i) => {
-        const x = 60 + i * 120;
-        const y = 20 + 20 * Math.sin(((x % 240) / 240) * Math.PI);
-        const brilho = 0.6 + 0.4 * Math.sin((t + i * 13) / 7);
-        const c = cores[i % cores.length]!;
-        return <div key={i} style={{ position: "absolute", left: x - 9, top: y + 4, width: 18, height: 26, borderRadius: "45% 45% 50% 50% / 40% 40% 60% 60%", background: c, opacity: brilho, boxShadow: `0 0 ${16 * brilho}px ${4 * brilho}px ${c}` }} />;
-      })}
-    </div>
-  );
-}
-
 export function Diferenciais() {
   const f = useCurrentFrame();
-  const noite = lerp(f, [NATAL - 10, NATAL + 10], [0, 1]);
+  const v = f < VISUAL ? -1 : Math.min(VISUAIS.length - 1, Math.floor((f - VISUAL) / TROCA));
+  const visual = v < 0 ? null : VISUAIS[v]!;
+  const trocou = VISUAL + v * TROCA;
   const x0 = 360;
   const passo = 240;
   // Celular passando de mão em mão: pula de peça em peça.
@@ -92,7 +82,12 @@ export function Diferenciais() {
   return (
     <AbsoluteFill>
       <Fundo />
-      <AbsoluteFill style={{ background: COR.noite, opacity: noite }} />
+      {/* cada visual abre em círculo por cima do anterior */}
+      {VISUAIS.map((x, k) => {
+        const em = VISUAL + k * TROCA;
+        return f < em ? null : <AbsoluteFill key={x.nome} style={{ background: x.fundo, clipPath: `circle(${lerp(f, [em, em + 16], [0, 125], suave)}% at 50% 75%)` }} />;
+      })}
+      {visual && <Caindo t={f - VISUAL} visual={visual} />}
       {/* A: sem cadastro */}
       {f < B + 10 && (
         <div style={{ position: "absolute", left: 130, top: 270, width: 900, opacity: sai(f, B - 6, 14) }}>
@@ -114,38 +109,28 @@ export function Diferenciais() {
           {[
             ["Reações ao vivo.", C + 6],
             ["Placar da noite.", C + 80],
-            ["E tema de Natal.", NATAL + 14],
+            ["A cara da festa.", VISUAL + 6],
           ].map(([t, em]) => (
-            <Palavras key={t as string} texto={t as string} inicio={em as number} passo={4} fonte={88} cor={noite > 0.5 ? COR.noiteFg : COR.tinta} alinhamento="left" destaque={{ Natal: COR.natal, "Natal.": "#ff7b72" }} />
+            <Palavras key={t as string} texto={t as string} inicio={em as number} passo={4} fonte={88} cor={visual ? COR.noiteFg : COR.tinta} alinhamento="left" />
           ))}
         </div>
       )}
-      <Luzinhas f={f} />
+      {/* nome do visual no alto, à direita: longe dos chapéus */}
+      {visual && (
+        <div key={visual.nome} style={{ position: "absolute", right: 130, top: 170, background: COR.gema, boxShadow: `0 14px 0 ${COR.gemaD}`, borderRadius: 40, padding: "22px 56px", font: `900 104px/1.1 ${DISPLAY}`, color: COR.tinta, transform: `rotate(3deg) scale(${lerp(mola(f, trocou, { stiffness: 420, damping: 14 }), [0, 1], [0.7, 1])})` }}>{visual.nome}</div>
+      )}
       {/* elenco */}
       {TIPOS.map((t, k) => {
         const entra = mola(f, B + k * 4, { stiffness: 220, damping: 17 });
         const temCel = f > B + 20 && f < CADA && iSalto === k && fr > 0.6;
         const h = pulo(f, CADA + k * 5, 40, 26);
-        const gorroEm = NATAL + 20 + k * 8;
-        const gorro = f > gorroEm;
+        const hv = visual ? pulo(f, trocou + k * 2, 44, 26) : { y: 0, amassar: 1 };
         const coroaEm = C + 96;
-        const enfeite = t === "estrela" && f > coroaEm && !gorro ? "coroa" : gorro ? "gorro" : null;
+        const enfeite = visual ? visual.enfeite : t === "estrela" && f > coroaEm ? "coroa" : null;
         if (f < B) return null;
         return (
-          <div key={t} style={{ position: "absolute", left: x0 + k * passo - 110, top: 660 + (1 - entra) * 500 + h.y + respira(f, k * 11, 3) }}>
-            <Peca tipo={t} tamanho={220} humor={temCel || (f > CADA && f < C) ? "happy" : f > NATAL ? "happy" : "neutral"} amassar={h.amassar} enfeite={enfeite} olhar={[f < CADA ? lerp(celX - (x0 + k * passo), [-400, 400], [-4, 4]) : 0, 0]} />
-            {/* gorro caindo */}
-            {f > gorroEm - 20 && f <= gorroEm && (
-              <div style={{ position: "absolute", left: 0, top: lerp(f, [gorroEm - 20, gorroEm], [-400, 0], (q) => q * q) }}>
-                <svg viewBox="0 0 64 64" width={220} height={220} style={{ overflow: "visible" }}>
-                  <g transform="rotate(-8 32 5)" stroke={COR.tinta} strokeWidth={1.7} strokeLinejoin="round">
-                    <path d="M20.5 6C21 -8 33 -16 46 -7C43.5 -4.5 42.5 0 43.5 6Z" fill={COR.natal} />
-                    <circle cx={47} cy={-7} r={3.6} fill="#fff" />
-                    <rect x={18.5} y={3} width={27} height={6.5} rx={3.25} fill="#fff" />
-                  </g>
-                </svg>
-              </div>
-            )}
+          <div key={t} style={{ position: "absolute", left: x0 + k * passo - 110, top: 660 + (1 - entra) * 500 + h.y + hv.y + respira(f, k * 11, 3) }}>
+            <Peca tipo={t} tamanho={220} humor={temCel || (f > CADA && f < C) ? "happy" : visual ? "happy" : "neutral"} amassar={h.amassar * hv.amassar} enfeite={enfeite} olhar={[f < CADA ? lerp(celX - (x0 + k * passo), [-400, 400], [-4, 4]) : 0, 0]} />
             {/* cada um no seu: um celular por cabeça */}
             {f > CADA && f < C + 6 && (
               <div style={{ position: "absolute", left: 70, top: -170, transform: `scale(${mola(f, CADA + k * 5, { stiffness: 380, damping: 14 }) * sai(f, C - 6, 10)}) rotate(${(k % 2 ? 1 : -1) * 6}deg)` }}>
@@ -169,14 +154,13 @@ export function Diferenciais() {
           if (t < 0 || t > 120) return null;
           const x = 900 + sorte(i) * 900 + Math.sin(t / 9 + i) * 26;
           const y = 1100 - t * (8 + sorte(i + 5) * 4);
-          if (y < 120) return null;
+          if (y < 120 || visual) return null;
           return (
             <div key={i} style={{ position: "absolute", left: x, top: y, width: 110, height: 110, borderRadius: 34, background: "#fff", boxShadow: `0 6px 0 ${COR.linha}`, display: "grid", placeItems: "center", fontSize: 66, transform: `scale(${mola(f, nasce, { stiffness: 400, damping: 12 })}) rotate(${(sorte(i + 1) - 0.5) * 30}deg)`, opacity: lerp(y, [140, 380], [0, 1]) }}>
               {REACOES[i % REACOES.length]}
             </div>
           );
         })}
-      <Neve f={f} />
       <Som efeito="pop" em={6} volume={0.4} />
       <Som efeito="carimbo" em={58} volume={0.9} />
       <Som efeito="whoosh" em={118} volume={0.6} />
@@ -190,7 +174,9 @@ export function Diferenciais() {
         <Som key={q} efeito="pop" em={C + 8 + q} volume={0.3} />
       ))}
       <Som efeito="plim" em={C + 96} volume={0.6} />
-      <Som efeito="plim" em={NATAL + 20} volume={0.5} />
+      {VISUAIS.map((x, k) => (
+        <Som key={x.nome} efeito="pop" em={VISUAL + k * TROCA} volume={0.55} />
+      ))}
     </AbsoluteFill>
   );
 }

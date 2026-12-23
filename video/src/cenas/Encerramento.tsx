@@ -8,7 +8,7 @@ import { lerp, mola, pulo, respira } from "../ui/anim";
 import { Botao, Fundo, Palavras } from "../ui/componentes";
 
 /**
- * Cena 8 (1:14–1:20): a marca e a chamada. Letreiro abrindo no verde-feltro, o elenco em volta,
+ * Cena 9 (1:28–1:34): a marca e a chamada. Letreiro abrindo no verde-feltro, o elenco em volta,
  * "Chama a turma." e o botão do app. O endereço do site é opcional (propriedade `url`).
  */
 export function Encerramento({ url = "", chamada = "Chama a turma." }: { url?: string; chamada?: string }) {
@@ -31,7 +31,7 @@ export function Encerramento({ url = "", chamada = "Chama a turma." }: { url?: s
           </Botao>
         </div>
         {url && <div style={{ font: `800 40px ${UI}`, color: COR.creme, letterSpacing: "0.01em", opacity: lerp(f, [190, 210], [0, 1]) }}>{url}</div>}
-        <div style={{ font: `600 28px ${UI}`, color: COR.mentaT, opacity: lerp(f, [200, 225], [0, 0.9]) }}>31 jogos · sem cadastro · num celular só ou cada um no seu</div>
+        <div style={{ font: `600 28px ${UI}`, color: COR.mentaT, opacity: lerp(f, [200, 225], [0, 0.9]) }}>33 jogos · sem cadastro · num celular só ou cada um no seu</div>
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 46, display: "flex", justifyContent: "center", gap: 90 }}>
         {TIPOS.map((t, k) => {

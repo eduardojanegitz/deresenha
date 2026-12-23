@@ -9,7 +9,7 @@ import { Cartao, Chip, Fundo } from "../ui/componentes";
 
 /**
  * Cena 4 (0:20–0:44): a demonstração. Um jogo por compasso (2 s), cada um com o componente
- * do app animado; depois a câmera se afasta e mostra a grade com os 31 jogos.
+ * do app animado; depois a câmera se afasta e mostra a grade com os 33 jogos.
  */
 
 type Clip = { nome: string; frase: string; modo: string; cor: keyof typeof PAR; peca: Tipo; humor: Humor; Visual: React.FC<{ f: number }> };
@@ -332,19 +332,19 @@ function Grade() {
   const f = useCurrentFrame();
   const cam = lerp(f, [0, 150], [0, 1], suave);
   const escala = lerp(cam, [0, 1], [2.7, 0.94]);
-  const conta = Math.round(lerp(f, [20, 120], [0, 31], suave));
+  const conta = Math.round(lerp(f, [20, 120], [0, JOGOS.length], suave));
   const escurece = lerp(f, [120, 150], [0, 1]);
   return (
     <AbsoluteFill style={{ background: COR.noite }}>
       <AbsoluteFill style={{ perspective: 1800 }}>
-        <div style={{ position: "absolute", left: 64, top: 120, width: 1792, display: "grid", justifyContent: "center", gridTemplateColumns: "repeat(8, 1fr)", gap: 16, transform: `scale(${escala}) rotateX(${lerp(cam, [0, 1], [0, 14])}deg)`, transformOrigin: `${lerp(cam, [0, 1], [120, 896])}px ${lerp(cam, [0, 1], [120, 420])}px` }}>
+        <div style={{ position: "absolute", left: 64, top: 120, width: 1792, display: "grid", justifyContent: "center", gridTemplateColumns: "repeat(9, 1fr)", gap: 16, transform: `scale(${escala}) rotateX(${lerp(cam, [0, 1], [0, 14])}deg)`, transformOrigin: `${lerp(cam, [0, 1], [120, 896])}px ${lerp(cam, [0, 1], [120, 420])}px` }}>
           {JOGOS.map((j, k) => {
             const m = mola(f, 2 + k * 2.2, { stiffness: 260, damping: 18 });
             const par = PAR[j.cor];
             return (
               <div key={j.nome} style={{ height: 196, borderRadius: 26, background: par.t, boxShadow: `0 8px 0 ${par.d}`, display: "grid", justifyItems: "center", alignContent: "center", gap: 8, padding: 10, transform: `rotateY(${(1 - m) * 90}deg) scale(${0.8 + 0.2 * m})`, opacity: m }}>
                 <Peca tipo={j.peca} tamanho={92} humor={k % 3 === 0 ? "happy" : "neutral"} atrasoPiscar={k * 23} />
-                <div style={{ font: `800 ${j.nome.length > 18 ? 18 : 22}px/1.1 ${DISPLAY}`, color: COR.tinta, textAlign: "center" }}>{j.nome}</div>
+                <div style={{ font: `800 ${j.nome.length > 14 ? 18 : 22}px/1.1 ${DISPLAY}`, color: COR.tinta, textAlign: "center" }}>{j.nome}</div>
               </div>
             );
           })}
@@ -356,7 +356,7 @@ function Grade() {
           <span style={{ font: `900 360px/1 ${DISPLAY}`, color: COR.gema, fontVariantNumeric: "tabular-nums", textShadow: `0 16px 0 ${COR.gemaD}` }}>{conta}</span>
           <span style={{ font: `900 150px/1 ${DISPLAY}`, color: COR.creme }}>jogos.</span>
         </div>
-        <div style={{ marginTop: 26, font: `600 42px ${UI}`, color: COR.noiteFg, opacity: lerp(f, [200, 230], [0, 1]) }}>Pra roda de amigos, família, firma e ceia de Natal.</div>
+        <div style={{ marginTop: 26, font: `600 42px ${UI}`, color: COR.noiteFg, opacity: lerp(f, [200, 230], [0, 1]) }}>Pra roda de amigos, família, firma e churrasco de domingo.</div>
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -371,7 +371,7 @@ export function Demonstracao() {
           <Som efeito="whoosh" em={0} volume={0.35} />
         </Sequence>
       ))}
-      <Sequence from={CLIPES.length * COMPASSO} name="31 jogos">
+      <Sequence from={CLIPES.length * COMPASSO} name="Todos os jogos">
         <Grade />
         <Som efeito="whoosh" em={0} volume={0.6} />
         <Som efeito="carimbo" em={110} volume={0.7} />

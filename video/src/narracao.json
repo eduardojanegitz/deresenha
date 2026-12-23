@@ -62,7 +62,7 @@
   {
     "id": "d9",
     "inicio": 2190,
-    "texto": "São trinta e um jogos. Pra qualquer turma."
+    "texto": "São trinta e três jogos. Pra qualquer turma."
   },
   {
     "id": "j1",
@@ -92,22 +92,44 @@
   {
     "id": "f3",
     "inicio": 3755,
-    "texto": "Reações ao vivo, placar da noite... e gorro de Natal.",
-    "rate": "+12%"
+    "texto": "Reações ao vivo, placar da noite... e o site inteiro entra no clima da festa.",
+    "rate": "+8%"
+  },
+  {
+    "id": "n1",
+    "inicio": 4096,
+    "texto": "A TV vira telão."
+  },
+  {
+    "id": "n2",
+    "inicio": 4272,
+    "texto": "Missões secretas, no meio dos outros jogos.",
+    "rate": "+10%"
+  },
+  {
+    "id": "n3",
+    "inicio": 4452,
+    "texto": "A noite anda sozinha: a sala escolhe os jogos.",
+    "rate": "+10%"
+  },
+  {
+    "id": "n4",
+    "inicio": 4632,
+    "texto": "E no fim... tudo vira o filme da noite."
   },
   {
     "id": "h1",
-    "inicio": 4000,
+    "inicio": 4840,
     "texto": "E quem perde..."
   },
   {
     "id": "h2",
-    "inicio": 4110,
+    "inicio": 4950,
     "texto": "paga prenda."
   },
   {
     "id": "e1",
-    "inicio": 4500,
+    "inicio": 5340,
     "texto": "DeResenha. Chama a turma."
   }
 ]

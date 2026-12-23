@@ -5,6 +5,7 @@ import { Demonstracao } from "./cenas/Demonstracao";
 import { Diferenciais } from "./cenas/Diferenciais";
 import { Encerramento } from "./cenas/Encerramento";
 import { Jornada } from "./cenas/Jornada";
+import { Novidades } from "./cenas/Novidades";
 import { Prenda } from "./cenas/Prenda";
 import { Problema } from "./cenas/Problema";
 import { Proposta } from "./cenas/Proposta";
@@ -29,6 +30,7 @@ export const CENA_COMPONENTE: Record<CenaId, React.FC<{ url?: string; chamada?: 
   demonstracao: Demonstracao,
   jornada: Jornada,
   diferenciais: Diferenciais,
+  novidades: Novidades,
   prenda: Prenda,
   encerramento: Encerramento,
 };
@@ -37,11 +39,12 @@ const VARRIDAS = [
   { em: 720, par: PAR.gema },
   { em: 2640, par: PAR.ceu },
   { em: 3360, par: PAR.chiclete },
-  { em: 3960, par: { c: COR.lilas, d: COR.lilasD } },
-  { em: 4440, par: PAR.gema },
+  { em: 4080, par: PAR.menta },
+  { em: 4800, par: { c: COR.lilas, d: COR.lilasD } },
+  { em: 5280, par: PAR.gema },
 ];
 
-/** O vídeo inteiro: as 8 cenas em sequência (tempos em src/tempo.json) + trilha e narração. */
+/** O vídeo inteiro: as 9 cenas em sequência (tempos em src/tempo.json) + trilha e narração. */
 export function Lancamento({ url, chamada, volumeTrilha, volumeVoz }: LancamentoProps) {
   return (
     <AbsoluteFill style={{ background: "#0b3b2e" }}>
