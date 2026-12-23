@@ -91,7 +91,7 @@ export function PlayerCard({ value, onChange, error, autoFocus = false }: { valu
               {a ? (
                 ACCESSORY_NAME[a].split(" ")[0]
               ) : (
-                // No Natal, "sem enfeite" mostra o gorro do tema.
+                // Com um tema ligado, "sem enfeite" mostra o do tema (o gorro do Natal, o boné...).
                 <>
                   <span data-season-default="hat">Nada</span>
                   {SEASONS.filter((s) => s.hat).map((s) => (

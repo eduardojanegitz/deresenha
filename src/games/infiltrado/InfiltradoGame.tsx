@@ -278,7 +278,7 @@ export function Reveal({ s, P, onNext, canAdvance = true }: { s: Pick<Infiltrado
 
       <div className="h-[210px] w-[200px]" style={{ perspective: 900 }}>
         <motion.div className="relative size-full" style={{ transformStyle: "preserve-3d" }} animate={{ rotateY: step >= 2 ? 180 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 20 }}>
-          <div className="absolute inset-0 grid place-items-center rounded-[28px] bg-[var(--color-noite-2)] shadow-[inset_0_0_0_3px_#1E5A48] [backface-visibility:hidden]">
+          <div className="absolute inset-0 grid place-items-center rounded-[28px] bg-[var(--color-noite-2)] shadow-[inset_0_0_0_3px_var(--color-noite-linha)] [backface-visibility:hidden]">
             <motion.div animate={step === 1 && !reduce ? { x: [-10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.8, repeat: step === 1 ? Infinity : 0 }}>
               <Piece kind="meialua" mood="wow" size={96} alive />
             </motion.div>

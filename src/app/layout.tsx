@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { M_PLUS_Rounded_1c, Onest } from "next/font/google";
 import { SeasonDecor } from "@/brand/SeasonDecor";
-import { seasonCss, seasonScript } from "@/brand/seasons";
+import { CLASSIC_THEME_COLOR, seasonCss, seasonScript } from "@/brand/seasons";
 import { SoundProvider } from "@/ui/sound";
 import { TopBar } from "@/ui/TopBar";
 import "./globals.css";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F6B52",
+  themeColor: CLASSIC_THEME_COLOR,
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

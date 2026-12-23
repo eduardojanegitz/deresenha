@@ -49,7 +49,7 @@ export function InfiltradoRoom({ view, room }: { view: RoomView; room: Room }) {
             <p className="muted max-w-[32ch]">Só você vê. {MODE_INFO[s.mode].whisper}</p>
             <button
               className="grid aspect-[5/4] w-[min(80vw,300px)] place-items-center rounded-[28px] p-5 text-center"
-              style={{ background: showWord ? "var(--color-gema)" : "var(--color-noite-2)", boxShadow: showWord ? "0 6px 0 var(--color-gema-d)" : "inset 0 0 0 3px #1E5A48" }}
+              style={{ background: showWord ? "var(--color-gema)" : "var(--color-noite-2)", boxShadow: showWord ? "0 6px 0 var(--color-gema-d)" : "inset 0 0 0 3px var(--color-noite-linha)" }}
               onClick={() => setShowWord((v) => !v)}
               aria-pressed={showWord}
               aria-label={showWord ? `${secretText(s.myWord, s.iAmImpostor, s.theme)}. Toque para esconder.` : "Toque para ver sua palavra"}
@@ -59,7 +59,7 @@ export function InfiltradoRoom({ view, room }: { view: RoomView; room: Room }) {
                   <WordSecret word={s.myWord} impostor={s.iAmImpostor} theme={s.theme} dark />
                 </motion.span>
               ) : (
-                <span className="font-display text-lg font-extrabold text-[#7FA897]">Toque para ver</span>
+                <span className="font-display text-lg font-extrabold text-[var(--color-noite-off-t)]">Toque para ver</span>
               )}
             </button>
             <p className="muted text-[15px]">Tema: {themeLabel(s.theme)}</p>

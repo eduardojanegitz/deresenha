@@ -282,7 +282,7 @@ export function HoldToReveal({ secret, onPeek, srText }: { secret: React.ReactNo
     <div className="grid w-full justify-items-center gap-[18px]">
       <div className="aspect-[5/6] w-[min(68vw,240px)]" style={{ perspective: 900 }}>
         <motion.div className="relative size-full" style={{ transformStyle: "preserve-3d" }} animate={{ rotateY: open ? 180 : 0 }} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 26 }}>
-          <div className="absolute inset-0 grid place-items-center rounded-[28px] bg-[var(--color-noite-2)] text-[#2C7A62] shadow-[inset_0_0_0_3px_#1E5A48] [backface-visibility:hidden]">
+          <div className="absolute inset-0 grid place-items-center rounded-[28px] bg-[var(--color-noite-2)] text-[#2C7A62] shadow-[inset_0_0_0_3px_var(--color-noite-linha)] [backface-visibility:hidden]">
             <Monogram tone="flat" className="h-auto w-[46%]" />
           </div>
           <div

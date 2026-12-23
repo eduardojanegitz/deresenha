@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 331 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 334 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -155,20 +155,23 @@ Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúsc
   (`npm run push:keys`) para o aviso push.
 - Não abertos no navegador (só testados): telas de Eu Nunca, Complete a frase e Telefone sem fio desenhado.
 
-## Temas sazonais (Natal pronto)
+## Temas do site inteiro (visual)
 
 - Tudo num lugar só: `src/brand/seasons.ts` (lista `SEASONS`). Cada tema tem período em que liga
-  sozinho, cores (variáveis CSS), `themeColor`, enfeite automático das peças (`hat`, ex.: gorro),
-  coisas caindo (`fall`: neve/confete), luzinhas no topo (`lights`) e frase de boas-vindas (`greeting`).
+  sozinho (sem período, só quando alguém escolhe), cores (variáveis CSS), `themeColor`, enfeite automático das peças
+  (`hat`, ex.: gorro), coisas caindo ou subindo (`fall`), luzinhas (`lights`) ou bandeirinhas (`flags`) no topo e frase de boas-vindas (`greeting`).
 - Um script inline no `layout.tsx` põe `data-season` no `<html>` antes da página aparecer, pelo relógio
   de quem abre. O CSS de cada tema é gerado por `seasonCss()`; neve e luzinhas ficam em
   `src/brand/SeasonDecor.tsx` + estilos `.season-*` no `globals.css`.
 - Elementos só do tema usam `data-season-only="<id>"` (embrulhos sem classe de display); o que o tema
   substitui usa `data-season-default="greeting" | "hat"`.
+- Prontos: na data, Natal, Carnaval (fevereiro), Festa Junina (junho) e Halloween (20 a 31/out); por escolha, `neon`, `praia`,
+  `jogo` (Dia de jogo) e `espaco`. Seletor `SeasonPicker.tsx` na página inicial (`/#visual`) e no lobby ("Visual do site"); vale só
+  no aparelho e troca na hora (`seasonChoice.ts`). Não confundir com os temas de perguntas.
 - Forçar: `?tema=natal` (fica guardado no aparelho), `?tema=nenhum` desliga, `?tema=auto` volta à data;
   ou `NEXT_PUBLIC_SEASON` na Vercel para todo mundo.
 - Natal: 1/dez a 6/jan, botões vermelhos, tom escuro verde-pinheiro, neve, pisca-pisca, gorro.
   Conteúdo: tema "Natal e Ano Novo" (`natal`) em Quem é mais provável?, Eu Nunca, Complete a frase e
   Desenha Aí, e `sx-natal` no É sexo ou não é?.
-- Tema novo (Carnaval, Festa Junina...): nova entrada em `SEASONS`; se precisar de enfeite novo,
-  um caso em `Hat` no `Piece.tsx` e em `SeasonHat`/`HAT_NAME`.
+- Tema novo: nova entrada em `SEASONS` com as 12 cores que os outros trocam (um teste confere o contraste); enfeite novo é um
+  caso em `Hat` no `Piece.tsx` e em `SeasonHat`/`HAT_NAME`; coisa nova caindo, em `SHAPES` no `SeasonDecor.tsx` e no `globals.css`.

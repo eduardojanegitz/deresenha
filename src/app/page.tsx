@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Piece } from "@/brand/Piece";
+import { SeasonPicker } from "@/brand/SeasonPicker";
 import { SEASONS } from "@/brand/seasons";
 import { Signature } from "@/brand/Signature";
 import { GAMES, getGame } from "@/games/registry";
@@ -108,6 +109,16 @@ export default function Home() {
             Abrir o telão
           </Link>
         </div>
+      </section>
+
+      <section id="visual" className="grid min-w-0 scroll-mt-20 gap-5" aria-labelledby="visual-titulo">
+        <div className="grid gap-1">
+          <h2 id="visual-titulo" className="text-[clamp(26px,6vw,36px)] font-black">
+            Escolha a cara da festa
+          </h2>
+          <p className="max-w-[52ch] text-[17px] text-[var(--fg-2)]">Muda as cores, os enfeites e as peças do site inteiro, só neste aparelho.</p>
+        </div>
+        <SeasonPicker />
       </section>
 
       <InstallApp />

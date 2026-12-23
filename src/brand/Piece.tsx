@@ -135,10 +135,12 @@ function Extra({ kind, accessory }: { kind: PieceKind; accessory: Accessory }) {
   }
 }
 
-/** Enfeite dos temas sazonais (o gorro do Natal), usado quando a peça não tem enfeite próprio. */
+/** Enfeite dos temas do site (o gorro do Natal, o chapéu de palha...), usado quando a peça não tem enfeite próprio. */
 function Hat({ kind, hat }: { kind: PieceKind; hat: SeasonHat }) {
   const top = TOP[kind];
+  const [fx, fy] = PIECES[kind].face;
   const ink = "var(--color-tinta)";
+  const outline = { stroke: ink, strokeWidth: 1.7, strokeLinejoin: "round" } as const;
   switch (hat) {
     case "gorro":
       // Gorro de Papai Noel: ponta caída para o lado, pompom e barra branca.
@@ -149,6 +151,71 @@ function Hat({ kind, hat }: { kind: PieceKind; hat: SeasonHat }) {
           <rect x={18.5} y={top - 2} width={27} height={6.5} rx={3.25} fill="#fff" />
         </g>
       );
+    case "plumas":
+      // Três plumas de escola de samba saindo de uma tiara dourada.
+      return (
+        <g {...outline}>
+          <ellipse cx={22} cy={top - 8} rx={5} ry={10.5} transform={`rotate(-28 22 ${top - 8})`} fill="#6ec1ff" />
+          <ellipse cx={42} cy={top - 8} rx={5} ry={10.5} transform={`rotate(28 42 ${top - 8})`} fill="#43c59e" />
+          <ellipse cx={32} cy={top - 11} rx={5.5} ry={12.5} fill="#ff6f91" />
+          <path d={`M20 ${top + 3}q12-7 24 0l-1.5 4.5q-10.5-6-21 0Z`} fill="#ffc23d" />
+          <circle cx={32} cy={top + 1} r={2.4} fill="#e2434b" strokeWidth={1.2} />
+        </g>
+      );
+    case "palha":
+      return (
+        <g {...outline} transform={`rotate(-6 32 ${top})`}>
+          <ellipse cx={32} cy={top + 1.5} rx={21} ry={4.6} fill="#f0c45a" />
+          <path d={`M22 ${top + 1}C22 ${top - 14} 42 ${top - 14} 42 ${top + 1}Z`} fill="#f0c45a" />
+          <path d={`M22.3 ${top - 2.5}H41.7L42 ${top + 1}H22Z`} fill="#e2434b" strokeWidth={1.2} />
+          <path d={`M11.5 ${top + 2}l-3 2.5M52.5 ${top + 2}l3 2`} fill="none" />
+        </g>
+      );
+    case "bruxa":
+      return (
+        <g {...outline} transform={`rotate(-7 32 ${top})`}>
+          <ellipse cx={32} cy={top + 1.5} rx={20} ry={4.2} fill="#5b3a94" />
+          <path d={`M22 ${top + 1}L31 ${top - 17}L41 ${top - 20}L37.5 ${top - 13.5}L42 ${top + 1}Z`} fill="#5b3a94" />
+          <path d={`M23.3 ${top - 3}H41L42 ${top + 1}H22Z`} fill="#ff8a3d" strokeWidth={1.2} />
+        </g>
+      );
+    case "antenas":
+      return (
+        <g {...outline}>
+          <path d={`M26 ${top + 3}Q25 ${top - 5} 20 ${top - 10}M38 ${top + 3}Q39 ${top - 5} 44 ${top - 10}`} fill="none" strokeWidth={2.2} strokeLinecap="round" />
+          <circle cx={19.5} cy={top - 12} r={4.4} fill="#ff4fa3" />
+          <circle cx={44.5} cy={top - 12} r={4.4} fill="#35d6ff" />
+        </g>
+      );
+    case "escuros":
+      return (
+        <g {...outline} fill="#1d2b33">
+          <path d={`M${fx - 14.5} ${fy - 9}H${fx - 1.5}V${fy - 4.5}Q${fx - 2} ${fy + 1.5} ${fx - 8} ${fy + 1.5}T${fx - 14.5} ${fy - 4.5}Z`} />
+          <path d={`M${fx + 14.5} ${fy - 9}H${fx + 1.5}V${fy - 4.5}Q${fx + 2} ${fy + 1.5} ${fx + 8} ${fy + 1.5}T${fx + 14.5} ${fy - 4.5}Z`} />
+          <path d={`M${fx - 2} ${fy - 8}h4`} />
+          <path d={`M${fx - 11.5} ${fy - 3}l3.5-4M${fx + 4.5} ${fy - 3}l3.5-4`} stroke="#fff" strokeOpacity={0.6} strokeLinecap="round" fill="none" />
+        </g>
+      );
+    case "bone":
+      return (
+        <g {...outline} transform={`rotate(-6 32 ${top})`}>
+          <path d={`M40 ${top + 2}q13-2 17 3.5-8 2-17 .5Z`} fill="#0a7a3c" />
+          <path d={`M19.5 ${top + 4.5}C18.5 ${top - 12} 45 ${top - 12} 44 ${top + 4.5}Q32 ${top + 1} 19.5 ${top + 4.5}Z`} fill="#ffd23d" />
+          <circle cx={31.8} cy={top - 8} r={1.9} fill="#0a7a3c" strokeWidth={1.2} />
+        </g>
+      );
+    case "capacete": {
+      // Bolha de vidro de astronauta em volta da cabeça inteira, com antena.
+      const cy = kind === "meialua" ? 36 : 29;
+      return (
+        <g {...outline}>
+          <path d={`M46 ${cy - 26}l4-9`} strokeWidth={2} strokeLinecap="round" />
+          <circle cx={50.5} cy={cy - 36} r={2.8} fill="#ff6f91" strokeWidth={1.4} />
+          <circle cx={32} cy={cy} r={33} fill="#6ec1ff" fillOpacity={0.16} />
+          <path d={`M8.5 ${cy - 6}A25 25 0 0 1 20 ${cy - 21.5}`} fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    }
   }
 }
 
@@ -161,6 +228,7 @@ export function Piece({
   className = "",
   blinkDelay,
   accessory = null,
+  hat,
 }: {
   kind: PieceKind;
   mood?: Mood;
@@ -169,6 +237,8 @@ export function Piece({
   className?: string;
   blinkDelay?: number;
   accessory?: Accessory | null;
+  /** Enfeite de um tema específico, sem depender do tema ligado (nulo: nenhum enfeite). */
+  hat?: SeasonHat | null;
 }) {
   const p = PIECES[kind];
   return (
@@ -189,6 +259,8 @@ export function Piece({
       <Face x={p.face[0]} y={p.face[1]} mood={mood} />
       {accessory ? (
         <Extra kind={kind} accessory={accessory} />
+      ) : hat !== undefined ? (
+        hat && <Hat kind={kind} hat={hat} />
       ) : (
         SEASONS.filter((s) => s.hat).map((s) => (
           <g key={s.id} data-season-only={s.id}>

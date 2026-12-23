@@ -7,6 +7,10 @@
   --color-noite: #0b3b2e;
   --color-noite-2: #114a3a;
   --color-noite-3: #062a20;
+  --color-noite-linha: #1e5a48;
+  --color-noite-fg-2: #a9c7ba;
+  --color-noite-off: #1b5544;
+  --color-noite-off-t: #7fa897;
   --color-chiclete: #ff6f91;
   --color-chiclete-d: #d94a70;
   --color-chiclete-t: #ffe1e8;
@@ -51,9 +55,9 @@
 [data-tone="noite"] {
   --bg: var(--color-noite);
   --fg: #eaf4ee;
-  --fg-2: #a9c7ba;
+  --fg-2: var(--color-noite-fg-2);
   --card: var(--color-noite-2);
-  --line: #1e5a48;
+  --line: var(--color-noite-linha);
 }
 
 @layer base {
@@ -172,9 +176,9 @@
     --t: #fff;
   }
   [data-tone="noite"] .btn:disabled {
-    --c: #1b5544;
+    --c: var(--color-noite-off);
     --cd: var(--color-noite-3);
-    --t: #7fa897;
+    --t: var(--color-noite-off-t);
   }
 
   .chip {
@@ -335,7 +339,7 @@ html[data-embed] [data-topbar] {
 }
 
 /* ---------- temas sazonais (ver src/brand/seasons.ts) ---------- */
-/* Coisas caindo pela tela: neve no Natal, confete num tema futuro. */
+/* Coisas caindo pela tela (neve, confete, morcego...) ou subindo (brasa e bolha). */
 .season-fall {
   position: fixed;
   inset: 0;
@@ -343,8 +347,7 @@ html[data-embed] [data-topbar] {
   overflow: hidden;
   pointer-events: none;
 }
-.season-flake,
-.season-confetti {
+.season-bit {
   position: absolute;
   top: -12px;
   display: block;
@@ -359,6 +362,38 @@ html[data-embed] [data-topbar] {
 }
 .season-confetti {
   border-radius: 2px;
+}
+.season-star {
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 97%, 50% 75%, 19% 97%, 30% 60%, 0 38%, 38% 36%);
+}
+.season-bat {
+  animation-name: season-drift;
+  clip-path: polygon(0 35%, 18% 8%, 34% 38%, 42% 6%, 47% 26%, 53% 26%, 58% 6%, 66% 38%, 82% 8%, 100% 35%, 90% 62%, 78% 50%, 66% 74%, 50% 100%, 34% 74%, 22% 50%, 10% 62%);
+}
+.season-ember,
+.season-bubble {
+  border-radius: 50%;
+  animation-name: season-drift;
+  animation-direction: reverse;
+}
+.season-ember {
+  box-shadow: 0 0 6px 1px rgba(255, 138, 61, 0.6);
+}
+.season-bubble {
+  border-width: 2px;
+  border-style: solid;
+  background: rgb(255 255 255 / 0.25);
+}
+@keyframes season-drift {
+  0% {
+    transform: translate3d(0, -4vh, 0) rotate(-10deg);
+  }
+  50% {
+    transform: translate3d(var(--sway, 0px), 52vh, 0) rotate(10deg);
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0) rotate(-10deg);
+  }
 }
 @keyframes season-fall {
   0% {
@@ -381,6 +416,14 @@ html[data-embed] [data-topbar] {
   height: 22px;
   pointer-events: none;
 }
+.season-flag {
+  position: absolute;
+  top: 5px;
+  width: 13px;
+  height: 14px;
+  margin-left: -6.5px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+}
 .season-bulb {
   position: absolute;
   top: 8px;
@@ -399,7 +442,7 @@ html[data-embed] [data-topbar] {
   width: 4px;
   height: 3.5px;
   border-radius: 1px;
-  background: #2f4a3c;
+  background: var(--color-noite);
 }
 @keyframes season-blink {
   0%,

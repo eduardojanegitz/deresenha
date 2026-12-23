@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
+import { SeasonPicker } from "@/brand/SeasonPicker";
 import { getGame } from "@/games/registry";
 import type { AutoMood } from "@/rooms/auto";
 import { minPlayersFor, type RoomView } from "@/rooms/room";
@@ -341,7 +342,7 @@ function GameCard({ view, room, setup }: { view: RoomView; room: Room; setup: Ga
 
 function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
-  const [sheet, setSheet] = useState<"tv" | "missoes" | null>(null);
+  const [sheet, setSheet] = useState<"tv" | "missoes" | "visual" | null>(null);
   const close = useCallback(() => setSheet(null), []);
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
@@ -361,6 +362,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
             <SwitchRow piece="meialua" mood="sad" title="Prenda para o último" hint="Um mico no fim de cada partida" checked={view.penaltiesOn} onChange={(on) => room.act({ type: "set-penalties", on }, { quiet: true })} />
           </li>
         )}
+        <Row piece="capsula" title="Visual do site" hint="Carnaval, praia, neon... só no seu aparelho" onClick={() => setSheet("visual")} />
         <PushRow code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       </ul>
 
@@ -374,6 +376,12 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         </a>
         <button className="btn btn-ghost" onClick={close}>
           Fechar
+        </button>
+      </Sheet>
+      <Sheet open={sheet === "visual"} onClose={close} title="Visual do site" piece={<Piece kind="capsula" mood="happy" size={44} />}>
+        <SeasonPicker narrow />
+        <button className="btn btn-gema" onClick={close}>
+          Pronto
         </button>
       </Sheet>
       <Sheet open={sheet === "missoes"} onClose={close} title="Missões secretas" piece={<Piece kind="pino" mood="sus" size={44} />}>

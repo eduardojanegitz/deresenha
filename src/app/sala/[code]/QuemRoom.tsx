@@ -263,7 +263,7 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
       )}
 
       {/* Meu cartão */}
-      <section className={`grid justify-items-center gap-1 rounded-[24px] p-4 text-center ${iSolved ? "bg-[var(--color-ok)] text-[var(--color-tinta)]" : "bg-[var(--color-noite-2)] text-white shadow-[inset_0_0_0_3px_#1E5A48]"}`}>
+      <section className={`grid justify-items-center gap-1 rounded-[24px] p-4 text-center ${iSolved ? "bg-[var(--color-ok)] text-[var(--color-tinta)]" : "bg-[var(--color-noite-2)] text-white shadow-[inset_0_0_0_3px_var(--color-noite-linha)]"}`}>
         <span className="text-[14px] font-semibold opacity-80">{iSolved ? `Você acertou em ${s.solved.indexOf(me) + 1}º lugar!` : iGaveUp ? "Você desistiu. Você era" : "Você é…"}</span>
         <b className="font-display w-full leading-tight font-black">
           <FitText text={mine ? mine.name : "???"} min={20} max={42} />

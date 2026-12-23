@@ -1,9 +1,11 @@
-import { SEASONS, type Season } from "./seasons";
+import { SEASONS, type FallShape, type Season } from "./seasons";
 
 /**
  * Decoração dos temas sazonais. Tudo é desenhado sempre e o CSS gerado em `seasonCss` mostra
  * só a do tema ligado, então não há JavaScript nem diferença entre servidor e navegador.
  */
+
+const tint = (c: string) => ({ background: c, color: c });
 
 /** Número entre 0 e 1 que parece sorteado, mas é sempre o mesmo para o mesmo i. */
 const rand = (i: number, salt: number) => {
@@ -11,22 +13,33 @@ const rand = (i: number, salt: number) => {
   return x - Math.floor(x);
 };
 
+/** Classe, quantidade e tamanho de cada forma. `h` é a altura em relação à largura. */
+const SHAPES: Record<FallShape, { cls: string; count: number; min: number; more: number; h: number }> = {
+  floco: { cls: "season-flake", count: 22, min: 3.5, more: 5, h: 1 },
+  confete: { cls: "season-confetti", count: 22, min: 6, more: 4, h: 0.45 },
+  estrela: { cls: "season-star", count: 16, min: 8, more: 8, h: 1 },
+  morcego: { cls: "season-bat", count: 9, min: 18, more: 12, h: 0.55 },
+  brasa: { cls: "season-ember", count: 16, min: 3, more: 4, h: 1 },
+  bolha: { cls: "season-bubble", count: 12, min: 8, more: 14, h: 1 },
+};
+
 function Fall({ fall }: { fall: NonNullable<Season["fall"]> }) {
-  const count = 22;
+  const { cls, count, min, more, h } = SHAPES[fall.shape];
   return (
     <div className="season-fall" aria-hidden="true">
       {Array.from({ length: count }, (_, i) => {
-        const size = fall.shape === "floco" ? 3.5 + rand(i, 1) * 5 : 6 + rand(i, 1) * 4;
+        const size = min + rand(i, 1) * more;
+        const color = fall.colors[i % fall.colors.length];
         return (
           <i
             key={i}
-            className={fall.shape === "floco" ? "season-flake" : "season-confetti"}
+            className={`season-bit ${cls}`}
             style={
               {
                 left: `${rand(i, 2) * 100}%`,
                 width: size,
-                height: fall.shape === "floco" ? size : size * 0.45,
-                background: fall.colors[i % fall.colors.length],
+                height: size * h,
+                [fall.shape === "bolha" ? "borderColor" : "background"]: color,
                 opacity: 0.55 + rand(i, 3) * 0.4,
                 animationDuration: `${9 + rand(i, 4) * 9}s`,
                 animationDelay: `${-rand(i, 5) * 18}s`,
@@ -53,21 +66,21 @@ export function SeasonDecor() {
   );
 }
 
-/** Cordão de luzinhas pendurado embaixo da barra do topo. */
+/** Cordão de luzinhas ou de bandeirinhas pendurado embaixo da barra do topo. */
 export function SeasonLights() {
   const bulbs = 14;
   // Curvinhas do fio: uma por lâmpada, a lâmpada fica pendurada no ponto mais baixo.
   const wire = Array.from({ length: bulbs }, (_, i) => `Q${(i + 0.5) * 10} 9 ${(i + 1) * 10} 1`).join(" ");
   return (
     <>
-      {SEASONS.filter((s) => s.lights).map((s) => (
+      {SEASONS.filter((s) => s.lights ?? s.flags).map((s) => (
         <div key={s.id} data-season-only={s.id}>
           <div className="season-lights" aria-hidden="true">
             <svg viewBox={`0 0 ${bulbs * 10} 10`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[10px] w-full">
-              <path d={`M0 1 ${wire}`} fill="none" stroke="#2f4a3c" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+              <path d={`M0 1 ${wire}`} fill="none" stroke="var(--color-noite)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
             </svg>
             {Array.from({ length: bulbs }, (_, i) => (
-              <i key={i} className="season-bulb" style={{ left: `${((i + 0.5) / bulbs) * 100}%`, background: s.lights![i % s.lights!.length], color: s.lights![i % s.lights!.length], animationDelay: `${(i % 3) * 0.6}s` }} />
+              <i key={i} className={s.flags ? "season-flag" : "season-bulb"} style={{ left: `${((i + 0.5) / bulbs) * 100}%`, ...tint((s.flags ?? s.lights!)[i % (s.flags ?? s.lights!).length]!), animationDelay: `${(i % 3) * 0.6}s` }} />
             ))}
           </div>
         </div>
