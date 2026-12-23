@@ -3,6 +3,7 @@ import { M_PLUS_Rounded_1c, Onest } from "next/font/google";
 import { SeasonDecor } from "@/brand/SeasonDecor";
 import { CLASSIC_THEME_COLOR, seasonCss, seasonScript } from "@/brand/seasons";
 import { SoundProvider } from "@/ui/sound";
+import { Watcher } from "@/usage/Watcher";
 import { TopBar } from "@/ui/TopBar";
 import "./globals.css";
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TopBar />
           <main id="conteudo">{children}</main>
           <SeasonDecor />
+          <Watcher />
         </SoundProvider>
       </body>
     </html>

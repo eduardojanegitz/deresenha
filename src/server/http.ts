@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
+import { saveServerError } from "./errors";
 import { RoomError } from "./rooms";
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -21,13 +22,14 @@ export async function parse<T>(req: Request, schema: ZodType<T>): Promise<T> {
 }
 
 /** Converte qualquer erro em resposta amigável, sem vazar detalhes internos. */
-export async function handle(fn: () => Promise<Response>) {
+export async function handle(fn: () => Promise<Response>, place = "servidor das salas") {
   try {
     return await fn();
   } catch (e) {
     if (e instanceof RoomError) return fail(e.status, e.code, e.message);
     if (e instanceof ZodError) return fail(400, "invalid", e.issues[0]?.message ?? "Dados inválidos.");
     console.error("[sala]", e);
+    after(() => saveServerError(e, place));
     return fail(500, "server", "Algo deu errado do nosso lado. Tente de novo em instantes.");
   }
 }

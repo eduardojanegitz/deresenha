@@ -42,15 +42,16 @@ export async function removeSubscription(roomId: string, endpoint: string) {
   await db()`delete from room_push_subscriptions where room_id = ${roomId} and endpoint = ${endpoint}`;
 }
 
-/** Manda o aviso para todos os aparelhos inscritos na sala, menos os de quem fez a ação. */
-export async function notifyRoom(roomId: string, exceptPlayerId: string, payload: { title: string; body: string; url: string; tag: string }) {
-  if (!setup()) return;
-  const subs = (await db()`select id, endpoint, p256dh, auth from room_push_subscriptions where room_id = ${roomId} and player_id <> ${exceptPlayerId}`) as {
-    id: string;
-    endpoint: string;
-    p256dh: string;
-    auth: string;
-  }[];
+interface Payload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+type SubRow = { key: string; endpoint: string; p256dh: string; auth: string };
+
+/** Manda para cada aparelho e devolve os que cancelaram o aviso. */
+async function sendAll(subs: SubRow[], payload: Payload) {
   const gone: string[] = [];
   await Promise.all(
     subs.map(async (s) => {
@@ -59,10 +60,39 @@ export async function notifyRoom(roomId: string, exceptPlayerId: string, payload
       } catch (e) {
         // 404/410: o aparelho cancelou o aviso. Qualquer outro erro: tenta de novo na próxima.
         const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) gone.push(s.id);
+        if (status === 404 || status === 410) gone.push(s.key);
         else console.error("[push] falha ao avisar:", status ?? (e instanceof Error ? e.message : e));
       }
     }),
   );
+  return gone;
+}
+
+/** Manda o aviso para todos os aparelhos inscritos na sala, menos os de quem fez a ação. */
+export async function notifyRoom(roomId: string, exceptPlayerId: string, payload: Payload) {
+  if (!setup()) return;
+  const subs = (await db()`select id as key, endpoint, p256dh, auth from room_push_subscriptions where room_id = ${roomId} and player_id <> ${exceptPlayerId}`) as SubRow[];
+  const gone = await sendAll(subs, payload);
   if (gone.length) await db()`delete from room_push_subscriptions where id = any(${gone}::uuid[])`;
+}
+
+/* ---------- avisos do painel (erro novo) ---------- */
+
+export async function saveAdminSubscription(s: PushSubscriptionInput) {
+  await db()`
+    insert into admin_push_subscriptions (endpoint, p256dh, auth) values (${s.endpoint}, ${s.keys.p256dh}, ${s.keys.auth})
+    on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth`;
+}
+
+export async function removeAdminSubscription(endpoint: string) {
+  await db()`delete from admin_push_subscriptions where endpoint = ${endpoint}`;
+}
+
+/** Avisa os aparelhos que ligaram o aviso no painel. Devolve quantos estavam inscritos. */
+export async function notifyAdmins(payload: Payload) {
+  if (!setup()) return 0;
+  const subs = (await db()`select endpoint as key, endpoint, p256dh, auth from admin_push_subscriptions`) as SubRow[];
+  const gone = await sendAll(subs, payload);
+  if (gone.length) await db()`delete from admin_push_subscriptions where endpoint = any(${gone}::text[])`;
+  return subs.length - gone.length;
 }

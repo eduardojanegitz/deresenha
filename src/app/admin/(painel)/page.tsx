@@ -1,13 +1,20 @@
 import Link from "next/link";
 import { ADMIN_GAMES, countsByGame, countsByTheme, GAME_LABEL, listThemes, STATUS_LABEL } from "@/server/admin/repo";
+import { openErrors } from "@/server/admin/usage";
 import type { PublishStatus } from "@/content/types";
 
 export default async function PainelHome() {
-  const [byGame, byTheme, themes] = await Promise.all([countsByGame(), countsByTheme(), listThemes()]);
+  const [byGame, byTheme, themes, errors] = await Promise.all([countsByGame(), countsByTheme(), listThemes(), openErrors()]);
   const n = (game: string, status: PublishStatus) => byGame.find((r) => r.game === game && r.status === status)?.n ?? 0;
   const t = (theme: string, game: string) => byTheme.find((r) => r.theme === theme && r.game === game)?.n ?? 0;
   return (
     <div className="grid gap-8">
+      {errors > 0 && (
+        <Link href="/admin/uso" className="card flex items-center justify-between gap-3 p-4 font-semibold">
+          {errors === 1 ? "1 erro em aberto no site" : `${errors} erros em aberto no site`}
+          <span className="underline underline-offset-4">Ver</span>
+        </Link>
+      )}
       <section>
         <h1 className="mb-4 text-[clamp(28px,6vw,40px)]">Visão geral</h1>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

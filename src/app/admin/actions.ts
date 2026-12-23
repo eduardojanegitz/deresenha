@@ -14,6 +14,8 @@ import {
   upsertChallenge,
 } from "@/server/admin/repo";
 import { login, logout, requireAdmin } from "@/server/admin/session";
+import { resolveError } from "@/server/admin/usage";
+import { notifyAdmins, removeAdminSubscription, saveAdminSubscription, subscriptionSchema } from "@/server/push";
 import { invalidateContent } from "@/server/content";
 
 /**
@@ -89,4 +91,35 @@ export async function saveGameSettingsAction(form: FormData) {
   if (!p.success) return;
   await updateGameSettings(p.data.game, p.data.enabled === "true", p.data.defaultRounds);
   changed();
+}
+
+/* ---------- uso e erros ---------- */
+
+export async function resolveErrorAction(form: FormData) {
+  await requireAdmin();
+  const id = z.string().regex(/^[0-9a-f]{24}$/).safeParse(form.get("id"));
+  if (!id.success) return;
+  await resolveError(id.data);
+  revalidatePath("/admin", "layout");
+}
+
+/** Inscreve o aparelho e já manda um aviso de teste. */
+export async function enableErrorAlerts(json: string): Promise<boolean> {
+  await requireAdmin();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return false;
+  }
+  const sub = subscriptionSchema.safeParse(raw);
+  if (!sub.success) return false;
+  await saveAdminSubscription(sub.data);
+  await notifyAdmins({ title: "Avisos ligados", body: "Quando aparecer um erro novo no DeResenha, você recebe aqui.", url: "/admin/uso", tag: "deresenha-erro" });
+  return true;
+}
+
+export async function disableErrorAlerts(endpoint: string) {
+  await requireAdmin();
+  await removeAdminSubscription(z.string().max(1000).parse(endpoint));
 }

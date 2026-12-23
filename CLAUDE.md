@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 337 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 344 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -102,6 +102,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Prévia do link (WhatsApp): `src/brand/previa.tsx` desenha a imagem do site, da sala (só o código, sem consultar a sala) e de
   cada jogo, usadas pelos `opengraph-image.tsx`. Fontes em `src/brand/fontes`. Página que definir `openGraph` próprio perde a
   imagem herdada: só faça isso com um `opengraph-image.tsx` na mesma pasta. Jogo novo já sai com imagem.
+- Uso e erros (`/admin/uso`): só totais por dia em `usage_daily` e erros agrupados em `error_reports`, sem dado pessoal. Regras puras em
+  `src/usage/` (`events.ts` o que conta, `errors.ts` o que ignora e apaga do texto, `report.ts` as contas); no servidor, `src/server/usage.ts`
+  e `errors.ts`; no aparelho, `Watcher.tsx` e `client.ts`. Sem as tabelas, o site segue normal e o painel avisa. Nunca mandar apelido, código
+  de sala ou texto digitado. `src/app/error.tsx` é a tela "Deu ruim aqui". Em `src/instrumentation.ts` o import fica dentro do `if` do nodejs.
 - Texto escrito pela turma pode ser comprido: em cartão de destaque use `FitText` (`src/ui/FitText.tsx`), que acha a maior
   letra que cabe sem cortar (usado no Quem Sou Eu?). Não use `truncate` em palavra que a turma precisa ler.
 - Página Sala (`SalaHome.tsx`) e entrada pelo código (`JoinForm` no `RoomScreen.tsx`) usam o mesmo `PlayerCard.tsx`
@@ -156,6 +160,7 @@ Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúsc
   `node --env-file=.env.production scripts/migrate.mjs` e `node --env-file=.env.production scripts/seed-content.ts`
   (perguntas novas do Quiz, Limite e pares do Infiltrado), e cadastrar na Vercel as chaves VAPID
   (`npm run push:keys`) para o aviso push.
+- O mesmo `migrate.mjs` cria as tabelas de uso e erros (`004_uso.sql`); as chaves VAPID também valem para o aviso de erro novo no painel.
 - Não abertos no navegador (só testados): telas de Eu Nunca, Complete a frase e Telefone sem fio desenhado.
 
 ## Temas do site inteiro (visual)

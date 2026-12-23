@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { GameId } from "@/content/types";
 import { BingoGame, GradeGame } from "@/games/bola/BolaGames";
 import { GuitarraGame } from "@/games/guitarra/GuitarraGame";
@@ -11,6 +12,7 @@ import { NotaGame } from "@/games/nota/NotaGame";
 import { PrefereGame } from "@/games/prefere/PrefereGame";
 import { QuemGame } from "@/games/quem/QuemGame";
 import { RankingGame } from "@/games/ranking/RankingGame";
+import { countUse } from "@/usage/client";
 
 /** Mapa de jogos jogáveis. Um jogo novo entra aqui e no registro. */
 const SCREENS: Partial<Record<GameId, React.ComponentType>> = {
@@ -28,6 +30,7 @@ const SCREENS: Partial<Record<GameId, React.ComponentType>> = {
 };
 
 export function GameHost({ id }: { id: GameId }) {
+  useEffect(() => countUse({ event: "abriu-solo", detail: id }), [id]);
   const Screen = SCREENS[id];
   if (!Screen) return <p className="p-6">Esse jogo ainda não está disponível.</p>;
   return <Screen />;

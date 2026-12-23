@@ -29,6 +29,7 @@ import { QuizRoom } from "./QuizRoom";
 import { ErrorNote, NumberPad, PhaseStage, Progress, PromptCard, Scoreboard, useTone, Who } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { PlayerCard } from "../PlayerCard";
+import { setErrorGame } from "@/usage/client";
 import { loadProfile, saveProfile, type Profile } from "@/rooms/profile";
 
 export type Room = ReturnType<typeof useRoom>;
@@ -50,6 +51,11 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   const { play } = useSound();
   useStartAlert(view, play);
   const needsTap = useEmbedMode(embed);
+  const playing = view?.match?.game;
+  useEffect(() => {
+    setErrorGame(playing);
+    return () => setErrorGame(null);
+  }, [playing]);
 
   if (fatal) return <Gone code={code} message={fatal.message} />;
   if (creds === undefined) return <Loading />;

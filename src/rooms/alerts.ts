@@ -67,6 +67,14 @@ function keyBytes(base64url: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+/** Pede a permissão e inscreve este aparelho. Devolve null se a pessoa não deixou. */
+export async function subscribeDevice() {
+  if ((await Notification.requestPermission()) !== "granted") return null;
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  await navigator.serviceWorker.ready;
+  return (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }));
+}
+
 export function usePush(code: string, token: string | null) {
   const [state, setState] = useState<PushState>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -94,14 +102,11 @@ export function usePush(code: string, token: string | null) {
     setError(null);
     setState("busy");
     try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") {
-        setState(perm === "denied" ? "denied" : "off");
+      const sub = await subscribeDevice();
+      if (!sub) {
+        setState(Notification.permission === "denied" ? "denied" : "off");
         return;
       }
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }));
       const res = await api(`/api/rooms/${code}/push`, { method: "POST", token, body: JSON.stringify(sub.toJSON()) });
       if (!res.ok) throw new Error(res.message);
       try {

@@ -9,6 +9,8 @@ import { after } from "next/server";
 import { getGame } from "@/games/registry";
 import { db } from "./db";
 import { notifyRoom, pushEnabled } from "./push";
+import { countAfter } from "./usage";
+import { roomUsage } from "@/usage/events";
 
 /**
  * Serviço do Modo Sala: carrega o estado, aplica a regra pura (src/rooms/room.ts) e salva
@@ -112,6 +114,7 @@ async function loadContext(code: string, token: string | null, opts: { knownVers
 /** Momentos do Filme da noite, para quem está na sala. */
 export async function getFilm(code: string, token: string | null) {
   const { row } = await loadContext(code, token);
+  countAfter({ event: "recurso", detail: "filme" });
   return filmMoments(row.state);
 }
 
@@ -157,6 +160,7 @@ export async function createRoom(input: { nickname: string; piece: PieceKind; ac
         sql`insert into rooms (code, game, status, state) values (${code}, 'sala', 'lobby', ${JSON.stringify(state)}::jsonb)`,
         sql`insert into room_players (id, room_id, token_hash) select ${playerId}, id, ${hashToken(token)} from rooms where code = ${code}`,
       ]);
+      countAfter({ event: "sala", detail: "" });
       return { code, token, playerId };
     } catch (e) {
       if (e instanceof Error && /duplicate key|unique/i.test(e.message)) continue; // código já usado: sorteia outro
@@ -198,7 +202,10 @@ export async function joinRoomByCode(code: string, input: { nickname: string; pi
       )
       insert into room_players (id, room_id, token_hash) select ${playerId}, id, ${hashToken(token)} from upd
       returning id`) as { id: string }[];
-    if (rows[0]) return { code, token, playerId };
+    if (rows[0]) {
+      countAfter({ event: "entrou", detail: "" });
+      return { code, token, playerId };
+    }
   }
   throw new RoomError(409, "busy", "A sala está movimentada. Tente entrar de novo.");
 }
@@ -223,6 +230,8 @@ export async function getTvView(code: string, knownVersion?: number): Promise<{ 
   if (!row) throw new RoomError(404, "not-found", "Não encontramos uma sala com esse código. Confira as letras.");
   if (row.expired) throw new RoomError(410, "expired", "Essa sala expirou. Crie uma nova para jogar.");
   if (!row.state) return { version: row.version, view: null };
+  // Sem versão conhecida, é uma TV abrindo a sala agora.
+  if (known === null) countAfter({ event: "recurso", detail: "tv" });
   const presence = Object.fromEntries(Object.entries(row.presence).map(([k, v]) => [k, Number(v)]));
   return { version: row.version, view: viewRoomForTv(row.state, presence, Date.now()) };
 }
@@ -253,6 +262,7 @@ export async function act(code: string, token: string | null, clientActionId: st
       where id = ${row.id} and exists (select 1 from ins)
       returning version`) as { version: number }[];
     if (rows[0]) {
+      countAfter(...roomUsage(row.state, next));
       // A partida começou: avisa quem pediu (notificação push), depois de responder.
       if (row.state.status !== "playing" && next.status === "playing" && pushEnabled()) {
         const name = getGame(next.game)?.name ?? "A partida";

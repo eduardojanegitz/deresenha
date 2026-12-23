@@ -140,6 +140,7 @@ export default function Home() {
         <Link href="/marca" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4">
           Conheça a marca e as peças
         </Link>
+        <p className="mt-3 max-w-[60ch] text-[14px] text-[var(--fg-2)]">Contamos quantas vezes cada jogo é aberto e os erros que aparecem, sem apelido nem identificação de ninguém.</p>
       </nav>
     </div>
   );

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { recordMatch } from "@/history/history";
+import { countUse } from "@/usage/client";
+import type { ClientEvent } from "@/usage/events";
 import { Sheet } from "./play";
 import { shareResultImage } from "./shareResult";
 
@@ -77,9 +79,14 @@ export interface NightLink {
 export function EndActions({ onRematch, onSetup, result, night }: { onRematch: () => void; onSetup: () => void; result?: MatchSummary; night?: NightLink }) {
   const router = useRouter();
   const recordId = useRef(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const counted = useRef(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!result) return;
+    if (!counted.current) {
+      counted.current = true;
+      countUse({ event: "fim-solo", detail: result.game } as ClientEvent);
+    }
     recordMatch({ id: recordId.current, game: result.game, at: Date.now(), scored: result.scored, players: result.players.map(({ name, score }) => ({ name, score })), night: night?.name });
   }, [result, night?.name]);
   const share = async () => {

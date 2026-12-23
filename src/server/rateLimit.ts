@@ -16,6 +16,9 @@ export const LIMITS = {
   read: { max: 400, windowMs: 60_000 },
   /** Telão, sem credencial: folga para duas TVs na mesma casa, pouco para sair chutando códigos. */
   tv: { max: 150, windowMs: 60_000 },
+  /** Contagem de uso e erros: sem credencial, com folga para a turma toda no mesmo Wi-Fi. */
+  usage: { max: 120, windowMs: 60_000 },
+  error: { max: 40, windowMs: 60_000 },
 } as const;
 
 export function clientIp(req: Request) {
