@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 303 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 308 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -95,6 +95,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Página inicial (`src/app/page.tsx`): criar sala, jogar num celular só e a mesa com o código (`CodeEntry.tsx`, também em
   `/sala`; aceita o link colado), vitrine (`SHOWCASE`), o que a sala faz (`NIGHT`) e atalhos. `BackToRoom.tsx` oferece a
   volta para a última sala do aparelho (`deresenha:ultima-sala`). O total de jogos sai do registro, não do texto.
+- Página Jogos (`src/app/jogos`): busca, sortear, quantas pessoas, um celular só e assunto. Filtros puros em `filters.ts`
+  (ficam no endereço: `?gente=3&num=celular&assunto=bola`); jogo que não existe no Modo Sala precisa de assunto em
+  `ONLY_SHARED`. Cartão `Tile` no `Library.tsx`, usado também em "Se gostar deste, tente". Na página do jogo,
+  "Criar sala" leva a `/sala?jogo=<id>#criar` e a sala nasce com ele escolhido. Um teste confere `available` do registro.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

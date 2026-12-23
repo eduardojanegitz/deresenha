@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import type { Accessory, PieceKind } from "@/engine/core";
 import { api, saveCreds } from "@/rooms/client";
-import { ROOM_GAMES } from "@/rooms/room";
+import { getGame } from "@/games/registry";
+import { ROOM_GAMES, type RoomGame } from "@/rooms/room";
 import { CodeEntry } from "../CodeEntry";
 import { PiecePicker } from "./PiecePicker";
 
@@ -19,13 +20,24 @@ export function SalaHome() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // Veio da página de um jogo: a sala já abre com ele escolhido.
+  const [game, setGame] = useState<RoomGame | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("jogo");
+    setGame(ROOM_GAMES.find((g) => g === id) ?? null);
+  }, []);
+
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nickname.trim()) return setErr("Escolha um apelido para os outros te reconhecerem.");
     setBusy(true);
-    const res = await api<{ code: string; token: string; playerId: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ nickname, piece, accessory, game: "nota" }) });
-    setBusy(false);
-    if (!res.ok) return setErr(res.message);
+    const res = await api<{ code: string; token: string; playerId: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ nickname, piece, accessory }) });
+    if (!res.ok) {
+      setBusy(false);
+      return setErr(res.message);
+    }
+    // Se falhar, a sala abre com o jogo padrão e dá para trocar no lobby.
+    if (game) await api(`/api/rooms/${res.data.code}/actions`, { method: "POST", token: res.data.token, body: JSON.stringify({ id: crypto.randomUUID(), action: { type: "set-game", game } }) });
     saveCreds(res.data.code, { token: res.data.token, playerId: res.data.playerId });
     router.push(`/sala/${res.data.code}`);
   };
@@ -46,6 +58,11 @@ export function SalaHome() {
           <Piece kind="tijolo" mood="happy" size={48} />
           <h2>Criar uma sala</h2>
         </div>
+        {game && (
+          <p className="-mt-1">
+            Vocês vão jogar <b>{getGame(game)?.name}</b>. Dá para trocar depois.
+          </p>
+        )}
         <label className="grid gap-2">
           <span className="label">Seu apelido</span>
           <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={24} autoComplete="nickname" placeholder="Como a turma te chama" />

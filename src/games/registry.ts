@@ -140,8 +140,8 @@ export const GAMES: GameDefinition[] = [
     piece: "bolota",
     tint: "var(--color-chiclete-t)",
     players: { min: 2, max: 12 },
-    modes: ["shared"],
-    available: ["shared"],
+    modes: ["shared", "room"],
+    available: ["shared", "room"],
     status: "ready",
     minutes: "2 minutos por vez",
     rules: [
