@@ -1,6 +1,7 @@
 import type { EmojiPuzzle } from "@/engine/emoji";
 import type { FactItem } from "@/engine/fakefato";
 import type { PromptItem } from "@/engine/provavel";
+import { CONCORDO_HISTORIAS } from "./sala-historias";
 
 /** Conteúdo de Emoji Charada, Bomba-relógio, Fake ou fato e Concordo ou discordo. */
 
@@ -218,6 +219,7 @@ const c = (theme: string, texts: string[]): PromptItem[] => texts.map((text, i) 
 
 /** Frases do Concordo ou discordo: polêmicas leves, que rachem a turma. */
 export const CONCORDO_PROMPTS: PromptItem[] = [
+  ...CONCORDO_HISTORIAS,
   ...c("comida", [
     "Abacaxi na pizza é bom.",
     "Café sem açúcar é melhor.",

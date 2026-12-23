@@ -20,6 +20,7 @@ import { QUIZ_MAIS } from "./quiz-mais.ts";
 import { QUIZ_MAIS_2 } from "./quiz-mais-2.ts";
 import { MENTIRA, MENTIRA_THEMES } from "./mentira.ts";
 import { VD_THEMES } from "./sala-jogos.ts";
+import { HISTORIA_THEMES } from "./sala-historias";
 import { SEXO_THEMES } from "./sexo.ts";
 import { TURMA_MIMICA, TURMA_NOTA_AVALIACAO, TURMA_NOTA_SECRETA, TURMA_QUEM, TURMA_THEMES } from "./turma.ts";
 
@@ -56,6 +57,8 @@ export const THEMES: Theme[] = [
   ...LIMITE_THEMES.filter((t) => !["cultura-pop", "esportes"].includes(t.id)),
   // Temas da Mentira Sincera que ainda não existiam (ver ./mentira.ts).
   ...MENTIRA_THEMES.filter((t) => !TURMA_THEMES.some((x) => x.id === t.id)),
+  // Temas de historinha dos jogos de sala (ver ./sala-historias.ts).
+  ...HISTORIA_THEMES,
   { id: "natal", label: "Natal e Ano Novo" },
   // Categorias do Respostas Sem Perguntas que ainda não existiam (ver ./respostas.ts).
   { id: "historia", label: "História" },

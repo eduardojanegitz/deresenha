@@ -690,8 +690,8 @@ const verdade: ExtraDef<VerdadeState> = {
   min: VERDADE_MIN,
   defaults: { ...DEFAULT_VERDADE_CONFIG },
   config: roundsConfig(1, 5, "vezes"),
-  themes: ["vd-leve", "vd-ousado"],
-  defaultThemes: ["vd-leve"],
+  themes: ["vd-leve", "vd-junto", "vd-palco", "vd-ousado"],
+  defaultThemes: ["vd-leve", "vd-junto", "vd-palco"],
   create: (c, players, ctx) => createVerdade({ rounds: Number(c.rounds) }, players, ctx.rng),
   act(s, raw, ctx) {
     const a = parse(z.object({ type: z.enum(["choose", "swap", "vote", "close", "next", "pass-turn"]), kind: z.enum(["verdade", "desafio"]).optional(), ok: z.boolean().optional() }), raw);

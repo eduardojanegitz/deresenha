@@ -32,10 +32,10 @@ describe("conteúdo", () => {
   });
   it("todo tema tem rótulo e verdade ou desafio tem os dois tipos nos dois níveis", () => {
     for (const p of [...PENSA_PROMPTS, ...VD_CARDS]) expect(THEMES.some((t) => t.id === p.theme), p.theme).toBe(true);
-    for (const theme of ["vd-leve", "vd-ousado"]) for (const kind of ["verdade", "desafio"]) expect(VD_CARDS.some((c) => c.theme === theme && c.kind === kind)).toBe(true);
+    for (const theme of ["vd-leve", "vd-junto", "vd-palco", "vd-ousado"]) for (const kind of ["verdade", "desafio"]) expect(VD_CARDS.some((c) => c.theme === theme && c.kind === kind)).toBe(true);
   });
-  it("sala nova começa só com as cartas leves", () => {
-    expect(EXTRA_DEFAULT_THEMES.verdade).toEqual(["vd-leve"]);
+  it("sala nova começa sem as cartas ousadas", () => {
+    expect(EXTRA_DEFAULT_THEMES.verdade).toEqual(["vd-leve", "vd-junto", "vd-palco"]);
   });
 });
 

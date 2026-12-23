@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 324 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 331 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -111,6 +111,9 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   Stop, Quem disse isso?, Dicionário maluco, Termômetro, Emoji Charada, Bomba-relógio, Fake ou fato,
   Concordo ou discordo, Pensou igual, Palavra proibida, Verdade ou desafio, Duelo de guitarra, Batalha de DJ, Corrida de digitação)
   usam só o conteúdo embutido.
+- Temas de historinha (`src/content/sala-historias.ts`): Reality, Tribunal, Fim do mundo, Grupo do zap, Novela e Bola de cristal,
+  os mesmos em Quem é mais provável?, Eu Nunca, Complete a frase, Concordo ou discordo e Quem disse isso?. Todos servem para
+  família. Tema novo: entrada em `HISTORIA_THEMES` e frases nas cinco listas (o teste cobra).
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
@@ -129,7 +132,7 @@ Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora
 não toca tique-taque), Fake ou fato (o tema é só o assunto, para não entregar a resposta), Concordo ou discordo
 (só o total de quem concorda aparece, nunca quem votou o quê), Pensou igual (pontua quem escreve igual à
 turma), Palavra proibida (Tabu: só quem descreve vê a carta, toca no nome de quem acertou),
-Verdade ou desafio (turma vota se valeu; cartas Leve e Ousado), Truco (Paulista com vira ou Mineiro;
+Verdade ou desafio (turma vota se valeu; cartas Leve, Todo mundo junto, Hora do teatro e Ousado), Truco (Paulista com vira ou Mineiro;
 1x1, 2x2 ou 3x3 e quem sobra vira plateia; TRUCO/SEIS/NOVE/DOZE na tela de todos, sinal secreto pro
 parceiro, falas para provocar, mão de onze, mão de ferro, carta coberta, mão seguinte começa sozinha;
 os jogadores ficam em `players` e a plateia em `audience`, para a prenda não cair em quem só assistiu),

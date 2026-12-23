@@ -1,4 +1,5 @@
 import type { PromptItem } from "@/engine/provavel";
+import { COMPLETE_HISTORIAS, EU_NUNCA_HISTORIAS, PROVAVEL_HISTORIAS } from "./sala-historias";
 
 /**
  * Conteúdo dos jogos que só existem no Modo Sala: Quem é mais provável?, Eu Nunca e
@@ -9,6 +10,7 @@ const make = (prefix: string) => (theme: string, texts: string[]): PromptItem[] 
 
 const p = make("provavel");
 export const PROVAVEL_PROMPTS: PromptItem[] = [
+  ...PROVAVEL_HISTORIAS,
   ...p("role", [
     "Quem é mais provável de dormir no meio da balada?",
     "Quem é mais provável de chegar no rolê só quando todo mundo já está indo embora?",
@@ -151,6 +153,7 @@ export const PROVAVEL_PROMPTS: PromptItem[] = [
 
 const n = make("eununca");
 export const EU_NUNCA_PROMPTS: PromptItem[] = [
+  ...EU_NUNCA_HISTORIAS,
   ...n("role", [
     "Eu nunca dormi na casa de alguém depois de uma festa sem avisar em casa.",
     "Eu nunca fui expulso de uma festa.",
@@ -289,6 +292,7 @@ export const EU_NUNCA_PROMPTS: PromptItem[] = [
 
 const c = make("complete");
 export const COMPLETE_PROMPTS: PromptItem[] = [
+  ...COMPLETE_HISTORIAS,
   ...c("role", [
     "O melhor rolê da minha vida terminou com ___.",
     "A pior música para tocar no fim da festa é ___.",

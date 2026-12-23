@@ -1,5 +1,6 @@
 import type { DictWord } from "@/engine/dicionario";
 import type { PromptItem } from "@/engine/provavel";
+import { QUEM_DISSE_HISTORIAS } from "./sala-historias";
 
 /**
  * Conteúdo de Stop, Quem disse isso?, Dicionário maluco e Termômetro. Fica embutido no app,
@@ -33,6 +34,7 @@ const make = (prefix: string) => (theme: string, texts: string[]): PromptItem[] 
 const q = make("quemdisse");
 /** Perguntas do Quem disse isso?: sobre a vida de cada um, para a turma adivinhar quem respondeu. */
 export const QUEM_DISSE_PROMPTS: PromptItem[] = [
+  ...QUEM_DISSE_HISTORIAS,
   ...q("micos", [
     "Qual foi o maior mico que você já pagou?",
     "Qual foi a coisa mais vergonhosa que você já fez bêbado?",

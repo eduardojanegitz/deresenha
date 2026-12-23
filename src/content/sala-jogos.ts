@@ -214,10 +214,12 @@ export const TABU_CARDS: TabuCard[] = [
 
 export const VD_THEMES: Theme[] = [
   { id: "vd-leve", label: "Leve" },
+  { id: "vd-junto", label: "Todo mundo junto" },
+  { id: "vd-palco", label: "Hora do teatro" },
   { id: "vd-ousado", label: "Ousado" },
 ];
 
-const v = (theme: "vd-leve" | "vd-ousado", kind: VerdadeCard["kind"], texts: string[]): VerdadeCard[] =>
+const v = (theme: "vd-leve" | "vd-junto" | "vd-palco" | "vd-ousado", kind: VerdadeCard["kind"], texts: string[]): VerdadeCard[] =>
   texts.map((text, i) => ({ id: `${theme}-${kind}-${i + 1}`, theme, kind, text }));
 
 /** Cartas de Verdade ou desafio. Os desafios dão para fazer ali mesmo, na roda. */
@@ -273,6 +275,68 @@ export const VD_CARDS: VerdadeCard[] = [
     "Desenhe alguém da roda em 30 segundos e mostre para todos.",
     "Fale uma frase em outra língua, mesmo inventada, com muita convicção.",
     "Faça um rap de 4 versos sobre a pessoa à sua esquerda.",
+  ]),
+  ...v("vd-junto", "verdade", [
+    "Escolha alguém: a pessoa tenta adivinhar qual é o seu maior medo. Diga se ela acertou.",
+    "Qual foi a melhor história que você já viveu com alguém desta roda?",
+    "Aponte quem daqui você chamaria para resolver um problema às 3 da manhã. Por quê?",
+    "Que qualidade de alguém desta roda você queria ter?",
+    "Qual foi a sua primeira impressão de cada pessoa daqui?",
+    "Conte duas verdades e uma mentira. A turma vota em qual é a mentira.",
+    "Quem desta roda seria o melhor chefe? E o pior?",
+    "Que apelido você daria para esta turma?",
+    "A turma escolhe um assunto e você conta uma história sua sobre ele.",
+    "Quem daqui sabe mais segredos seus?",
+    "Se cada pessoa desta roda fosse um bicho, qual seria?",
+    "Todo mundo aponta, ao mesmo tempo, quem mais se parece com você. Você concorda?",
+  ]),
+  ...v("vd-junto", "desafio", [
+    "Comande uma ola: a turma tem que fazer três voltas sem errar.",
+    "Ensine um passo de dança. Todo mundo repete junto.",
+    "Puxe um coro de torcida com o nome de alguém da roda e faça a turma cantar.",
+    "Vire maestro: cada pessoa faz um som e você rege a música por 30 segundos.",
+    "Jogue pedra, papel e tesoura com cada pessoa. Ganhe de pelo menos uma.",
+    "Diga 'estátua!'. O primeiro que se mexer faz uma imitação escolhida por você.",
+    "Comece uma história com uma frase. Cada pessoa continua com mais uma, e você inventa o final.",
+    "Monte uma foto de capa de disco com a turma inteira e tire a foto.",
+    "Conte até 20 com a turma, uma pessoa por vez e sem combinar. Se duas falarem juntas, volta ao 1.",
+    "Invente um cumprimento secreto e ensine para todo mundo.",
+    "Brinque de mestre mandou: dê cinco ordens rápidas para a turma.",
+    "Ponha a turma em ordem de aniversário, de janeiro a dezembro, sem ninguém falar.",
+    "Faça a turma inteira rir em 30 segundos, sem encostar em ninguém.",
+    "Telefone sem fio: cochiche uma frase para alguém e deixe dar a volta na roda.",
+    "Crie um grito de guerra para a turma e puxe três vezes, cada vez mais alto.",
+  ]),
+  ...v("vd-palco", "verdade", [
+    "Responda como se estivesse numa entrevista de TV: qual foi o seu maior sucesso?",
+    "Conte o seu maior mico com voz de narrador de documentário.",
+    "Conte como foi o seu dia como se fosse um filme de terror.",
+    "Que papel você faria num filme com esta turma? E os outros?",
+    "Confesse uma mania sua com voz de vilão de novela.",
+    "Se a sua vida virasse filme, quem faria o seu papel?",
+    "Conte uma lembrança da escola como se fosse um conto de fadas.",
+    "Faça o seu discurso de quem ganhou o Oscar: a quem você agradece de verdade?",
+    "Explique o seu trabalho ou estudo como se todos aqui tivessem cinco anos.",
+    "Qual fala de filme ou novela você sabe de cor? Interprete.",
+    "Conte uma notícia verdadeira da sua vida como apresentador de jornal.",
+    "Qual foi a maior atuação da sua vida para escapar de uma bronca?",
+  ]),
+  ...v("vd-palco", "desafio", [
+    "Escolha um parceiro e façam uma cena de novela: um descobre que o outro comeu o seu bolo.",
+    "Apresente a previsão do tempo de dentro de um furacão.",
+    "Seja o guia turístico deste lugar e apresente três pontos famosos da sala.",
+    "Faça a cena da despedida no aeroporto com um objeto da sala.",
+    "Dublagem: duas pessoas fazem uma cena sem som e você dubla as duas.",
+    "Peça uma pizza como se fosse uma missão secreta.",
+    "Faça o comercial de um remédio que cura segunda-feira, com os efeitos colaterais.",
+    "Seja um robô aprendendo a dar um abraço ou um aperto de mão.",
+    "Leia a última mensagem de propaganda que recebeu como se fosse poesia.",
+    "Entreviste alguém da roda como se essa pessoa fosse muito famosa.",
+    "Faça uma cena em câmera lenta: a coxinha caiu no chão.",
+    "Apresente a pessoa à sua direita como se ela fosse entrar num ringue.",
+    "Faça a mesma frase com raiva, com medo e com paixão: 'acabou o papel higiênico'.",
+    "Seja advogado de um objeto da sala e defenda por que ele é inocente.",
+    "Conte uma história conhecida em 20 segundos, só com gestos e sons.",
   ]),
   ...v("vd-ousado", "verdade", [
     "Quem desta roda você beijaria?",
