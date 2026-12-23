@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, useEffect } from "react";
 import { Piece, type Mood } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent } from "@/content/useGameContent";
+import { useGameContent, useThemeChoice } from "@/content/useGameContent";
 import type { NotaChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import {
@@ -55,14 +55,14 @@ export function NotaGame() {
     };
     return { secreta: ids("secreta"), avaliacao: ids("avaliacao") };
   }, [content.challenges, content.themes]);
-  const [themes, setThemes] = useState(allThemes);
-  useEffect(() => setThemes(allThemes), [allThemes]);
+  // Cada modo tem os próprios temas e guarda a própria escolha.
+  const choice = { secreta: useThemeChoice(allThemes.secreta), avaliacao: useThemeChoice(allThemes.avaliacao) };
   useEffect(() => {
     if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
   }, [content.settings]);
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: NotaChallenge[] } | null>(null);
 
-  const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes[config.mode].includes(c.theme)) });
+  const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => choice[config.mode].themes.includes(c.theme)) });
 
   if (content.settings && !content.settings.enabled) return <Unavailable />;
   if (match) {
@@ -72,12 +72,6 @@ export function NotaGame() {
   const mode = config.mode;
   const min = MIN_PLAYERS[mode];
   const set = (p: Partial<NotaConfig>) => setConfig((c) => ({ ...c, ...p }));
-  const toggleTheme = (id: string) =>
-    setThemes((t) => {
-      const cur = t[mode];
-      if (cur.includes(id) && cur.length === 1) return t; // pelo menos um tema
-      return { ...t, [mode]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
-    });
 
   return (
     <SetupShell
@@ -117,7 +111,7 @@ export function NotaGame() {
 
       <PlayersEditor names={names} onChange={setNames} min={min} />
 
-      <ChipGroup label="Temas" multi options={allThemes[mode].map((id) => ({ value: id, label: themeLabel(id) }))} value={themes[mode]} onToggle={toggleTheme} />
+      <ChipGroup label="Temas" multi options={allThemes[mode].map((id) => ({ value: id, label: themeLabel(id) }))} value={choice[mode].themes} onToggle={choice[mode].toggle} />
 
       <Stepper label="Rodadas" value={config.rounds} min={1} max={12} onChange={(rounds) => set({ rounds })} />
 
