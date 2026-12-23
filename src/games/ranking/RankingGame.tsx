@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { RankingChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { createRanking, currentItem, DEFAULT_RANKING_CONFIG, reduceRanking, type RankingAction, type RankingConfig, type RankingState } from "@/engine/ranking";
@@ -17,13 +17,11 @@ import { shareRankingImage } from "./shareImage";
 
 export function RankingGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
   const content = useGameContent("ranking");
   const all = useThemeIds(content.challenges, content.themes);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_RANKING_CONFIG.rounds, content.settings?.defaultRounds);
+  const config: RankingConfig = { ...DEFAULT_RANKING_CONFIG, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: RankingChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -40,7 +38,7 @@ export function RankingGame() {
         value={themes}
         onToggle={toggle}
       />
-      <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={setRounds} />
     </SetupShell>
   );
 }

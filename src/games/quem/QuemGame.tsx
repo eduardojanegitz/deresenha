@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { QuemChallenge } from "@/content/types";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createQuem, DEFAULT_QUEM_CONFIG, QUEM_MIN, QUEM_QUESTION_OPTIONS, QUEM_SECONDS_OPTIONS, quemPoints, reduceQuem, type QuemAction, type QuemConfig, type QuemState } from "@/engine/quem";
 import { FitText } from "@/ui/FitText";
@@ -16,13 +16,12 @@ import { useSound } from "@/ui/sound";
 
 export function QuemGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<QuemConfig>(DEFAULT_QUEM_CONFIG);
+  const [base, setConfig] = useState<QuemConfig>(DEFAULT_QUEM_CONFIG);
   const content = useGameContent("quem-sou-eu");
   const all = useThemeIds(content.challenges, content.themes);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: Math.min(5, Math.max(1, content.settings!.defaultRounds)) }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_QUEM_CONFIG.rounds, content.settings ? Math.min(5, Math.max(1, content.settings.defaultRounds)) : undefined);
+  const config: QuemConfig = { ...base, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: QuemChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -39,7 +38,7 @@ export function QuemGame() {
         value={themes}
         onToggle={toggle}
       />
-      <Stepper label="Voltas (cada um adivinha uma vez por volta)" value={config.rounds} min={1} max={5} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
+      <Stepper label="Voltas (cada um adivinha uma vez por volta)" value={config.rounds} min={1} max={5} onChange={setRounds} />
       <ChipGroup label="Perguntas por vez" options={QUEM_QUESTION_OPTIONS.map((v) => ({ value: v, label: String(v) }))} value={[config.questions]} onToggle={(questions) => setConfig((c) => ({ ...c, questions }))} />
       <ChipGroup label="Tempo por vez" options={QUEM_SECONDS_OPTIONS.map((v) => ({ value: v, label: v ? `${v / 60 >= 1 && v % 60 === 0 ? `${v / 60} min` : `${v} s`}` : "Sem tempo" }))} value={[config.seconds]} onToggle={(seconds) => setConfig((c) => ({ ...c, seconds }))} />
     </SetupShell>

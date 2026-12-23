@@ -6,7 +6,7 @@ import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import { sortLimiteThemes } from "@/content/limite";
 import type { LimiteChallenge } from "@/content/types";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { loadSeen, saveSeen } from "@/history/seen";
 import {
@@ -29,14 +29,12 @@ import { useSound } from "@/ui/sound";
 
 export function LimiteGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<LimiteConfig>(DEFAULT_LIMITE_CONFIG);
   const content = useGameContent("limite");
   const ids = useThemeIds(content.challenges, content.themes);
   const all = useMemo(() => sortLimiteThemes(ids), [ids]);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_LIMITE_CONFIG.rounds, content.settings?.defaultRounds);
+  const config: LimiteConfig = { ...DEFAULT_LIMITE_CONFIG, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: LimiteChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -53,7 +51,7 @@ export function LimiteGame() {
         value={themes}
         onToggle={toggle}
       />
-      <Stepper label="Perguntas" value={config.rounds} min={1} max={20} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
+      <Stepper label="Perguntas" value={config.rounds} min={1} max={20} onChange={setRounds} />
     </SetupShell>
   );
 }

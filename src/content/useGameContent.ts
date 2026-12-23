@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { contentGameOf, customTheme, loadSets, toChallenges, type CustomSet } from "@/custom/customSets";
 import { challengesFor, registerThemes, themesFor } from "./library";
+import { activeRounds } from "./roundsChoice";
 import { activeThemes, toggleTheme } from "./themeChoice";
 import type { Challenge, GameId, Theme } from "./types";
 
@@ -81,4 +82,10 @@ export function useThemeChoice(all: string[]) {
   const themes = useMemo(() => activeThemes(all, choice), [all, choice]);
   const toggle = useCallback((id: string) => setChoice((c) => toggleTheme(all, c, id)), [all]);
   return { themes, toggle };
+}
+
+/** Rodadas na configuração: o padrão do painel vale até a pessoa mexer; depois, vale o número dela. */
+export function useRoundsChoice(initial: number, panel: number | undefined) {
+  const [choice, setChoice] = useState<number | null>(null);
+  return [activeRounds(initial, panel, choice), setChoice as (rounds: number) => void] as const;
 }

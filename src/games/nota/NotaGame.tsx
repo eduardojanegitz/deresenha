@@ -1,10 +1,10 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { Piece, type Mood } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeChoice } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice } from "@/content/useGameContent";
 import type { NotaChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import {
@@ -46,7 +46,7 @@ const LABEL = (d: number) => (d === 0 ? "Na mosca" : d === 1 ? "Quase" : d === 2
 
 export function NotaGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<NotaConfig>(DEFAULT_NOTA_CONFIG);
+  const [base, setConfig] = useState<NotaConfig>(DEFAULT_NOTA_CONFIG);
   const content = useGameContent("nota");
   const allThemes = useMemo(() => {
     const ids = (kind: "secreta" | "avaliacao") => {
@@ -57,9 +57,8 @@ export function NotaGame() {
   }, [content.challenges, content.themes]);
   // Cada modo tem os próprios temas e guarda a própria escolha.
   const choice = { secreta: useThemeChoice(allThemes.secreta), avaliacao: useThemeChoice(allThemes.avaliacao) };
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_NOTA_CONFIG.rounds, content.settings?.defaultRounds);
+  const config: NotaConfig = { ...base, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: NotaChallenge[] } | null>(null);
 
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => choice[config.mode].themes.includes(c.theme)) });
@@ -113,7 +112,7 @@ export function NotaGame() {
 
       <ChipGroup label="Temas" multi options={allThemes[mode].map((id) => ({ value: id, label: themeLabel(id) }))} value={choice[mode].themes} onToggle={choice[mode].toggle} />
 
-      <Stepper label="Rodadas" value={config.rounds} min={1} max={12} onChange={(rounds) => set({ rounds })} />
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={12} onChange={setRounds} />
 
       {mode === "secreta" ? (
         <>

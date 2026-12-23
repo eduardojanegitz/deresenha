@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Difficulty, MimicaChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { createMimica, currentActor, currentTeam, DEFAULT_MIMICA_CONFIG, reduceMimica, totalTurns, type MimicaAction, type MimicaConfig, type MimicaState } from "@/engine/mimica";
@@ -22,13 +22,12 @@ const TEAM_PIECE = ["bolota", "tijolo", "meialua", "pino"] as const;
 
 export function MimicaGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<MimicaConfig>(DEFAULT_MIMICA_CONFIG);
+  const [base, setConfig] = useState<MimicaConfig>(DEFAULT_MIMICA_CONFIG);
   const content = useGameContent("mimica");
   const all = useThemeIds(content.challenges, content.themes);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, turnsPerTeam: Math.min(10, content.settings!.defaultRounds) }));
-  }, [content.settings]);
+  const [turnsPerTeam, setTurnsPerTeam] = useRoundsChoice(DEFAULT_MIMICA_CONFIG.turnsPerTeam, content.settings ? Math.min(10, content.settings.defaultRounds) : undefined);
+  const config: MimicaConfig = { ...base, turnsPerTeam };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: MimicaChallenge[] } | null>(null);
   const set = (p: Partial<MimicaConfig>) => setConfig((c) => ({ ...c, ...p }));
   const min = config.teams === "individual" ? 2 : config.teams * 2;
@@ -70,7 +69,7 @@ export function MimicaGame() {
         onToggle={toggle}
       />
       <ChipGroup label="Tempo por vez" options={[45, 60, 90].map((v) => ({ value: v, label: `${v} s` }))} value={[config.turnSec]} onToggle={(turnSec) => set({ turnSec })} />
-      <Stepper label={config.teams === "individual" ? "Vezes por pessoa" : "Vezes por time"} value={config.turnsPerTeam} min={1} max={10} onChange={(turnsPerTeam) => set({ turnsPerTeam })} />
+      <Stepper label={config.teams === "individual" ? "Vezes por pessoa" : "Vezes por time"} value={config.turnsPerTeam} min={1} max={10} onChange={setTurnsPerTeam} />
       <ChipGroup label="Pulos por vez" options={[{ value: 1, label: "1" }, { value: 3, label: "3" }, { value: -1, label: "Sem limite" }]} value={[config.skipsPerTurn]} onToggle={(skipsPerTurn) => set({ skipsPerTurn })} />
     </SetupShell>
   );

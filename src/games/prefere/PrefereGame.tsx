@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { PrefereChallenge } from "@/content/types";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, tallyPrefere, type PrefereAction, type PrefereChoice, type PrefereConfig, type PrefereState } from "@/engine/prefere";
 import { EndActions, MatchFrame, SetupShell, Unavailable, type NightLink } from "@/ui/frame";
@@ -15,13 +15,12 @@ import { useSound } from "@/ui/sound";
 
 export function PrefereGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<PrefereConfig>(DEFAULT_PREFERE_CONFIG);
+  const [base, setConfig] = useState<PrefereConfig>(DEFAULT_PREFERE_CONFIG);
   const content = useGameContent("voce-prefere");
   const all = useThemeIds(content.challenges, content.themes);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_PREFERE_CONFIG.rounds, content.settings?.defaultRounds);
+  const config: PrefereConfig = { ...base, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: PrefereChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -38,7 +37,7 @@ export function PrefereGame() {
         value={themes}
         onToggle={toggle}
       />
-      <Stepper label="Rodadas" value={config.rounds} min={1} max={20} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={20} onChange={setRounds} />
       <Toggle checked={config.scoreMajority} onChange={(scoreMajority) => setConfig((c) => ({ ...c, scoreMajority }))}>
         Dar 1 ponto para quem ficar com a maioria
       </Toggle>

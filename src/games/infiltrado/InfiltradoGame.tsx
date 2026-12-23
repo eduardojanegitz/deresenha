@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { useGameContent, useThemeChoice, useThemeIds } from "@/content/useGameContent";
+import { useGameContent, useRoundsChoice, useThemeChoice, useThemeIds } from "@/content/useGameContent";
 import type { InfiltradoChallenge } from "@/content/types";
 import type { Player } from "@/engine/core";
 import { loadSeen, saveSeen } from "@/history/seen";
@@ -31,13 +31,12 @@ import { useSound } from "@/ui/sound";
 
 export function InfiltradoGame() {
   const [names, setNames] = usePlayerNames();
-  const [config, setConfig] = useState<InfiltradoConfig>(DEFAULT_INFILTRADO_CONFIG);
+  const [base, setConfig] = useState<InfiltradoConfig>(DEFAULT_INFILTRADO_CONFIG);
   const content = useGameContent("infiltrado");
   const all = useThemeIds(content.challenges, content.themes);
   const { themes, toggle } = useThemeChoice(all);
-  useEffect(() => {
-    if (content.settings) setConfig((c) => ({ ...c, rounds: content.settings!.defaultRounds }));
-  }, [content.settings]);
+  const [rounds, setRounds] = useRoundsChoice(DEFAULT_INFILTRADO_CONFIG.rounds, content.settings?.defaultRounds);
+  const config: InfiltradoConfig = { ...base, rounds };
   const [match, setMatch] = useState<{ key: number; players: Player[]; pool: InfiltradoChallenge[] } | null>(null);
   const start = () => setMatch({ key: Date.now(), players: toPlayers(names), pool: content.challenges.filter((c) => themes.includes(c.theme)) });
 
@@ -55,7 +54,7 @@ export function InfiltradoGame() {
         onToggle={toggle}
       />
       <ModePicker value={modeOf(config)} onChange={(mode) => setConfig((c) => ({ ...c, mode }))} />
-      <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={(rounds) => setConfig((c) => ({ ...c, rounds }))} />
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={10} onChange={setRounds} />
       <Stepper label="Voltas de dicas antes de votar" value={config.hintRounds} min={1} max={3} onChange={(hintRounds) => setConfig((c) => ({ ...c, hintRounds }))} />
     </SetupShell>
   );
