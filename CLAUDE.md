@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 308 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 311 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -101,6 +101,8 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   "Criar sala" leva a `/sala?jogo=<id>#criar` e a sala nasce com ele escolhido. Um teste confere `available` do registro.
 - Texto escrito pela turma pode ser comprido: em cartão de destaque use `FitText` (`src/ui/FitText.tsx`), que acha a maior
   letra que cabe sem cortar (usado no Quem Sou Eu?). Não use `truncate` em palavra que a turma precisa ler.
+- Página Sala (`SalaHome.tsx`) e entrada pelo código (`JoinForm` no `RoomScreen.tsx`) usam o mesmo `PlayerCard.tsx`
+  (peça, apelido e enfeite). A última escolha fica no aparelho (`src/rooms/profile.ts`, `deresenha:eu`).
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

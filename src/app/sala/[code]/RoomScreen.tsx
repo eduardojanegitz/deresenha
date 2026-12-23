@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { PIECE_KINDS, type Accessory, type PieceKind, type Player } from "@/engine/core";
+import { PIECE_KINDS, type Player } from "@/engine/core";
 import { guessersOf } from "@/engine/nota";
 import { EndPhase, RevealPhase } from "@/games/nota/NotaGame";
 import { usePip, useStartAlert } from "@/rooms/alerts";
@@ -28,7 +28,8 @@ import { QuizRoom } from "./QuizRoom";
 
 import { ErrorNote, NumberPad, PhaseStage, Progress, PromptCard, Scoreboard, useTone, Who } from "@/ui/play";
 import { useSound } from "@/ui/sound";
-import { PiecePicker } from "../PiecePicker";
+import { PlayerCard } from "../PlayerCard";
+import { loadProfile, saveProfile, type Profile } from "@/rooms/profile";
 
 export type Room = ReturnType<typeof useRoom>;
 
@@ -164,16 +165,16 @@ function ConnectionBanner({ conn }: { conn: Room["conn"] }) {
 /* ---------- entrar ---------- */
 
 function JoinForm({ code, room }: { code: string; room: Room }) {
-  const [nickname, setNickname] = useState("");
-  const [piece, setPiece] = useState<PieceKind>(PIECE_KINDS[Math.floor(Math.random() * PIECE_KINDS.length)]!);
-  const [accessory, setAccessory] = useState<Accessory | null>(null);
+  const [saved] = useState(loadProfile);
+  const [me, setMe] = useState<Profile>(() => saved ?? { nickname: "", piece: PIECE_KINDS[Math.floor(Math.random() * PIECE_KINDS.length)]!, accessory: null });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nickname.trim()) return setErr("Escolha um apelido para os outros te reconhecerem.");
+    if (!me.nickname.trim()) return setErr("Escolha um apelido para os outros te reconhecerem.");
     setBusy(true);
-    const problem = await room.enter(nickname, piece, accessory);
+    const problem = await room.enter(me.nickname, me.piece, me.accessory);
+    if (!problem) saveProfile(me);
     setBusy(false);
     setErr(problem);
   };
@@ -183,14 +184,8 @@ function JoinForm({ code, room }: { code: string; room: Room }) {
         <span className="muted">Entrando na sala</span>
         <CodeTiles code={code} />
       </div>
-      <label className="grid gap-2">
-        <span className="label">Seu apelido</span>
-        <input className="input" value={nickname} onChange={(e) => (setNickname(e.target.value), setErr(null))} maxLength={24} autoComplete="nickname" placeholder="Como a turma te chama" autoFocus />
-      </label>
-      <PiecePicker value={piece} onChange={setPiece} accessory={accessory} onAccessory={setAccessory} />
-      <p role="alert" className="text-[15px] font-semibold text-[var(--color-erro)]">
-        {err}
-      </p>
+      {/* Quem já tem apelido guardado não precisa do teclado abrindo na cara. */}
+      <PlayerCard value={me} onChange={(p) => (setMe(p), setErr(null))} error={err} autoFocus={!saved} />
       <button className="btn btn-gema" type="submit" disabled={busy}>
         {busy ? "Entrando…" : "Entrar na sala"}
       </button>
