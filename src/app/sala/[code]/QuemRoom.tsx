@@ -6,6 +6,7 @@ import { Piece } from "@/brand/Piece";
 import type { Player } from "@/engine/core";
 import { QUEM_NAME_MAX, type QuemSalaView } from "@/engine/quem-sala";
 import type { RoomView } from "@/rooms/room";
+import { FitText } from "@/ui/FitText";
 import { ErrorNote, PhaseStage, Podium, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import type { Room } from "./RoomScreen";
@@ -128,7 +129,9 @@ function WritePhase({ s, me, amHost, hostName, offline, P, game, pending }: Phas
         ) : (
           <div className="card grid justify-items-center gap-1 rounded-[24px] p-5 text-center">
             <span className="text-[14px] font-semibold text-[var(--fg-2)]">{target.name} vai ser</span>
-            <b className="font-display text-[clamp(26px,8vw,36px)] leading-tight font-black">{s.myWritten}</b>
+            <b className="font-display w-full leading-tight font-black">
+              <FitText text={s.myWritten ?? ""} min={22} max={36} />
+            </b>
             <button className="mt-1 text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4" onClick={() => setEditing(true)}>
               Trocar
             </button>
@@ -262,7 +265,9 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
       {/* Meu cartão */}
       <section className={`grid justify-items-center gap-1 rounded-[24px] p-4 text-center ${iSolved ? "bg-[var(--color-ok)] text-[var(--color-tinta)]" : "bg-[var(--color-noite-2)] text-white shadow-[inset_0_0_0_3px_#1E5A48]"}`}>
         <span className="text-[14px] font-semibold opacity-80">{iSolved ? `Você acertou em ${s.solved.indexOf(me) + 1}º lugar!` : iGaveUp ? "Você desistiu. Você era" : "Você é…"}</span>
-        <b className="font-display text-[clamp(30px,9vw,42px)] leading-tight font-black">{mine ? mine.name : "???"}</b>
+        <b className="font-display w-full leading-tight font-black">
+          <FitText text={mine ? mine.name : "???"} min={24} max={42} />
+        </b>
         {!mine && <span className="text-[14px] opacity-75">{left.length > 1 ? "Todo mundo sabe, menos você." : "Só falta você!"}</span>}
       </section>
 
@@ -279,7 +284,7 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
               <motion.li
                 layout={!reduce}
                 key={id}
-                className={`grid grid-cols-[auto_1fr] items-center gap-3 rounded-[22px] border-[2.5px] bg-[var(--card)] p-3 ${turn ? "border-[var(--color-gema)] shadow-[inset_0_0_0_1.5px_var(--color-gema)]" : "border-[var(--line)]"} ${offline.has(id) ? "opacity-55" : ""}`}
+                className={`grid grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-3 gap-y-2 rounded-[22px] border-[2.5px] bg-[var(--card)] p-3 ${turn ? "border-[var(--color-gema)] shadow-[inset_0_0_0_1.5px_var(--color-gema)]" : "border-[var(--line)]"} ${offline.has(id) ? "opacity-55" : ""}`}
               >
                 <Piece kind={p.piece} accessory={p.accessory} size={44} mood={place >= 0 ? "happy" : turn ? "wow" : "neutral"} />
                 <div className="grid min-w-0 gap-0.5">
@@ -287,11 +292,14 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
                     {p.name}
                     {place >= 0 ? ` · acertou em ${place + 1}º` : s.gaveUp.includes(id) ? " · desistiu" : turn ? " · na vez" : ""}
                   </span>
-                  <b className="font-display truncate text-[22px] leading-tight font-black">{who?.name ?? "?"}</b>
                   <span className="text-[13px] text-[var(--fg-2)]">
                     {who?.by ? `ideia de ${who.by === me ? "você" : P(who.by).name}` : "sorteado pelo app"} · {s.turns[id] ?? 0} {s.turns[id] === 1 ? "vez" : "vezes"}
                   </span>
                 </div>
+                {/* O personagem ocupa a largura toda do cartão e nunca é cortado. */}
+                <b className="font-display col-span-2 px-1 pb-1 text-center leading-tight font-black">
+                  <FitText text={who?.name ?? "?"} min={22} max={38} />
+                </b>
               </motion.li>
             );
           })}
@@ -332,7 +340,7 @@ function JudgeCard({ s, P, onJudge, pending }: { s: QuemSalaView; P: (id: string
   return (
     <motion.section initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="grid gap-3 rounded-[26px] bg-[var(--color-lilas)] p-5 text-[var(--color-tinta)] shadow-[0_6px_0_var(--color-lilas-d)]">
       <b className="font-display text-[22px] leading-tight font-black">Vale ou não vale?</b>
-      <p className="text-[16px] font-semibold">
+      <p className="text-[18px] font-semibold [overflow-wrap:anywhere]">
         {P(g.playerId).name} chutou <b>“{g.guess}”</b>. O personagem é <b>{real}</b>.
       </p>
       <div className="grid grid-cols-2 gap-2.5">
@@ -385,7 +393,7 @@ function EventToast({ s, P, me }: { s: QuemSalaView; P: (id: string) => Player; 
           <b className="font-display text-[clamp(24px,7vw,32px)] leading-tight font-black">
             {e.type === "hit" ? `${isMe ? "Você acertou" : `${who.name} acertou`}! ${e.place}º lugar` : e.type === "miss" ? `${isMe ? "Você errou" : `${who.name} errou`}!` : `${isMe ? "Você desistiu" : `${who.name} desistiu`}`}
           </b>
-          <span className="text-[16px] font-semibold">
+          <span className="text-[18px] font-semibold [overflow-wrap:anywhere]">
             {e.type === "miss" ? `Chutou “${e.guess}”. Continua na roda.` : name ? `Era ${name}.` : ""}
           </span>
         </motion.div>
@@ -441,11 +449,11 @@ function EndPhase({ s, P, children }: { s: QuemSalaView; P: (id: string) => Play
           const who = s.identities[id];
           const place = s.solved.indexOf(id);
           return (
-            <li key={id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[20px] bg-[var(--card)] py-2.5 pr-4 pl-2.5">
+            <li key={id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] bg-[var(--card)] py-2.5 pr-4 pl-2.5">
               <Piece kind={p.piece} accessory={p.accessory} size={40} mood={place >= 0 ? "happy" : "sad"} />
               <div className="grid min-w-0">
                 <span className="text-[14px] font-semibold text-[var(--fg-2)]">{p.name} era</span>
-                <b className="font-display truncate text-xl font-black">{who?.name ?? "?"}</b>
+                <b className="font-display text-xl leading-tight font-black [overflow-wrap:anywhere]">{who?.name ?? "?"}</b>
                 {who?.by && <span className="text-[13px] text-[var(--fg-2)]">ideia de {P(who.by).name}</span>}
               </div>
               <span className="font-display text-right text-[15px] font-extrabold">{place >= 0 ? `${place + 1}º` : s.gaveUp.includes(id) ? "desistiu" : "não chegou"}</span>

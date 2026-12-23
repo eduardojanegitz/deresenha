@@ -8,6 +8,7 @@ import type { QuemChallenge } from "@/content/types";
 import { useGameContent, useThemeIds } from "@/content/useGameContent";
 import type { Player } from "@/engine/core";
 import { createQuem, DEFAULT_QUEM_CONFIG, QUEM_MIN, QUEM_QUESTION_OPTIONS, QUEM_SECONDS_OPTIONS, quemPoints, reduceQuem, type QuemAction, type QuemConfig, type QuemState } from "@/engine/quem";
+import { FitText } from "@/ui/FitText";
 import { EndActions, MatchFrame, SetupShell, Unavailable, type NightLink } from "@/ui/frame";
 import { PlayersEditor, toPlayers, usePlayerNames } from "@/ui/players";
 import { ChipGroup, ErrorNote, PhaseStage, Podium, RestOfPodium, Progress, Scoreboard, Stepper, Timer, useEngine, useTone } from "@/ui/play";
@@ -113,10 +114,10 @@ export function QuemMatch({ config, players, pool, onRematch, onSetup, night }: 
             initial={reduce ? false : { rotateX: 90, opacity: 0 }}
             animate={{ rotateX: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            className="grid min-h-[200px] place-items-center rounded-[32px] bg-[var(--color-gema)] p-6 text-center shadow-[0_7px_0_var(--color-gema-d)]"
+            className="rounded-[32px] bg-[var(--color-gema)] px-4 py-5 text-center shadow-[0_7px_0_var(--color-gema-d)]"
           >
-            <span className="grid gap-1">
-              <span className="font-display text-[clamp(40px,13vw,72px)] leading-[1.02] font-black text-[var(--color-tinta)]">{s.identity.name}</span>
+            <span className="grid gap-2">
+              <FitText text={s.identity.name} min={26} max={112} minHeight="clamp(150px, 30dvh, 300px)" className="font-display leading-[1.04] font-black text-[var(--color-tinta)]" />
               <span className="text-[15px] font-semibold text-[var(--color-tinta-2)]">{themeLabel(s.identity.theme)}</span>
             </span>
           </motion.div>
@@ -157,8 +158,8 @@ export function QuemMatch({ config, players, pool, onRematch, onSetup, night }: 
         <div className="grid justify-items-center gap-5 text-center">
           <Piece kind={guesser.piece} mood={hit ? "happy" : "sad"} size={96} />
           <span className="muted">{guesser.name} era</span>
-          <motion.h1 initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-[clamp(34px,10vw,56px)]">
-            {s.identity.name}
+          <motion.h1 initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full">
+            <FitText text={s.identity.name} min={24} max={56} minHeight="clamp(80px, 18dvh, 150px)" />
           </motion.h1>
           <p className="text-lg">
             {hit ? (
@@ -196,7 +197,7 @@ export function QuemMatch({ config, players, pool, onRematch, onSetup, night }: 
             {s.history.map((h, i) => (
               <li key={i} className="card flex items-center gap-3 rounded-[18px] px-3 py-2">
                 <Piece kind={P(h.guesserId).piece} size={32} mood={h.outcome === "hit" ? "happy" : "sad"} />
-                <span className="flex-1">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <b>{P(h.guesserId).name}</b> <span className="muted">era</span> <b>{h.name}</b>
                 </span>
                 <span className="text-[14px] font-semibold text-[var(--fg-2)]">{h.outcome === "hit" ? `+${h.gained}` : "errou"}</span>

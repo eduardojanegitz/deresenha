@@ -99,6 +99,8 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   (ficam no endereço: `?gente=3&num=celular&assunto=bola`); jogo que não existe no Modo Sala precisa de assunto em
   `ONLY_SHARED`. Cartão `Tile` no `Library.tsx`, usado também em "Se gostar deste, tente". Na página do jogo,
   "Criar sala" leva a `/sala?jogo=<id>#criar` e a sala nasce com ele escolhido. Um teste confere `available` do registro.
+- Texto escrito pela turma pode ser comprido: em cartão de destaque use `FitText` (`src/ui/FitText.tsx`), que acha a maior
+  letra que cabe sem cortar (usado no Quem Sou Eu?). Não use `truncate` em palavra que a turma precisa ler.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,
