@@ -1,13 +1,11 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
 import { standings, type Player } from "@/engine/core";
 import { provavelTally, type ProvavelView } from "@/engine/provavel";
 import type { QuizView } from "@/engine/quiz";
 import type { TvView } from "@/rooms/room";
-import { useSound } from "@/ui/sound";
-import { TvPiece } from "./tvUi";
+import { TvClock, TvPiece } from "./tvUi";
 
 /** Mesmas cores e marcas das alternativas no celular (QuizRoom). */
 const OPTION = [
@@ -18,10 +16,10 @@ const OPTION = [
 ];
 
 /** Bonecos de quem está jogando: apagado enquanto pensa, animado depois de responder. */
-function Waiting({ players, done, view }: { players: Player[]; done: string[]; view: TvView }) {
+export function Waiting({ players, done, view, label = "Quem já respondeu" }: { players: Player[]; done: string[]; view: TvView; label?: string }) {
   const gone = new Set(view.players.filter((p) => p.left).map((p) => p.id));
   return (
-    <ul className="flex flex-wrap justify-center gap-x-[1.4em] gap-y-[.6em]" aria-label="Quem já respondeu">
+    <ul className="flex flex-wrap justify-center gap-x-[1.4em] gap-y-[.6em]" aria-label={label}>
       {players
         .filter((p) => !gone.has(p.id))
         .map((p) => {
@@ -40,27 +38,9 @@ function Waiting({ players, done, view }: { players: Player[]; done: string[]; v
 /* ---------- Quiz Relâmpago ---------- */
 
 export function QuizTv({ s, view, serverNow }: { s: QuizView; view: TvView; serverNow: () => number }) {
-  const { play } = useSound();
   const reduce = useReducedMotion();
   const open = s.phase === "question";
-  const end = s.startedAt + s.config.seconds * 1000;
-  const [left, setLeft] = useState(s.config.seconds);
-  const last = useRef(-1);
-  useEffect(() => {
-    if (!open) return;
-    const tick = () => {
-      const sec = Math.min(s.config.seconds, Math.max(0, Math.ceil((end - serverNow()) / 1000)));
-      setLeft(sec);
-      if (sec !== last.current && sec > 0 && sec <= 5) play("tick");
-      last.current = sec;
-    };
-    tick();
-    const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [open, end, serverNow, play, s.config.seconds]);
-
   const answers = s.answers ?? {};
-  const low = left <= 5;
   return (
     <div className="grid h-full grid-rows-[auto_1fr_auto] gap-[1.5em]">
       <div className="grid grid-cols-[1fr_auto] items-center gap-[2em]">
@@ -70,11 +50,7 @@ export function QuizTv({ s, view, serverNow }: { s: QuizView; view: TvView; serv
           </p>
           <h1 className="mt-[.15em] !text-[3.1em] text-balance">{s.question.text}</h1>
         </div>
-        {open && (
-          <motion.b key={low ? left : "ok"} initial={low && !reduce ? { scale: 1.3 } : false} animate={{ scale: 1 }} className={`num grid size-[1.9em] place-items-center rounded-full text-[4em] ${low ? "bg-[var(--color-erro)] text-white" : "bg-[var(--card)]"}`} role="timer">
-            {left}
-          </motion.b>
-        )}
+        {open && <TvClock key={s.startedAt} end={s.startedAt + s.config.seconds * 1000} total={s.config.seconds} serverNow={serverNow} />}
       </div>
       <ul className="grid grid-cols-2 content-center gap-[1.2em]">
         {s.question.options.map((opt, i) => {
@@ -115,7 +91,7 @@ export function QuizTv({ s, view, serverNow }: { s: QuizView; view: TvView; serv
 }
 
 /** Os cinco primeiros, lado a lado. */
-function ScoreStrip({ players, scores }: { players: Player[]; scores: Record<string, number> }) {
+export function ScoreStrip({ players, scores }: { players: Player[]; scores: Record<string, number> }) {
   return (
     <ol className="flex flex-wrap justify-center gap-[.8em]" aria-label="Placar">
       {standings(players, scores)

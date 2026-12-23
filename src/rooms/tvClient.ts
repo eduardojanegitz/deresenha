@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./client";
+import { api, roomGone } from "./client";
 import type { TvView } from "./room";
 
 /** Acompanha a sala no telão: a mesma consulta "mudou algo?" dos celulares, só que sem credencial. */
@@ -27,7 +27,7 @@ export function useTv(code: string) {
           offset.current = res.data.view.serverNow - Date.now();
           setView(res.data.view);
         }
-      } else if (res.status === 404 || res.status === 410) {
+      } else if (roomGone(res)) {
         setFatal(res.message);
         return;
       } else {

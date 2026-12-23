@@ -1208,7 +1208,12 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
 /* ---------- Modo TV: o telão da festa ---------- */
 
 /** Jogos com tela própria no telão. Nos outros, a TV mostra só o nome do jogo e o pódio no fim. */
-export const TV_GAMES: readonly RoomGame[] = ["quiz", "provavel"];
+export const TV_GAMES = [
+  "quiz", "provavel", "voce-prefere", "limite", "eu-nunca", "complete", "desenha", "telefone", "sexo", "quem-disse",
+  "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "verdade", "digita",
+] as const satisfies readonly RoomGame[];
+export type TvGame = (typeof TV_GAMES)[number];
+export const isTvGame = (g: string): g is TvGame => (TV_GAMES as readonly string[]).includes(g);
 
 export interface TvView extends RoomView {
   /** Pontos finais da partida, de qualquer jogo com placar. Só depois que ela acaba. */
@@ -1224,7 +1229,9 @@ export function viewRoomForTv(raw: RoomState, presence: Readonly<Record<string, 
   const v = viewRoom(raw, "", presence, now);
   return {
     ...v,
-    match: v.match && TV_GAMES.includes(v.match.game) ? v.match : null,
+    match: v.match && isTvGame(v.match.game) ? v.match : null,
+    // O prazo da bomba é a hora em que ela explode: nem na resposta do servidor ele pode aparecer.
+    deadline: raw.match?.game === "bomba" ? null : v.deadline,
     customThemes: [],
     final: raw.status === "ended" ? matchScores(raw) : null,
   };

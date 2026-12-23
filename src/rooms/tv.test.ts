@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { challengesFor, themesFor } from "@/content/library";
 import { seeded } from "@/engine/core";
 import { EXTRA_THEMES } from "./extra";
-import { createRoomState, joinRoom, reduceRoom, ROOM_GAMES, TV_GAMES, viewRoomForTv, type RoomAction, type RoomState } from "./room";
+import { createRoomState, joinRoom, reduceRoom, isTvGame, ROOM_GAMES, viewRoomForTv, type RoomAction, type RoomState } from "./room";
 import { clockText, viradaAt, viradaTarget } from "./virada";
 
 const pools = { nota: challengesFor("nota"), infiltrado: challengesFor("infiltrado"), quiz: challengesFor("quiz"), prefere: challengesFor("voce-prefere"), limite: challengesFor("limite"), mentira: challengesFor("mentira"), quem: challengesFor("quem-sou-eu") };
@@ -21,7 +21,7 @@ describe("telão", () => {
   it("só recebe a partida dos jogos com tela de TV", () => {
     for (const game of ROOM_GAMES) {
       const v = viewRoomForTv(start(game), {}, now);
-      expect(v.match !== null, game).toBe(TV_GAMES.includes(game));
+      expect(v.match !== null, game).toBe(isTvGame(game));
       expect(v.final, game).toBeNull();
     }
   });
@@ -41,6 +41,50 @@ describe("telão", () => {
     expect(votes()).toEqual({});
     s = act(s, "a", { type: "game", action: { type: "reveal" } });
     expect(votes()).toEqual({ b: "c" });
+  });
+
+  it("não recebe texto, resposta nem voto antes da revelação", () => {
+    const SECRET = "ZEBRA SECRETA";
+    // Jogo, jogada secreta da Bia e o que do estado de verdade não pode aparecer no telão.
+    const cases: [RoomState["game"], object | null, (m: Record<string, never>) => unknown[]][] = [
+      ["complete", { type: "write", text: SECRET }, () => [SECRET]],
+      ["quem-disse", { type: "write", text: SECRET }, () => [SECRET]],
+      ["pensa", { type: "write", text: SECRET }, () => [SECRET]],
+      ["dicionario", { type: "write", text: SECRET }, (m) => [SECRET, (m.word as unknown as { meaning: string }).meaning]],
+      ["telefone", { type: "submit", text: SECRET }, () => [SECRET]],
+      ["emoji", null, (m) => [(m.puzzle as unknown as { answer: string }).answer]],
+      ["fakefato", { type: "vote", fact: true }, (m) => [(m.item as unknown as { why: string }).why, '"b":true', '"truth":true', '"truth":false']],
+      ["limite", { type: "guess", value: 987654 }, (m) => ["987654", `"answer":${(m.item as unknown as { answer: number }).answer}`]],
+      ["eu-nunca", { type: "answer", did: true }, () => ['"b":true']],
+      ["sexo", { type: "vote", yes: true }, () => ['"b":true']],
+      ["concordo", { type: "answer", agree: true, guess: 2 }, () => ['"b":true', '"b":2']],
+      ["voce-prefere", { type: "choose", choice: "a" }, () => ['"b":"a"']],
+      ["bomba", null, (m) => [m.explodesAt]],
+    ];
+    for (const [game, move, secrets] of cases) {
+      let s = start(game);
+      if (move) s = act(s, "b", { type: "game", action: move } as RoomAction);
+      const sent = JSON.stringify(viewRoomForTv(s, {}, now));
+      for (const secret of secrets(s.match!.state as unknown as Record<string, never>)) expect(sent.includes(String(secret)), `${game}: ${secret}`).toBe(false);
+    }
+  });
+
+  it("no Desenha Aí, a palavra e as opções ficam só com quem desenha", () => {
+    let s = start("desenha");
+    const state = () => s.match!.state as unknown as { options: string[]; word: string; drawerId: string };
+    const tv = () => viewRoomForTv(s, {}, now).match!.state as { options: string[]; word: string | null };
+    expect(state().options.length).toBeGreaterThan(0);
+    expect(tv().options).toEqual([]);
+    s = act(s, state().drawerId, { type: "game", action: { type: "choose", index: 0 } });
+    expect(state().word).toBeTruthy();
+    expect(tv().word).toBeNull();
+  });
+
+  it("no Termômetro, a nota da pessoa da vez só aparece na revelação", () => {
+    let s = start("termometro");
+    const target = (s.match!.state as unknown as { targetId: string }).targetId;
+    s = act(s, target, { type: "game", action: { type: "set", value: 7 } });
+    expect((viewRoomForTv(s, {}, now).match!.state as { values: object }).values).toEqual({});
   });
 
   it("mostra os pontos finais quando a partida acaba", () => {

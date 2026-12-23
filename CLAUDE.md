@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 344 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 347 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -65,10 +65,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   basta um motor em `src/engine`, uma entrada em `EXTRA` e uma tela em `src/app/sala/[code]/ExtraRooms.tsx`
   (ou `DrawRooms.tsx`), mais a entrada em `src/games/registry.ts` e o `GameId` em `src/content/types.ts`.
 - Modo TV (`/tv` pede o código, `/tv/CODIGO` é o telão): só leitura e sem credencial, por `/api/rooms/[code]/tv` →
-  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos jogos em `TV_GAMES`** (hoje Quiz e
-  Quem é mais provável?), porque a visão de "alguém de fora" pode entregar segredos nos outros; neles aparece "este jogo
-  acontece nos celulares" e o pódio no fim. Jogo novo na TV: conferir a view, pôr em `TV_GAMES`, tela em
-  `src/app/tv/[code]/TvGames.tsx` e um caso no `Stage` do `TvScreen.tsx`. Medidas em `em` (a letra base segue a tela).
+  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 19 jogos em `TV_GAMES`**, porque a visão de
+  "alguém de fora" pode entregar segredos nos outros (Infiltrado, Quem Sou Eu?, Palavra proibida, Truco…); neles aparece
+  "este jogo acontece nos celulares" e o pódio no fim. O prazo da Bomba-relógio nunca vai para a TV. Jogo novo na TV:
+  conferir a view, pôr em `TV_GAMES`, tela em `src/app/tv/[code]/TvMore.tsx` (o `STAGES` cobra) e um caso no teste de
+  segredos (`tv.test.ts`). Medidas em `em` (a letra base segue a tela); `FitScreen` diminui a letra até tudo caber.
   Virada do ano em `src/rooms/virada.ts` (relógio do aparelho); ensaiar com `/tv/CODIGO?virada=70`.
 - Missões secretas (`state.missions`): jogo por baixo dos outros, vale a noite toda. Motor `src/engine/missoes.ts`,
   72 missões em `src/content/missoes.ts`, telas em `Missions.tsx` (cartão do lobby, botão fixo, folha e aviso) e

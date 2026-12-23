@@ -3,20 +3,18 @@
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Monogram } from "@/brand/Monogram";
 import { Piece } from "@/brand/Piece";
 import { standings, type Player } from "@/engine/core";
-import type { ProvavelView } from "@/engine/provavel";
-import type { QuizView } from "@/engine/quiz";
 import { getGame } from "@/games/registry";
-import type { TvView } from "@/rooms/room";
+import { isTvGame, type TvView } from "@/rooms/room";
 import { useTv, useWakeLock } from "@/rooms/tvClient";
 import { useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { AutoIntroTv, AutoNextTv, AutoOverTv } from "./AutoTv";
 import { MissionTv } from "./MissionTv";
-import { ProvavelTv, QuizTv } from "./TvGames";
+import { TV_STAGE } from "./TvMore";
 import { TvPiece } from "./tvUi";
 import { useVirada, ViradaPill, ViradaTakeover } from "./ViradaTv";
 
@@ -32,7 +30,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
   useTvSounds(view);
 
   return (
-    <div className="fixed inset-0 z-30 overflow-x-hidden overflow-y-auto bg-[var(--bg)] leading-snug text-[var(--fg)]" style={{ fontSize: "clamp(11px, min(1.25vw, 2.2vh), 48px)" }}>
+    <div data-telao className="fixed inset-0 z-30 overflow-x-hidden overflow-y-auto bg-[var(--bg)] leading-snug text-[var(--fg)]" style={{ fontSize: "clamp(11px, min(1.25vw, 2.2vh), 48px)" }}>
       {fatal || view?.status === "closed" ? (
         <Over message={fatal ?? "Quem comandava encerrou esta sala."} />
       ) : !view ? (
@@ -82,9 +80,44 @@ function Stage({ view, serverNow }: { view: TvView; serverNow: () => number }) {
     ) : (
       <EndTv view={view} />
     );
-  if (view.match?.game === "quiz") return <QuizTv s={view.match.state as QuizView} view={view} serverNow={serverNow} />;
-  if (view.match?.game === "provavel") return <ProvavelTv s={view.match.state as ProvavelView} view={view} />;
-  return <PhonesTv view={view} />;
+  if (!view.match || !isTvGame(view.match.game)) return <PhonesTv view={view} />;
+  const Game = TV_STAGE[view.match.game];
+  return (
+    <FitScreen>
+      <Game s={view.match.state} view={view} serverNow={serverNow} />
+    </FitScreen>
+  );
+}
+
+/** Ninguém rola a tela de uma TV: com turma grande ou texto comprido, a letra diminui até tudo caber. */
+function FitScreen({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const fit = useCallback(() => {
+    const el = box.current;
+    const screen = el?.closest<HTMLElement>("[data-telao]");
+    if (!el || !screen) return;
+    let size = 1;
+    el.style.fontSize = "1em";
+    while (size > 0.5 && screen.scrollHeight > screen.clientHeight + 1) {
+      size -= 0.04;
+      el.style.fontSize = `${size}em`;
+    }
+  }, []);
+  // Sem lista de dependências de propósito: a cada novidade da sala o conteúdo muda de tamanho.
+  useLayoutEffect(fit);
+  useEffect(() => {
+    window.addEventListener("resize", fit);
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      document.fonts?.removeEventListener("loadingdone", fit);
+    };
+  }, [fit]);
+  return (
+    <div ref={box} className="min-w-0">
+      {children}
+    </div>
+  );
 }
 
 /** Sons das mudanças de cena. Só tocam depois do clique em "Tela cheia e som" (regra do navegador). */
@@ -99,7 +132,7 @@ function useTvSounds(view: TvView | null) {
     const was = prev.current;
     prev.current = { people, scene };
     if (!was) return;
-    if (was.scene !== scene) play(view.status === "ended" ? "win" : phase === "reveal" ? "reveal" : "start");
+    if (was.scene !== scene) play(view.status === "ended" ? "win" : phase === "boom" ? "miss" : phase === "reveal" || phase === "result" ? "reveal" : "start");
     else if (view.status === "lobby" && people > was.people) play("join");
   }, [view, play]);
 }
