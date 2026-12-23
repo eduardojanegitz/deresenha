@@ -10,10 +10,14 @@ const rounded = M_PLUS_Rounded_1c({ weight: ["500", "700", "800", "900"], subset
 const onest = Onest({ subsets: ["latin", "latin-ext"], variable: "--font-onest", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.deresenha.app"),
   title: { default: "DeResenha", template: "%s · DeResenha" },
   description: "Jogos para a turma reunida. Escolhe o jogo, coloca os nomes e começa. Sem cadastro.",
   applicationName: "DeResenha",
   appleWebApp: { capable: true, title: "DeResenha", statusBarStyle: "default" },
+  // Prévia do link (WhatsApp e outros). O título e o texto vêm de cada página; a imagem, dos opengraph-image.tsx.
+  openGraph: { siteName: "DeResenha", locale: "pt_BR", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

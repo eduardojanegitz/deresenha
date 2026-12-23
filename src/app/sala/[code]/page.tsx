@@ -4,7 +4,12 @@ import { codeSchema } from "@/rooms/schema";
 import { RoomScreen } from "./RoomScreen";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
-  return { title: `Sala ${(await params).code.toUpperCase()}`, robots: { index: false } };
+  const code = (await params).code.toUpperCase();
+  return {
+    title: `Sala ${code}`,
+    robots: { index: false },
+    openGraph: { siteName: "DeResenha", locale: "pt_BR", type: "website", title: `Entra na sala ${code} do DeResenha`, description: "Toque no link, escolha seu boneco e jogue com a turma. Sem cadastro." },
+  };
 }
 
 export default async function RoomPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | undefined>> }) {

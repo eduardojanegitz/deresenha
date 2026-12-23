@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 334 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 337 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -99,6 +99,9 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   (ficam no endereço: `?gente=3&num=celular&assunto=bola`); jogo que não existe no Modo Sala precisa de assunto em
   `ONLY_SHARED`. Cartão `Tile` no `Library.tsx`, usado também em "Se gostar deste, tente". Na página do jogo,
   "Criar sala" leva a `/sala?jogo=<id>#criar` e a sala nasce com ele escolhido. Um teste confere `available` do registro.
+- Prévia do link (WhatsApp): `src/brand/previa.tsx` desenha a imagem do site, da sala (só o código, sem consultar a sala) e de
+  cada jogo, usadas pelos `opengraph-image.tsx`. Fontes em `src/brand/fontes`. Página que definir `openGraph` próprio perde a
+  imagem herdada: só faça isso com um `opengraph-image.tsx` na mesma pasta. Jogo novo já sai com imagem.
 - Texto escrito pela turma pode ser comprido: em cartão de destaque use `FitText` (`src/ui/FitText.tsx`), que acha a maior
   letra que cabe sem cortar (usado no Quem Sou Eu?). Não use `truncate` em palavra que a turma precisa ler.
 - Página Sala (`SalaHome.tsx`) e entrada pelo código (`JoinForm` no `RoomScreen.tsx`) usam o mesmo `PlayerCard.tsx`
