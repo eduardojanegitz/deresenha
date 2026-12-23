@@ -69,6 +69,19 @@ describe("telão", () => {
     }
   });
 
+  it("no Stop, respostas e dobro só aparecem na conferência, uma categoria por vez", () => {
+    const later = now + 10_000;
+    const go = (s: RoomState, who: string, action: object) => reduceRoom(s, who, { type: "game", action } as RoomAction, { now: later, rng: seeded(3), pools, presence: { a: later, b: later, c: later, d: later } });
+    let s = go(go(start("stop"), "b", { type: "write", answers: ["PRIMEIRA", "SEGUNDA"] }), "b", { type: "double", field: 1 });
+    const sent = () => JSON.stringify(viewRoomForTv(s, {}, later).match);
+    expect(sent()).not.toMatch(/PRIMEIRA|SEGUNDA/);
+    expect(sent()).toContain('"doubles":{}');
+    s = go(s, "a", { type: "close" });
+    expect(sent()).toContain("PRIMEIRA");
+    expect(sent()).not.toContain("SEGUNDA");
+    expect(sent()).toContain('"doubles":{}');
+  });
+
   it("no Desenha Aí, a palavra e as opções ficam só com quem desenha", () => {
     let s = start("desenha");
     const state = () => s.match!.state as unknown as { options: string[]; word: string; drawerId: string };

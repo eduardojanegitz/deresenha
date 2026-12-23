@@ -8,7 +8,8 @@ import { QUEM_DISSE_HISTORIAS } from "./sala-historias";
  */
 
 /** Categorias do Stop: a partida sorteia 6 e mantém até o fim. Todas funcionam com quase toda letra. */
-export const STOP_CATEGORIES = [
+/** As de sempre. O sorteio pega quatro daqui e duas das engraçadas. */
+export const STOP_CLASSICS = [
   "Nome",
   "Animal",
   "Cidade, estado ou país",
@@ -23,10 +24,43 @@ export const STOP_CATEGORIES = [
   "Cantor ou banda",
   "Celebridade",
   "Coisa que tem na cozinha",
-  "Meu sogro é…",
-  "Desculpa para faltar no rolê",
   "Coisa que se leva na praia",
   "Adjetivo",
+  "Bebida",
+  "Esporte ou brincadeira",
+  "Música",
+  "Personagem",
+  "Roupa ou acessório",
+  "Site ou aplicativo",
+  "Time de futebol",
+  "Flor, planta ou árvore",
+  "Coisa que tem na escola",
+];
+/** As que rendem discussão e risada. */
+export const STOP_FUNNY = [
+  "Meu sogro é…",
+  "Desculpa para faltar no rolê",
+  "Motivo para terminar o namoro",
+  "Apelido carinhoso",
+  "Nome de cachorro",
+  "Coisa que some em casa",
+  "Presente ruim de amigo secreto",
+  "O que tem na bolsa da avó",
+  "Motivo de briga na família",
+  "Nome de banda que não existe",
+  "Coisa que se grita na rua",
+  "Coisa que dá vergonha",
+  "Coisa para uma ilha deserta",
+  "O chefe não pode saber",
+];
+export const STOP_CATEGORIES = [...STOP_CLASSICS, ...STOP_FUNNY];
+/** Listas prontas do lobby. */
+export const STOP_PACKS: { name: string; fields: string[] }[] = [
+  { name: "Clássica", fields: STOP_CLASSICS.slice(0, 8) },
+  { name: "Só zoeira", fields: ["Meu sogro é…", "Desculpa para faltar no rolê", "Motivo para terminar o namoro", "Nome de cachorro", "Presente ruim de amigo secreto", "Coisa que dá vergonha", "Nome de banda que não existe"] },
+  { name: "Mesa de bar", fields: ["Bebida", "Comida", "Música", "Cantor ou banda", "Time de futebol", "Desculpa para faltar no rolê", "Coisa que se grita na rua"] },
+  { name: "Família toda", fields: ["Nome", "Animal", "Cor", "Comida", "Coisa que tem na cozinha", "O que tem na bolsa da avó", "Personagem"] },
+  { name: "Tela e fama", fields: ["Filme ou série", "Personagem", "Celebridade", "Cantor ou banda", "Música", "Marca", "Site ou aplicativo"] },
 ];
 
 const make = (prefix: string) => (theme: string, texts: string[]): PromptItem[] => texts.map((text, i) => ({ id: `${prefix}-${theme}-${i + 1}`, theme, text }));

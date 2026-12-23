@@ -42,3 +42,15 @@ export function TvClock({ end, total, serverNow }: { end: number; total: number;
     </motion.b>
   );
 }
+
+/** Ainda não deu a hora? Redesenha sozinho quando ela chega, mesmo sem novidade na sala. */
+export function useBefore(at: number, serverNow: () => number) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const left = at - serverNow();
+    if (left <= 0) return;
+    const id = window.setTimeout(() => redraw((n) => n + 1), left + 30);
+    return () => window.clearTimeout(id);
+  }, [at, serverNow]);
+  return serverNow() < at;
+}

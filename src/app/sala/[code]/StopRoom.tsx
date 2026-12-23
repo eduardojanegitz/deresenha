@@ -3,9 +3,9 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
-import { STOP_CATEGORIES } from "@/content/sala-mais";
+import { STOP_CATEGORIES, STOP_PACKS } from "@/content/sala-mais";
 import type { Player } from "@/engine/core";
-import { normalizeAnswer, parseFields, startsWith, STOP_ALL_LETTERS, STOP_CHECK_MS, STOP_FIELD_LEN, STOP_FIELDS, STOP_FIELDS_MAX, STOP_FIELDS_MIN, STOP_LETTERS, stopCancelled, type StopView } from "@/engine/stop";
+import { answered, normalizeAnswer, parseFields, startsWith, STOP_ALL_LETTERS, STOP_FIELD_LEN, STOP_FIELDS, STOP_FIELDS_MAX, STOP_FIELDS_MIN, STOP_LETTERS, stopCancelled, type StopView } from "@/engine/stop";
 import type { RoomView } from "@/rooms/room";
 import { FitText } from "@/ui/FitText";
 import { Podium, Progress, Scoreboard, useTone } from "@/ui/play";
@@ -83,10 +83,17 @@ function Write({ view, room, s }: PhaseProps) {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void game({ type: "write", answers: latest.current }, true), 500);
   };
-  const flush = () => {
+  useEffect(() => () => window.clearTimeout(timer.current ?? undefined), []);
+  // Na hora do STOP todo mundo manda junto e a sala pode recusar um envio: insiste enquanto der tempo.
+  const flush = async () => {
     if (timer.current) window.clearTimeout(timer.current);
-    return game({ type: "write", answers: latest.current }, true);
+    for (let i = 0; i < 4; i++) {
+      if (await game({ type: "write", answers: latest.current }, true)) return;
+      await new Promise((r) => window.setTimeout(r, 150 + Math.random() * 250));
+    }
   };
+  const myDouble = s.myDouble?.round === s.round ? s.myDouble.field : null;
+  const canDouble = !!s.config.double && s.stopAt === null && (!s.myDouble || s.myDouble.round === s.round);
   // Alguém pediu STOP: manda na hora o que tiver escrito.
   useEffect(() => {
     if (s.stopAt !== null) {
@@ -111,7 +118,14 @@ function Write({ view, room, s }: PhaseProps) {
           <div className="grid size-[170px] place-items-center rounded-[44px] bg-[var(--color-menta)] text-[var(--color-tinta)] shadow-[0_9px_0_var(--color-menta-d)]" aria-hidden="true">
             <span className="font-display text-[110px] leading-none font-black">{reduce ? "?" : spin}</span>
           </div>
-          <p className="muted max-w-[34ch]">{s.categories.join(", ")}</p>
+          <ul className="flex max-w-[460px] flex-wrap justify-center gap-2" aria-label="Categorias">
+            {s.categories.map((c) => (
+              <li key={c} className="rounded-full bg-[var(--card)] px-3 py-1.5 text-[15px] font-semibold">
+                {c}
+              </li>
+            ))}
+          </ul>
+          {s.pastLetters?.length > 0 && <p className="text-[15px] text-[var(--fg-2)]">Já saíram: {s.pastLetters.join(", ")}</p>}
         </div>
       </>
     );
@@ -160,8 +174,9 @@ function Write({ view, room, s }: PhaseProps) {
           const ok = startsWith(value, s.letter);
           const wrong = !ok && normalizeAnswer(value).length > 0;
           return (
-            <label key={c} className={`grid content-start gap-1 rounded-[20px] border-[2.5px] bg-[var(--card)] px-3.5 pt-2.5 pb-1.5 focus-within:border-[var(--fg)] ${wrong ? "border-[var(--color-erro)]" : ok ? "border-[var(--color-menta-d)]" : "border-[var(--line)]"}`}>
-              <span className="text-[14px] leading-tight font-bold text-[var(--fg-2)]">{wrong ? `${c}: comece com ${s.letter}` : c}</span>
+            <div key={c} className="relative grid">
+            <label className={`grid content-start gap-1 rounded-[20px] border-[2.5px] bg-[var(--card)] px-3.5 pt-2.5 pb-1.5 focus-within:border-[var(--fg)] ${wrong ? "border-[var(--color-erro)]" : ok ? "border-[var(--color-menta-d)]" : "border-[var(--line)]"}`}>
+              <span className={`text-[14px] leading-tight font-bold text-[var(--fg-2)] ${canDouble || myDouble === i ? "pr-[78px]" : ""}`}>{wrong ? `${c}: comece com ${s.letter}` : c}</span>
               <input
                 ref={(el) => {
                   fields.current[i] = el;
@@ -187,10 +202,24 @@ function Write({ view, room, s }: PhaseProps) {
                 }}
               />
             </label>
+            {(myDouble === i || canDouble) && (
+              <button
+                type="button"
+                aria-pressed={myDouble === i}
+                aria-label={myDouble === i ? `${c} vale em dobro` : `Dobrar ${c}`}
+                disabled={!canDouble}
+                onClick={() => void game({ type: "double", field: myDouble === i ? null : i }, true).then((ok) => ok && play("tap"))}
+                className="absolute top-0 right-0 grid h-11 w-[84px] justify-items-end p-2"
+              >
+                <span className={`rounded-full px-2.5 py-1 text-[13px] leading-none font-bold ${myDouble === i ? "bg-[var(--color-gema)] text-[var(--color-tinta)]" : "text-[var(--fg-2)] underline underline-offset-2"}`}>{myDouble === i ? "vale 2x" : "dobrar"}</span>
+              </button>
+            )}
+            </div>
           );
         })}
       </div>
 
+      {canDouble && s.round === 1 && <p className="text-[15px] text-[var(--fg-2)]">Você pode dobrar os pontos de uma categoria, uma vez na partida. A turma só descobre na conferência.</p>}
       <ul className="flex flex-wrap gap-2" aria-label="Quanto cada um já preencheu">
         {s.players.map((p) => (
           <li key={p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--line)] bg-[var(--card)] py-[3px] pr-3 pl-1 text-[14px] font-semibold ${offline.has(p.id) ? "opacity-50" : ""}`}>
@@ -202,10 +231,15 @@ function Write({ view, room, s }: PhaseProps) {
           </li>
         ))}
       </ul>
-      {amHost && (
-        <button className={`${linkBtn} justify-self-start`} onClick={() => game({ type: "close" })}>
-          Encerrar a letra agora e conferir
-        </button>
+      {amHost && !stopped && (
+        <div className="flex flex-wrap gap-x-5">
+          <button className={linkBtn} onClick={() => game({ type: "swap" })}>
+            Trocar a letra
+          </button>
+          <button className={linkBtn} onClick={() => game({ type: "close" })}>
+            Encerrar e conferir
+          </button>
+        </div>
       )}
 
       {!stopped && (
@@ -214,11 +248,10 @@ function Write({ view, room, s }: PhaseProps) {
             className="btn text-[24px]"
             style={missing === 0 ? ({ "--c": "var(--color-erro)", "--cd": "#a8232a" } as React.CSSProperties) : undefined}
             disabled={missing > 0 || room.pending}
-            onClick={() =>
-              void flush().then((ok) => {
-                if (ok) void game({ type: "stop" }).then((sent) => sent && play("win"));
-              })
-            }
+            onClick={() => {
+              if (timer.current) window.clearTimeout(timer.current);
+              void game({ type: "stop", answers: latest.current }).then((sent) => sent && play("win"));
+            }}
           >
             {missing === 0 ? "STOP!" : missing === 1 ? "Falta 1" : `Faltam ${missing}`}
           </button>
@@ -237,7 +270,7 @@ function Check({ view, room, s }: PhaseProps) {
   const left = useDeadline(view, room);
   const f = s.field ?? 0;
   const text = (p: Player) => s.answers[p.id]?.[f] ?? "";
-  const wrote = s.players.filter((p) => text(p));
+  const wrote = answered(s, f);
   const empty = s.players.filter((p) => !text(p));
   const ready = s.ready ?? [];
   const iAmReady = ready.includes(view.me);
@@ -257,26 +290,30 @@ function Check({ view, room, s }: PhaseProps) {
             {s.letter}
           </span>
           <h1 className="leading-tight">
-            <FitText text={s.categories[f] ?? ""} min={20} max={34} />
+            <FitText text={s.categories[f] ?? ""} min={20} max={27} />
           </h1>
           <span className={`num min-w-[46px] text-right text-[28px] ${left !== null && left <= 5 ? "text-[var(--color-gema)]" : "text-[var(--fg-2)]"}`} role="timer" aria-label={`${left ?? 0} segundos`}>
             {left ?? ""}
           </span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]" aria-hidden="true">
-          <div className="h-full bg-[var(--color-gema)] transition-[width] duration-300 ease-linear" style={{ width: `${Math.min(100, ((left ?? 0) * 100_000) / STOP_CHECK_MS)}%` }} />
+          <div className="h-full bg-[var(--color-gema)] transition-[width] duration-300 ease-linear" style={{ width: `${Math.min(100, ((left ?? 0) * 100_000) / (s.checkMs || 30_000))}%` }} />
         </div>
       </div>
 
       <ul key={f} className="grid gap-2.5 sm:grid-cols-2">
         {wrote.map((p, i) => {
           const pts = s.points[p.id]?.[f] ?? 0;
+          const double = s.doubles?.[p.id] === f;
+          const base = double ? pts / 2 : pts;
+          const likes = s.likes?.[`${p.id}:${f}`] ?? [];
+          const iLike = likes.includes(view.me);
           const marks = s.marks[`${p.id}:${f}`] ?? [];
           const iMarked = marks.includes(view.me);
           const wrong = !startsWith(text(p), s.letter);
           const cancelled = wrong || stopCancelled(s, p.id, f);
           const mine = p.id === view.me;
-          const why = wrong ? `não começa com ${s.letter}` : marks.length > 0 ? `não vale para ${marks.map((id) => (id === view.me ? "você" : name(id))).join(", ")}` : pts === 5 ? "repetida" : "";
+          const why = wrong ? `não começa com ${s.letter}` : marks.length > 0 ? `não vale para ${marks.map((id) => (id === view.me ? "você" : name(id))).join(", ")}` : base === 5 ? "repetida" : "";
           return (
             <motion.li
               key={p.id}
@@ -289,17 +326,29 @@ function Check({ view, room, s }: PhaseProps) {
                 <Piece kind={p.piece} accessory={p.accessory} size={30} mood={cancelled ? "sad" : "neutral"} />
                 <span className="min-w-0 text-[14px] leading-tight text-[var(--fg-2)]">
                   <b className="text-[var(--fg)]">{name(p.id)}</b>
+                  {double && <b className="text-[var(--color-gema)]"> usou o dobro{why && ","}</b>}
                   {why && ` ${why}`}
                 </span>
-                <span className={`num rounded-full px-2.5 py-0.5 text-[17px] text-[var(--color-tinta)] ${pts === 10 ? "bg-[var(--color-menta)]" : pts === 5 ? "bg-[var(--color-gema)]" : "bg-[var(--color-chiclete)]"}`}>{pts}</span>
+                <span className={`num rounded-full px-2.5 py-0.5 text-[17px] text-[var(--color-tinta)] ${base === 10 ? "bg-[var(--color-menta)]" : base === 5 ? "bg-[var(--color-gema)]" : "bg-[var(--color-chiclete)]"}`}>{pts}</span>
               </div>
-              <div className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
-                <b className={`font-display text-[22px] leading-tight font-extrabold [overflow-wrap:anywhere] ${cancelled ? "line-through opacity-60" : ""}`}>{text(p)}</b>
+              <b className={`font-display text-[24px] leading-tight font-extrabold [overflow-wrap:anywhere] ${cancelled ? "line-through opacity-60" : ""}`}>{text(p)}</b>
+              <div className={`flex items-center gap-2 ${mine ? "" : "min-h-11"}`}>
+                {!mine && playing ? (
+                  <button
+                    aria-pressed={iLike}
+                    aria-label={`Aplaudir ${text(p)}, de ${p.name}`}
+                    onClick={() => game({ type: "like", targetId: p.id, field: f }, true).then((ok) => ok && play(iLike ? "tap" : "confirm"))}
+                    className={`min-h-11 rounded-[14px] border-2 px-3.5 text-[15px] font-bold active:scale-95 ${iLike ? "border-[var(--color-gema)] bg-[var(--color-gema)] text-[var(--color-tinta)]" : "border-[var(--line)]"}`}
+                  >
+                    👏 {likes.length > 0 ? likes.length : "Boa!"}
+                  </button>
+                ) : (
+                  likes.length > 0 && <span className="text-[15px] font-bold">👏 {likes.length}</span>
+                )}
                 {!mine && !wrong && playing && (
                   <button
                     aria-pressed={iMarked}
                     aria-label={`${text(p)}, de ${p.name}, não vale`}
-                    disabled={room.pending}
                     onClick={() => game({ type: "mark", targetId: p.id, field: f }, true).then((ok) => ok && play(iMarked ? "tap" : "miss"))}
                     className={`min-h-11 rounded-[14px] border-2 px-3.5 text-[15px] font-bold active:scale-95 ${iMarked ? "border-[var(--color-chiclete)] bg-[var(--color-chiclete)] text-[var(--color-tinta)]" : "border-[var(--line)]"}`}
                   >
@@ -379,6 +428,28 @@ function Score({ view, room, s }: PhaseProps) {
           );
         })}
       </ol>
+      <details className="card rounded-[20px] px-4 py-1">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">Ver todas as respostas da letra {s.letter}</summary>
+        <dl className="grid gap-3 pb-3">
+          {s.categories.map((c, f) => {
+            const wrote = s.players.filter((p) => s.answers[p.id]?.[f]);
+            return (
+              <div key={c}>
+                <dt className="text-[14px] font-bold text-[var(--fg-2)]">{c}</dt>
+                {wrote.length === 0 && <dd className="text-[15px]">Ninguém respondeu.</dd>}
+                {wrote.map((p) => (
+                  <dd key={p.id} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <b className={s.points[p.id]?.[f] ? "" : "line-through opacity-60"}>{s.answers[p.id]![f]}</b> <span className="text-[14px] text-[var(--fg-2)]">{name(p.id)}</span>
+                    </span>
+                    <span className="num">{s.points[p.id]?.[f] ?? 0}</span>
+                  </dd>
+                ))}
+              </div>
+            );
+          })}
+        </dl>
+      </details>
       {amHost ? (
         <button className="btn btn-gema" disabled={room.pending} onClick={() => game({ type: "next" }).then((ok) => ok && play(last ? "win" : "tap"))}>
           {last ? "Ver o resultado" : "Próxima letra"}
@@ -404,6 +475,7 @@ function End({ view, room, s }: PhaseProps) {
   const medals = [
     { title: "Dedo mais rápido", got: medal(s.stops), unit: ["STOP", "STOPs"] },
     { title: "Cabeça mais original", got: medal(s.uniques), unit: ["resposta só sua", "respostas só suas"] },
+    { title: "Mais aplaudida", got: medal(s.claps), unit: ["aplauso", "aplausos"] },
   ];
   return (
     <>
@@ -426,6 +498,24 @@ function End({ view, room, s }: PhaseProps) {
             ),
         )}
       </ul>
+      {s.top?.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="text-[22px]">Melhores respostas</h2>
+          <ol className="grid gap-2">
+            {s.top.map((t, i) => (
+              <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] bg-[var(--card)] px-3.5 py-2.5">
+                <span className="min-w-0">
+                  <b className="font-display block text-[20px] leading-tight font-extrabold [overflow-wrap:anywhere]">{t.text}</b>
+                  <span className="text-[14px] text-[var(--fg-2)]">
+                    {t.category} com {t.letter}, de {name(t.by) === "Você" ? "você" : name(t.by)}
+                  </span>
+                </span>
+                <b className="whitespace-nowrap">👏 {t.claps}</b>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <EndButtons view={view} room={room} />
     </>
   );
@@ -433,7 +523,7 @@ function End({ view, room, s }: PhaseProps) {
 
 /* ---------- Ajustes no lobby: as categorias da turma ---------- */
 
-const CLASSIC = STOP_CATEGORIES.slice(0, 8);
+const CLASSIC = STOP_PACKS[0]!.fields;
 
 export function StopFields({ view, room }: { view: RoomView; room: Room }) {
   // Vários toques seguidos: a tela responde na hora e a lista vai uma vez só, senão um envio atropela o outro.
@@ -487,6 +577,23 @@ export function StopFields({ view, room }: { view: RoomView; room: Room }) {
       </div>
       {manual && (
         <>
+          <span className="text-[15px] font-bold">Comece por uma lista pronta e ajuste</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Listas prontas">
+            {STOP_PACKS.map((p) => (
+              <button
+                key={p.name}
+                className="chip min-h-11"
+                aria-pressed={p.fields.join("|") === chosen.join("|")}
+                onClick={() => {
+                  setNote(null);
+                  send([...p.fields]);
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <span className="text-[15px] font-bold">Categorias ({chosen.length})</span>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Escolha as categorias">
             {options.map((c) => (
               <button key={c} className="chip min-h-11" aria-pressed={has(c)} onClick={() => toggle(c)}>

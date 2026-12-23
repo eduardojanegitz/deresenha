@@ -1210,7 +1210,7 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
 /** Jogos com tela própria no telão. Nos outros, a TV mostra só o nome do jogo e o pódio no fim. */
 export const TV_GAMES = [
   "quiz", "provavel", "voce-prefere", "limite", "eu-nunca", "complete", "desenha", "telefone", "sexo", "quem-disse",
-  "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "verdade", "digita",
+  "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "verdade", "digita", "stop",
 ] as const satisfies readonly RoomGame[];
 export type TvGame = (typeof TV_GAMES)[number];
 export const isTvGame = (g: string): g is TvGame => (TV_GAMES as readonly string[]).includes(g);

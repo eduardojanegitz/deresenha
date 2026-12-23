@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { COMPLETE_PROMPTS, DESENHA_WORDS, EU_NUNCA_PROMPTS, PROVAVEL_PROMPTS } from "@/content/sala";
-import { assertRule, type Player, type Rng } from "@/engine/core";
+import { assertRule, shuffle, type Player, type Rng } from "@/engine/core";
 import { COMPLETE_MIN, completeVoters, createComplete, DEFAULT_COMPLETE_CONFIG, reduceComplete, viewCompleteFor, type CompleteState } from "@/engine/complete";
 import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, viewEuNuncaFor, type EuNuncaState } from "@/engine/eununca";
 import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
 import { strokesSchema } from "@/engine/draw";
-import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS } from "@/content/sala-mais";
+import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, STOP_CLASSICS, STOP_FUNNY, TERMOMETRO_ITEMS } from "@/content/sala-mais";
 import { BOMBA_TOPICS, CONCORDO_PROMPTS, EMOJI_PUZZLES, FACTS } from "@/content/sala-festa";
 import { PENSA_PROMPTS, TABU_CARDS, VD_CARDS } from "@/content/sala-jogos";
 import { SEXO_ITEMS } from "@/content/sexo";
@@ -328,22 +328,34 @@ const stop: ExtraDef<StopState> = {
     assertRule(typeof seconds === "number" && STOP_SECONDS.includes(seconds), "seconds", "Tempo por letra inválido.");
     const fields = parseFields(String(c.fields ?? ""));
     assertRule(fields.length === 0 || (fields.length >= STOP_FIELDS_MIN && fields.length <= STOP_FIELDS_MAX), "fields", `Escolha de ${STOP_FIELDS_MIN} a ${STOP_FIELDS_MAX} categorias.`);
-    return { rounds, seconds, letters: c.letters === "todas" ? "todas" : "comuns", fields: fields.join("|") };
+    return { rounds, seconds, letters: c.letters === "todas" ? "todas" : "comuns", double: String(c.double) !== "false", fields: fields.join("|") };
   },
   themes: [],
-  create: (c, players, ctx) => createStop({ rounds: Number(c.rounds), seconds: Number(c.seconds), letters: c.letters === "todas" ? "todas" : "comuns" }, players, STOP_CATEGORIES, ctx.rng, ctx.now, parseFields(String(c.fields ?? ""))),
+  create(c, players, ctx) {
+    const own = parseFields(String(c.fields ?? ""));
+    // Sorteadas: quatro de sempre e duas engraçadas, nesta ordem, para esquentar antes da zoeira.
+    const fields = own.length ? own : [...shuffle(ctx.rng, STOP_CLASSICS).slice(0, 4), ...shuffle(ctx.rng, STOP_FUNNY).slice(0, 2)];
+    return createStop({ rounds: Number(c.rounds), seconds: Number(c.seconds), letters: c.letters === "todas" ? "todas" : "comuns", double: String(c.double) !== "false" }, players, STOP_CATEGORIES, ctx.rng, ctx.now, fields);
+  },
   act(s, raw, ctx) {
     const a = parse(
-      z.object({ type: z.enum(["write", "stop", "mark", "ready", "close", "next"]), answers: z.array(z.string().max(80)).max(12).optional(), targetId: z.string().max(64).optional(), field: z.number().int().min(0).max(11).optional() }),
+      z.object({ type: z.enum(["write", "stop", "double", "swap", "mark", "like", "ready", "close", "next"]), answers: z.array(z.string().max(80)).max(12).optional(), targetId: z.string().max(64).optional(), field: z.number().int().min(0).max(11).nullish() }),
       raw,
     );
     switch (a.type) {
       case "write":
         return reduceStop(s, { type: "write", playerId: ctx.actorId, answers: a.answers ?? [], now: ctx.now }, ctx.rng);
       case "stop":
-        return reduceStop(s, { type: "stop", playerId: ctx.actorId, now: ctx.now }, ctx.rng);
+        return reduceStop(s, { type: "stop", playerId: ctx.actorId, answers: a.answers, now: ctx.now }, ctx.rng);
+      case "double":
+        return reduceStop(s, { type: "double", playerId: ctx.actorId, field: a.field ?? null, now: ctx.now }, ctx.rng);
+      case "swap":
+        hostOnly(ctx);
+        return reduceStop(s, { type: "swap", now: ctx.now }, ctx.rng);
+      case "like":
+        return reduceStop(s, { type: "like", playerId: ctx.actorId, targetId: a.targetId ?? "", field: a.field ?? -1 }, ctx.rng);
       case "mark":
-        return reduceStop(s, { type: "mark", playerId: ctx.actorId, targetId: a.targetId ?? "", field: a.field ?? -1 }, ctx.rng);
+        return reduceStop(s, { type: "mark", playerId: ctx.actorId, targetId: a.targetId ?? "", field: a.field ?? -1, now: ctx.now }, ctx.rng);
       case "ready":
         return reduceStop(s, { type: "ready", playerId: ctx.actorId, field: a.field ?? -1, now: ctx.now }, ctx.rng);
       case "close":
@@ -366,7 +378,9 @@ const stop: ExtraDef<StopState> = {
   timeUp: (s, ctx) => reduceStop(s, { type: "time-up", now: ctx.now }, ctx.rng),
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "foi o mais rápido" : "foram os mais rápidos"} no Stop.` : null;
+    const best = s.top?.[0];
+    const clap = best && best.claps > 1 ? ` A resposta mais aplaudida foi "${best.text}", de ${nameOf(s, best.by)}.` : "";
+    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "venceu" : "venceram"} o Stop.${clap}` : null;
   },
 };
 

@@ -17,6 +17,7 @@ import type { PensaView } from "@/engine/pensa";
 import type { PrefereView } from "@/engine/prefere";
 import type { QuemDisseView } from "@/engine/quemdisse";
 import type { SexoView } from "@/engine/sexo";
+import { answered, startsWith, stopCancelled, type StopView } from "@/engine/stop";
 import type { TelefoneView } from "@/engine/telefone";
 import type { TermometroView } from "@/engine/termometro";
 import { verdadePoints, type VerdadeView } from "@/engine/verdade";
@@ -24,7 +25,7 @@ import type { TvGame, TvView } from "@/rooms/room";
 import { DrawingView } from "@/ui/draw";
 import { useSound } from "@/ui/sound";
 import { ProvavelTv, QuizTv, ScoreStrip, Waiting } from "./TvGames";
-import { TvClock, TvPiece } from "./tvUi";
+import { TvClock, TvPiece, useBefore } from "./tvUi";
 
 /** Telas do telão dos outros jogos. Só mostram o que qualquer pessoa da sala já pode ver. */
 interface Props<S> {
@@ -115,6 +116,8 @@ interface TextCard {
   /** Quem escreveu e o que mais aparece embaixo; só depois da revelação. */
   by?: ReactNode;
   win?: boolean;
+  /** Anulada: riscada. */
+  out?: boolean;
 }
 
 /** Os textos da turma, em colunas que mudam conforme a quantidade. */
@@ -127,7 +130,7 @@ function Cards({ items }: { items: TextCard[] }) {
     <ul className="grid w-full max-w-[72em] gap-[.8em]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${cols === 1 ? "46em" : "1fr"}))`, justifyContent: "center" }}>
       {items.map((it, i) => (
         <motion.li key={it.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className={`grid content-center gap-[.4em] rounded-[1.3em] px-[1.3em] py-[.8em] text-left ${it.win ? "bg-[var(--color-gema)] text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}>
-          <b className="leading-tight [overflow-wrap:anywhere]" style={{ fontSize: `${size}em` }}>
+          <b className={`leading-tight [overflow-wrap:anywhere] ${it.out ? "line-through opacity-60" : ""}`} style={{ fontSize: `${size}em` }}>
             {it.text}
           </b>
           {it.by && <span className="flex flex-wrap items-center gap-x-[1em] gap-y-[.2em] text-[1.1em] font-semibold">{it.by}</span>}
@@ -562,7 +565,7 @@ function BombaTv({ s }: Props<BombaView>) {
 
 function DigitaTv({ s, serverNow }: Props<DigitaView>) {
   const total = digitaWords(s.text.text).length;
-  const waiting = s.phase === "play" && serverNow() < s.startAt;
+  const waiting = useBefore(s.startAt, serverNow) && s.phase === "play";
   const small = s.players.length > 7;
   return (
     <Frame top={`Corrida ${s.round} de ${s.config.rounds}`} clock={waiting && <TvClock key={s.startAt} end={s.startAt} total={4} serverNow={serverNow} />} foot={s.phase === "result" ? <ScoreStrip players={s.players} scores={s.scores} /> : null}>
@@ -588,6 +591,104 @@ function DigitaTv({ s, serverNow }: Props<DigitaView>) {
           );
         })}
       </ul>
+    </Frame>
+  );
+}
+
+/* ---------- stop ---------- */
+
+function StopTv({ s, view, serverNow }: Props<StopView>) {
+  const P = finder(s.players);
+  const reduce = useReducedMotion();
+  const waiting = useBefore(s.startsAt, serverNow);
+  const top = `Letra ${s.round} de ${s.config.rounds}`;
+  const letter = (size: number) => (
+    <motion.span key={s.letter} initial={reduce ? false : { scale: 1.8, rotate: -20 }} animate={{ scale: 1, rotate: -4 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="font-display grid size-[1.4em] shrink-0 place-items-center rounded-[.3em] bg-[var(--color-menta)] leading-none font-black text-[var(--color-tinta)]" style={{ fontSize: `${size}em` }} aria-label={`Letra ${s.letter}`}>
+      {s.letter}
+    </motion.span>
+  );
+  if (s.phase === "write") {
+    // A letra chega junto com a rodada; a TV espera a mesma hora dos celulares para mostrar.
+    const drawing = waiting;
+    const total = drawing ? 4 : s.config.seconds;
+    const end = drawing ? s.startsAt : s.deadline;
+    return (
+      <Frame top={top} clock={end !== null && s.stopAt === null && <TvClock key={end} end={end} total={total} serverNow={serverNow} />}>
+        {s.stopAt !== null ? <Stamp text={s.stoppedBy ? `STOP! ${P(s.stoppedBy).name}` : "Acabou o tempo!"} bg="var(--color-chiclete)" /> : drawing ? <Big text="A letra é…" /> : letter(9)}
+        <ul className="flex max-w-[60em] flex-wrap justify-center gap-[.7em] text-[1.6em] font-bold" aria-label="Categorias">
+          {s.categories.map((c) => (
+            <li key={c} className="rounded-[.8em] bg-[var(--card)] px-[.9em] py-[.35em]">
+              {c}
+            </li>
+          ))}
+        </ul>
+        <ul className="flex flex-wrap justify-center gap-[1.2em]" aria-label="Quanto cada um já preencheu">
+          {s.players.map((p) => {
+            const n = s.filled[p.id] ?? 0;
+            return (
+              <li key={p.id} className="grid w-[7em] justify-items-center gap-[.2em]">
+                <TvPiece kind={p.piece} accessory={p.accessory} size={3.4} mood={n === s.categories.length ? "happy" : "neutral"} />
+                <b className="max-w-full truncate">{p.name}</b>
+                <span className="block h-[.6em] w-full overflow-hidden rounded-full bg-[var(--card)]" role="img" aria-label={`${n} de ${s.categories.length}`}>
+                  <span className="block h-full rounded-full bg-[var(--color-menta)] transition-[width] duration-500" style={{ width: `${(n / s.categories.length) * 100}%` }} />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Frame>
+    );
+  }
+  if (s.phase === "check") {
+    const f = s.field;
+    return (
+      <Frame top={`${top}, categoria ${f + 1} de ${s.categories.length}`} clock={s.until !== null && <TvClock key={`${s.round}-${f}`} end={s.until} total={60} serverNow={serverNow} />} foot={<Waiting players={s.players} done={s.ready} view={view} label="Quem já conferiu" />}>
+        <div className="flex items-center gap-[1.4em]">
+          {letter(3)}
+          <Big text={s.categories[f] ?? ""} small />
+        </div>
+        <Cards
+          items={answered(s, f).map((p) => {
+              const marks = s.marks[`${p.id}:${f}`]?.length ?? 0;
+              const likes = s.likes[`${p.id}:${f}`]?.length ?? 0;
+              const out = !startsWith(s.answers[p.id]![f]!, s.letter) || stopCancelled(s, p.id, f);
+              return {
+                id: p.id,
+                text: s.answers[p.id]![f]!,
+                out,
+                by: (
+                  <>
+                    <Name p={p} mood={out ? "sad" : "neutral"} extra={`${s.points[p.id]?.[f] ?? 0}`} />
+                    {s.doubles[p.id] === f && <span className="text-[var(--color-gema)]">usou o dobro</span>}
+                    {likes > 0 && <span>👏 {likes}</span>}
+                    {marks > 0 && <span className="text-[var(--color-chiclete)]">{marks} "não vale"</span>}
+                  </>
+                ),
+              };
+            })}
+        />
+      </Frame>
+    );
+  }
+  const rows = [...s.players].sort((a, b) => (s.scores[b.id] ?? 0) - (s.scores[a.id] ?? 0));
+  const best = Math.max(0, ...s.players.map((p) => s.lastPoints[p.id] ?? 0));
+  const won = s.players.filter((p) => best > 0 && s.lastPoints[p.id] === best);
+  return (
+    <Frame top={top}>
+      <div className="flex items-center gap-[1.4em]">
+        {letter(3)}
+        <Big text={won.length ? `${won.map((p) => p.name).join(" e ")} ${won.length > 1 ? "levaram" : "levou"} a letra` : "Ninguém pontuou"} small />
+      </div>
+      <ol className="grid w-full max-w-[64em] gap-[.6em]" style={{ gridTemplateColumns: rows.length > 5 ? "1fr 1fr" : "minmax(0, 36em)", justifyContent: "center" }}>
+        {rows.map((p) => (
+          <motion.li layout={!reduce} key={p.id} className="flex items-center gap-[.8em] rounded-[1.2em] bg-[var(--card)] px-[1.1em] py-[.5em] text-[1.4em]">
+            <TvPiece kind={p.piece} accessory={p.accessory} size={2.2} mood={best > 0 && s.lastPoints[p.id] === best ? "happy" : "neutral"} />
+            <b className="min-w-0 flex-1 truncate text-left">{p.name}</b>
+            <span className="num text-[var(--color-menta)]">+{s.lastPoints[p.id] ?? 0}</span>
+            <span className="num min-w-[2.4em] text-right text-[1.3em]">{s.scores[p.id] ?? 0}</span>
+          </motion.li>
+        ))}
+      </ol>
     </Frame>
   );
 }
@@ -739,6 +840,7 @@ const STAGES = {
   pensa: PensaTv,
   verdade: VerdadeTv,
   digita: DigitaTv,
+  stop: StopTv,
 } satisfies Record<TvGame, (p: Props<never>) => ReactNode>;
 
 /** O estado chega sem tipo da sala; quem escolhe a tela pelo jogo garante que os dois combinam. */

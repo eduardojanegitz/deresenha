@@ -367,11 +367,12 @@ export const GAMES: GameDefinition[] = [
     rules: [
       "Quem comanda cria a sala e escolhe as categorias: sorteadas, da lista ou inventadas pela turma.",
       "Sai uma letra. Preencha cada categoria com uma palavra que começa com ela.",
+      "Uma vez na partida, toque em “dobrar” na categoria em que você confia: ela vale o dobro. A turma só descobre na conferência.",
       "Completou tudo? Aperte STOP: os outros têm só mais 3 segundos.",
-      "Vem a conferência, uma categoria por vez. Toque em “Não vale” na resposta que não cola: se a maioria concordar, ela é anulada.",
-      "No fim de cada letra sai o placar, e a próxima letra já é sorteada.",
+      "Vem a conferência, uma categoria por vez. Toque em “Não vale” na resposta que não cola: se a maioria concordar, ela é anulada. Riu de alguma? Mande um aplauso.",
+      "No fim de cada letra sai o placar, e no fim da partida, as respostas mais aplaudidas.",
     ],
-    scoring: "Resposta só sua, 10 pontos. Repetida com alguém, 5. Em branco ou anulada pela maioria, 0.",
+    scoring: "Resposta só sua, 10 pontos. Repetida com alguém, 5. Em branco ou anulada pela maioria, 0. Na categoria dobrada, vale 2x. Aplauso não dá ponto.",
   },
   {
     id: "quem-disse",

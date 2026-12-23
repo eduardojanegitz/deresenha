@@ -119,6 +119,7 @@ export const EXTRA_UI: Record<
           { value: "todas", label: "Todas, até K, W e Y" },
         ],
       },
+      { key: "double", label: "Dobro (cada um dobra uma categoria por partida)", values: [{ value: "true", label: "Com dobro" }, { value: "false", label: "Sem dobro" }] },
     ],
     presets: [
       { label: "Rapidinha", hint: "3 letras, 60 s cada", config: { rounds: 3, seconds: 60, letters: "comuns" } },
@@ -897,7 +898,11 @@ export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
   if (g === "respostas") return <RespostasRoom view={view} room={room} />;
   if (g === "sexo") return <SexoRoom view={view} room={room} />;
-  if (g === "stop") return <StopRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
+  if (g === "stop") {
+    // Letra nova (ou trocada) começa com os campos vazios.
+    const { round, letter } = view.match!.state as { round: number; letter: string };
+    return <StopRoom key={`${round}${letter}`} view={view} room={room} />;
+  }
   if (g === "quem-disse") return <QuemDisseRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "dicionario") return <DicionarioRoom key={(view.match!.state as { round: number }).round} view={view} room={room} />;
   if (g === "termometro") return <TermometroRoom view={view} room={room} />;

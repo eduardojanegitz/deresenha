@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 347 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 354 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -65,7 +65,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   basta um motor em `src/engine`, uma entrada em `EXTRA` e uma tela em `src/app/sala/[code]/ExtraRooms.tsx`
   (ou `DrawRooms.tsx`), mais a entrada em `src/games/registry.ts` e o `GameId` em `src/content/types.ts`.
 - Modo TV (`/tv` pede o código, `/tv/CODIGO` é o telão): só leitura e sem credencial, por `/api/rooms/[code]/tv` →
-  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 19 jogos em `TV_GAMES`**, porque a visão de
+  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 20 jogos em `TV_GAMES`**, porque a visão de
   "alguém de fora" pode entregar segredos nos outros (Infiltrado, Quem Sou Eu?, Palavra proibida, Truco…); neles aparece
   "este jogo acontece nos celulares" e o pódio no fim. O prazo da Bomba-relógio nunca vai para a TV. Jogo novo na TV:
   conferir a view, pôr em `TV_GAMES`, tela em `src/app/tv/[code]/TvMore.tsx` (o `STAGES` cobra) e um caso no teste de
@@ -134,7 +134,8 @@ Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefer
 671 perguntas), Jogo do Limite (460 perguntas, não repete entre partidas), Mentira Sincera, Bingo da Bola, Grade da Bola e Duelo de guitarra (estes três também sozinho).
 Só sala: Respostas Sem Perguntas (frase tarjada; revelar palavras e adivinhar a PERGUNTA; menos palavras = mais pontos; modos Clássico, Caos e Relâmpago), Quem é mais provável?, Eu Nunca, Complete a frase, Desenha Aí (desenho ao vivo),
 Telefone sem fio desenhado, É sexo ou não é?, Stop (Adedonha: sorteio da letra, STOP só com tudo preenchido na letra certa e 3 s de tolerância, conferência de uma categoria por
-vez com "Não vale" pela maioria e "Conferi" de cada um, placar entre letras; categorias sorteadas, escolhidas ou inventadas, em `config.fields` separadas por `|`),
+vez com "Não vale" pela maioria e "Conferi" de cada um, placar entre letras; categorias sorteadas (4 de sempre + 2 engraçadas), listas prontas (`STOP_PACKS`), escolhidas ou inventadas, em `config.fields` separadas por `|`;
+cada um dobra uma categoria por partida, em segredo até ela ser conferida; aplauso não vale ponto e escolhe as "Melhores respostas" do fim; quem comanda pode trocar a letra),
 Quem disse isso?, Dicionário maluco (80 palavras raras reais), Termômetro (nota de 0 a 10 da pessoa da vez),
 Emoji Charada (aceita errinho de digitação), Bomba-relógio (explode numa hora secreta de 20 a 45 s; o prazo
 não toca tique-taque), Fake ou fato (o tema é só o assunto, para não entregar a resposta), Concordo ou discordo

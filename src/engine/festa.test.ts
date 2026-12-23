@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, TERMOMETRO_ITEMS } from "@/content/sala-mais";
+import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, STOP_PACKS, TERMOMETRO_ITEMS } from "@/content/sala-mais";
 import { seeded, type Player } from "./core";
 import { createDicionario, reduceDicionario, viewDicionarioFor } from "./dicionario";
 import { createQuemDisse, reduceQuemDisse, viewQuemDisseFor } from "./quemdisse";
 import { EXTRA, type ExtraState } from "@/rooms/extra";
-import { createStop, normalizeAnswer, parseFields, reduceStop, startsWith, STOP_CHECK_MS, STOP_DRAW_MS, stopOpen, STOP_GRACE_MS, viewStopFor } from "./stop";
+import { answered, createStop, normalizeAnswer, parseFields, reduceStop, startsWith, stopCheckMs, STOP_DISPUTE_MS, STOP_DRAW_MS, stopOpen, STOP_GRACE_MS, viewStopFor } from "./stop";
 import { createTermometro, reduceTermometro, viewTermometroFor } from "./termometro";
 
 const players: Player[] = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), piece: "bolota" }));
 
 describe("Stop", () => {
-  const cfg = (rounds: number, seconds = 0) => ({ rounds, seconds, letters: "comuns" as const });
+  const cfg = (rounds: number, seconds = 0) => ({ rounds, seconds, letters: "comuns" as const, double: true });
   const T = STOP_DRAW_MS;
   const start = () => createStop(cfg(2), players.slice(0, 3), STOP_CATEGORIES, seeded(1), 0);
   const filled = () => {
@@ -28,16 +28,16 @@ describe("Stop", () => {
     expect(stopOpen(s, T + 10 + STOP_GRACE_MS)).toBe(true);
     expect(() => reduceStop(s, { type: "write", playerId: "c", answers: [], now: T + 11 + STOP_GRACE_MS }, seeded(2))).toThrow();
     s = reduceStop(s, { type: "time-up", now: 9000 }, seeded(2));
-    expect([s.phase, s.field, s.until]).toEqual(["check", 0, 9000 + STOP_CHECK_MS]);
+    expect([s.phase, s.field, s.until]).toEqual(["check", 0, 9000 + stopCheckMs(3)]);
     let v = viewStopFor(s, "a");
     expect([v.points.a, v.points.b, v.points.c]).toEqual([[5], [5], [0]]);
     // A categoria seguinte ainda é segredo e não pode ser anulada antes da hora.
     expect(v.answers.c).toEqual(["Zzz"]);
-    expect(() => reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1 }, seeded(2))).toThrow();
+    expect(() => reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1, now: 9050 }, seeded(2))).toThrow();
     s = reduceStop(s, { type: "next", now: 9100 }, seeded(2));
-    s = reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1 }, seeded(2));
+    s = reduceStop(s, { type: "mark", playerId: "a", targetId: "c", field: 1, now: 9100 }, seeded(2));
     expect(viewStopFor(s, "a").points.c![1]).toBe(10);
-    s = reduceStop(s, { type: "mark", playerId: "b", targetId: "c", field: 1 }, seeded(2));
+    s = reduceStop(s, { type: "mark", playerId: "b", targetId: "c", field: 1, now: 9100 }, seeded(2));
     v = viewStopFor(s, "a");
     expect([v.points.a![1], v.points.c![1]]).toEqual([10, 0]);
     while (s.phase === "check") s = reduceStop(s, { type: "next", now: 9200 }, seeded(2));
@@ -85,6 +85,70 @@ describe("Stop", () => {
     expect(def.auto(s, ctx(["a", "b"]))).toBe(s);
     expect(def.auto(s, ctx(["a"]))).toMatchObject({ phase: "check", field: 1, ready: [] });
     expect(() => def.config({ ...def.defaults, fields: "Nome|Cor" })).toThrow("categorias");
+  });
+
+  it("o dobro vale uma vez por partida e fica em segredo até a categoria ser conferida", () => {
+    let s = reduceStop(filled(), { type: "double", playerId: "a", field: 0, now: T }, seeded(2));
+    s = reduceStop(s, { type: "double", playerId: "a", field: 1, now: T }, seeded(2)); // mudou de ideia
+    expect([viewStopFor(s, "a").myDouble?.field, viewStopFor(s, "b").myDouble]).toEqual([1, null]);
+    s = reduceStop(s, { type: "close", now: 5000 }, seeded(2));
+    expect(viewStopFor(s, "b").doubles).toEqual({});
+    s = reduceStop(s, { type: "next", now: 5001 }, seeded(2));
+    expect(viewStopFor(s, "b").doubles).toEqual({ a: 1 });
+    while (s.phase === "check") s = reduceStop(s, { type: "next", now: 5002 }, seeded(2));
+    expect([s.lastPoints.a, s.lastPoints.b, s.uniques.a]).toEqual([65, 55, 5]);
+    s = reduceStop(s, { type: "next", now: 5003 }, seeded(2));
+    expect(() => reduceStop(s, { type: "double", playerId: "a", field: 0, now: 9000 }, seeded(2))).toThrow("já usou");
+  });
+
+  it("trocar a letra não gasta a rodada nem o dobro", () => {
+    const before = reduceStop(filled(), { type: "double", playerId: "a", field: 0, now: T }, seeded(2));
+    const s = reduceStop(before, { type: "swap", now: 9000 }, seeded(5));
+    expect([s.round, s.doubles, s.answers, s.startsAt]).toEqual([1, {}, {}, 9000 + STOP_DRAW_MS]);
+    expect(s.letter).not.toBe(before.letter);
+    expect(s.usedLetters).toContain(before.letter);
+  });
+
+  it("aplauso não dá ponto, mas a resposta fica para o fim", () => {
+    let s = reduceStop(filled(), { type: "close", now: 5000 }, seeded(2));
+    const like = (who: string) => reduceStop(s, { type: "like", playerId: who, targetId: "b", field: 0 }, seeded(2));
+    s = like("a");
+    s = like("c");
+    expect(() => like("b")).toThrow("sua");
+    while (s.phase === "check") s = reduceStop(s, { type: "next", now: 5002 }, seeded(2));
+    expect(s.scores.b).toBe(55);
+    expect(s.claps).toEqual({ b: 2 });
+    expect(s.top[0]).toMatchObject({ by: "b", claps: 2, category: s.categories[0] });
+  });
+
+  it("contestar segura o relógio uma vez só por resposta", () => {
+    let s = reduceStop(filled(), { type: "close", now: 0 }, seeded(2));
+    const late = s.until! - 1000;
+    const mark = (now: number) => reduceStop(s, { type: "mark", playerId: "a", targetId: "b", field: 0, now }, seeded(2));
+    s = mark(late);
+    expect(s.until).toBe(late + STOP_DISPUTE_MS);
+    s = mark(late + 5000);
+    s = mark(late + 6000);
+    expect(s.until).toBe(late + STOP_DISPUTE_MS);
+  });
+
+  it("o STOP leva as respostas junto e hífen não separa respostas iguais", () => {
+    let s = start();
+    const all = (x: string) => s.categories.map(() => s.letter + x);
+    s = reduceStop(s, { type: "write", playerId: "b", answers: all("a-chuva"), now: T }, seeded(2));
+    s = reduceStop(s, { type: "stop", playerId: "a", answers: all("a chuva"), now: T }, seeded(2));
+    s = reduceStop(s, { type: "time-up", now: 9000 }, seeded(2));
+    expect(viewStopFor(s, "c").points).toMatchObject({ a: [5], b: [5] });
+    const texts = { a: ["Bolo"], b: ["Bala"], c: ["bôlo"] };
+    expect(answered({ players, answers: texts }, 0).map((p) => p.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("as listas prontas cabem nos limites", () => {
+    for (const p of STOP_PACKS) {
+      expect(parseFields(p.fields.join("|")), p.name).toEqual(p.fields);
+      expect(() => EXTRA.stop.config({ ...EXTRA.stop.defaults, fields: p.fields.join("|") }), p.name).not.toThrow();
+    }
+    for (const c of STOP_CATEGORIES) expect(c.length, c).toBeLessThanOrEqual(30);
   });
 
   it("usa as categorias da turma, na ordem dela e sem repetidas", () => {
