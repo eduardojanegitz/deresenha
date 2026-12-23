@@ -115,7 +115,7 @@ export function QuemMatch({ config, players, pool, onRematch, onSetup, night }: 
             className="rounded-[32px] bg-[var(--color-gema)] px-4 py-5 text-center shadow-[0_7px_0_var(--color-gema-d)]"
           >
             <span className="grid gap-2">
-              <FitText text={s.identity.name} min={26} max={112} minHeight="clamp(150px, 30dvh, 300px)" className="font-display leading-[1.04] font-black text-[var(--color-tinta)]" />
+              <FitText text={s.identity.name} min={20} max={112} minHeight="clamp(150px, 30dvh, 300px)" className="font-display leading-[1.04] font-black text-[var(--color-tinta)]" />
               <span className="text-[15px] font-semibold text-[var(--color-tinta-2)]">{themeLabel(s.identity.theme)}</span>
             </span>
           </motion.div>
@@ -157,7 +157,7 @@ export function QuemMatch({ config, players, pool, onRematch, onSetup, night }: 
           <Piece kind={guesser.piece} mood={hit ? "happy" : "sad"} size={96} />
           <span className="muted">{guesser.name} era</span>
           <motion.h1 initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full">
-            <FitText text={s.identity.name} min={24} max={56} minHeight="clamp(80px, 18dvh, 150px)" />
+            <FitText text={s.identity.name} min={20} max={56} minHeight="clamp(80px, 18dvh, 150px)" />
           </motion.h1>
           <p className="text-lg">
             {hit ? (

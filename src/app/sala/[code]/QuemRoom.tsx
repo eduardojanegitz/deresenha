@@ -130,7 +130,7 @@ function WritePhase({ s, me, amHost, hostName, offline, P, game, pending }: Phas
           <div className="card grid justify-items-center gap-1 rounded-[24px] p-5 text-center">
             <span className="text-[14px] font-semibold text-[var(--fg-2)]">{target.name} vai ser</span>
             <b className="font-display w-full leading-tight font-black">
-              <FitText text={s.myWritten ?? ""} min={22} max={36} />
+              <FitText text={s.myWritten ?? ""} min={20} max={36} />
             </b>
             <button className="mt-1 text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4" onClick={() => setEditing(true)}>
               Trocar
@@ -266,7 +266,7 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
       <section className={`grid justify-items-center gap-1 rounded-[24px] p-4 text-center ${iSolved ? "bg-[var(--color-ok)] text-[var(--color-tinta)]" : "bg-[var(--color-noite-2)] text-white shadow-[inset_0_0_0_3px_#1E5A48]"}`}>
         <span className="text-[14px] font-semibold opacity-80">{iSolved ? `Você acertou em ${s.solved.indexOf(me) + 1}º lugar!` : iGaveUp ? "Você desistiu. Você era" : "Você é…"}</span>
         <b className="font-display w-full leading-tight font-black">
-          <FitText text={mine ? mine.name : "???"} min={24} max={42} />
+          <FitText text={mine ? mine.name : "???"} min={20} max={42} />
         </b>
         {!mine && <span className="text-[14px] opacity-75">{left.length > 1 ? "Todo mundo sabe, menos você." : "Só falta você!"}</span>}
       </section>
@@ -298,7 +298,7 @@ function PlayPhase({ s, me, amHost, code, offline, P, game, pending }: PhaseProp
                 </div>
                 {/* O personagem ocupa a largura toda do cartão e nunca é cortado. */}
                 <b className="font-display col-span-2 px-1 pb-1 text-center leading-tight font-black">
-                  <FitText text={who?.name ?? "?"} min={22} max={38} />
+                  <FitText text={who?.name ?? "?"} min={20} max={38} />
                 </b>
               </motion.li>
             );
