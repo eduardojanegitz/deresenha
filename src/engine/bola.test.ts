@@ -21,6 +21,11 @@ describe("banco de futebol", () => {
     expect(fits(by("Ronaldinho Gaúcho"), "tag:libertadores")).toBe(true);
     expect(fits(by("Lionel Messi"), "tag:eu")).toBe(true);
     expect(fits(by("Zico"), "tag:eu")).toBe(true);
+    // Corrigidos na conferência de dez/2026.
+    expect(fits(by("Samuel Eto'o"), "club:realmadrid")).toBe(true);
+    expect(fits(by("Deco"), "club:corinthians")).toBe(true);
+    expect(fits(by("Lamine Yamal"), "tag:copa")).toBe(true);
+    expect(fits(by("Cesc Fàbregas"), "tag:champions")).toBe(false);
   });
 });
 

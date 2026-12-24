@@ -53,7 +53,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   aparecem na mesa e mexem na pista). Os toques da galera vão juntos num envio só (`cheer` com fire/tomato/drop),
   um por vez: envios ao mesmo tempo dão 409 na sala.
   Jogos de futebol (Bingo da Bola e Grade da Bola): base de clubes e ~720 jogadores em `src/content/futebol.ts`
-  (**precisa de revisão**: clube faltando na carreira vira resposta "errada" injusta), motores `bingo.ts` e
+  (clubes e títulos conferidos com Wikidata e Wikipédia em dez/2026; clube faltando na carreira vira resposta "errada" injusta, então repita depois de cada janela de transferências), motores `bingo.ts` e
   `grade.ts`, telas comuns em `src/games/bola/` (`Play.tsx` serve sala e modo sozinho; `BolaGames.tsx` é o
   modo sozinho; `ui.tsx` tem foto, escudo e busca), sala em `BolaRooms.tsx`. Fotos vêm da Wikipédia na hora
   (cache no aparelho, chave `deresenha:foto:*`); sem foto, aparecem as iniciais.
