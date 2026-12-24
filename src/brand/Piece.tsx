@@ -1,7 +1,7 @@
 import type { Accessory, PieceKind } from "@/engine/core";
 import { SEASONS, type SeasonHat } from "./seasons";
 
-export type Mood = "neutral" | "happy" | "wow" | "sus" | "sad" | "sleep";
+export type Mood = "neutral" | "happy" | "wow" | "sus" | "sad" | "sleep" | "sweat" | "broke";
 
 export const PIECES: Record<PieceKind, { name: string; c: string; d: string; t: string; face: [number, number]; role: string; line: string }> = {
   bolota: { name: "Bolota", c: "var(--color-chiclete)", d: "var(--color-chiclete-d)", t: "var(--color-chiclete-t)", face: [32, 30], role: "Recebe a turma. Aparece quando alguém entra e quando a rodada começa.", line: "Chegou mais um! Puxa uma cadeira." },
@@ -62,6 +62,36 @@ function Face({ x, y, mood }: { x: number; y: number; mood: Mood }) {
         <>
           {eye(-7)}
           {eye(7)}
+        </>
+      );
+      mouth = line(`M${x - 5} ${y + 9}q5-5 10 0`);
+      break;
+    case "sweat":
+      // Nervosa: olho arregalado para o lado, boca tremida e duas gotas de suor.
+      eyes = (
+        <>
+          {eye(-6, 11)}
+          {eye(8, 11)}
+          <path d={`M${x - 12} ${y - 13}l6 2.4M${x + 13} ${y - 13}l-6 2.4`} fill="none" strokeWidth={2.4} strokeLinecap="round" />
+          <g className="suor" style={{ fill: "#fff", stroke: "var(--color-ceu-d)", strokeWidth: 1.4 }}>
+            <path d={`M${x + 20} ${y - 14}q5 6 0 8.500q-5-2.5 0-8.500Z`} />
+            <path d={`M${x - 20} ${y - 8}q4 5 0 7q-4-2 0-7Z`} />
+          </g>
+        </>
+      );
+      mouth = line(`M${x - 7} ${y + 7}q2.3-3.5 4.7 0t4.7 0t4.7 0`);
+      break;
+    case "broke":
+      // Lisa: os dois bolsos virados do avesso, com um fiapo pendurado.
+      eyes = (
+        <>
+          {eye(-7, 8)}
+          {eye(7, 8)}
+          <g style={{ fill: "#fff", stroke: "var(--color-tinta)", strokeWidth: 1.7, strokeLinejoin: "round" }}>
+            <path d="M15 43q-9-1-13 6q1 6 7 6q7-1 8-7Z" />
+            <path d="M49 43q9-1 13 6q-1 6-7 6q-7-1-8-7Z" />
+            <path d="M6 55q-2 3 1 5M58 55q2 3-1 5" fill="none" strokeLinecap="round" />
+          </g>
         </>
       );
       mouth = line(`M${x - 5} ${y + 9}q5-5 10 0`);
@@ -219,6 +249,24 @@ function Hat({ kind, hat }: { kind: PieceKind; hat: SeasonHat }) {
   }
 }
 
+/** Óculos escuros e bigode de quem não quer ser reconhecido no pregão. */
+function Mask({ kind }: { kind: PieceKind }) {
+  return (
+    <>
+      <Hat kind={kind} hat="escuros" />
+      <Extra kind={kind} accessory="bigode" />
+    </>
+  );
+}
+/** Só o disfarce, para ele poder cair do rosto. */
+export function Disguise({ kind }: { kind: PieceKind }) {
+  return (
+    <svg className="block size-full overflow-visible" viewBox="0 0 64 64" aria-hidden="true">
+      <Mask kind={kind} />
+    </svg>
+  );
+}
+
 /** Uma peça: forma sólida com espessura colorida e um rosto. Puramente decorativa. */
 export function Piece({
   kind,
@@ -229,6 +277,7 @@ export function Piece({
   blinkDelay,
   accessory = null,
   hat,
+  disguised = false,
 }: {
   kind: PieceKind;
   mood?: Mood;
@@ -239,6 +288,8 @@ export function Piece({
   accessory?: Accessory | null;
   /** Enfeite de um tema específico, sem depender do tema ligado (nulo: nenhum enfeite). */
   hat?: SeasonHat | null;
+  /** Escondida atrás de óculos escuros e bigode: some o enfeite que entregaria quem é. */
+  disguised?: boolean;
 }) {
   const p = PIECES[kind];
   return (
@@ -257,7 +308,14 @@ export function Piece({
         <Shape kind={kind} />
       </g>
       <Face x={p.face[0]} y={p.face[1]} mood={mood} />
-      {accessory ? (
+      {disguised && <Mask kind={kind} />}
+      {disguised ? (
+        SEASONS.filter((s) => s.hat && s.hat !== "escuros").map((s) => (
+          <g key={s.id} data-season-only={s.id}>
+            <Hat kind={kind} hat={s.hat!} />
+          </g>
+        ))
+      ) : accessory ? (
         <Extra kind={kind} accessory={accessory} />
       ) : hat !== undefined ? (
         hat && <Hat kind={kind} hat={hat} />

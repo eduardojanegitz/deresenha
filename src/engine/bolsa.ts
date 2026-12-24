@@ -471,7 +471,7 @@ export interface PalpiteView {
   d: number | null;
   chance: number | null;
   /** Peças na gangorra. `conta` só aparece na minha e, depois que acaba, em todas. */
-  trades: { n: number; side: Side; piece: PieceKind; conta: string | null }[];
+  trades: { n: number; side: Side; piece: PieceKind; amount: number; conta: string | null }[];
   mine: { side: Side; paid: number; prize: number; sell: number } | null;
   /** Quanto eu ainda posso pôr aqui. */
   max: number;
@@ -521,7 +521,7 @@ export function viewBolsa(s: BolsaState, me: string): BolsaView {
         total: Object.values(p.pos).reduce((t, x) => t + x.paid, 0),
         d: blind ? null : p.d,
         chance: blind ? null : chanceOf(p.d),
-        trades: blind ? [] : p.trades.map((t) => ({ n: t.n, side: t.side, piece: t.piece, conta: closed || t.conta === me ? t.conta : null })),
+        trades: blind ? [] : p.trades.map((t) => ({ n: t.n, side: t.side, piece: t.piece, amount: t.amount, conta: closed || t.conta === me ? t.conta : null })),
         mine: held ? { side: held.side, paid: held.paid, prize: prizeOf(held.shares), sell: sellValue(p.d, held.side, held.shares) } : null,
         max: s.contas[me] && !closed && !isTarget(p, me) ? Math.max(0, maxBet(balance, held?.paid ?? 0)) : 0,
         claim: p.phase === "aviso" ? (Object.values(p.confirms)[0] ?? null) : null,

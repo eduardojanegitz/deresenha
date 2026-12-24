@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
  * sem arquivos licenciados. O contexto de áudio só nasce depois de um toque do usuário,
  * e tudo pode ser silenciado. Todo som tem um equivalente visual na interface.
  */
-export type Sfx = "tap" | "join" | "start" | "confirm" | "tick" | "reveal" | "hit" | "miss" | "win";
+export type Sfx = "tap" | "join" | "start" | "confirm" | "tick" | "reveal" | "hit" | "miss" | "win" | "coin" | "creak" | "panic" | "fall" | "jackpot";
 
 type Note = [freq: number, at: number, dur: number, type?: OscillatorType, gain?: number];
 const SFX: Record<Sfx, Note[]> = {
@@ -19,6 +19,11 @@ const SFX: Record<Sfx, Note[]> = {
   reveal: [[330, 0, 0.12], [494, 0.1, 0.12], [740, 0.2, 0.3, "triangle"]],
   hit: [[659, 0, 0.1, "triangle"], [988, 0.09, 0.22, "triangle"]],
   miss: [[300, 0, 0.16, "sine", 0.12], [220, 0.14, 0.24, "sine", 0.12]],
+  coin: [[1319, 0, 0.05, "triangle", 0.09], [1760, 0.05, 0.12, "triangle", 0.08]],
+  creak: [[146, 0, 0.09, "sawtooth", 0.035], [165, 0.08, 0.09, "sawtooth", 0.035], [139, 0.17, 0.14, "sawtooth", 0.03]],
+  panic: [[740, 0, 0.07, "square", 0.05], [988, 0.06, 0.07, "square", 0.05], [784, 0.12, 0.07, "square", 0.05], [1047, 0.18, 0.12, "square", 0.05]],
+  fall: [[392, 0, 0.1], [294, 0.09, 0.1], [196, 0.18, 0.12], [82, 0.3, 0.4, "triangle", 0.3]],
+  jackpot: [1319, 1568, 1319, 1760, 1568, 2093, 1760, 2349].map((f, i): Note => [f, i * 0.09, 0.14, "triangle", 0.07]),
   win: [[523, 0, 0.12], [659, 0.11, 0.12], [784, 0.22, 0.12], [1047, 0.33, 0.36, "triangle"]],
 };
 

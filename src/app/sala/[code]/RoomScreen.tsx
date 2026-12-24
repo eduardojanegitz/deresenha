@@ -17,6 +17,7 @@ import { Lobby } from "./Lobby";
 import { CodeTiles, LeaveSheet } from "./roomParts";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
+import { BolsaClock } from "./Bolsa";
 import { Missions } from "./Missions";
 import { QuemRoom } from "./QuemRoom";
 import { PenaltyCard, Reactions } from "./RoomExtras";
@@ -102,6 +103,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
       {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
       <Missions view={view} room={room} />
+      <BolsaClock view={view} room={room} />
       <Reactions view={view} room={room} />
     </div>
   );
