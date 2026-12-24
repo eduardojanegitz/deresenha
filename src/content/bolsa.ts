@@ -124,6 +124,15 @@ export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | n
   }
 }
 
+/**
+ * Manchete para o telão. No meio de um jogo, o resultado só é anunciado: a queda da gangorra é o
+ * grande momento e fica guardada para depois, no telão e nos celulares.
+ */
+export function liveHeadline(e: BolsaEvent, p: HeadlineInfo | null, name: string | null, playing: boolean): string {
+  if (e.kind === "resultado" && playing) return `Saiu resultado: “${p?.text ?? ""}” A gangorra cai depois do jogo.`;
+  return headline(e, p, name);
+}
+
 /** Para o letreiro não parar quando nada acontece. */
 export function filler(p: HeadlineInfo | null, n: number): string {
   if (!p) return pickBy(QUIET, n);

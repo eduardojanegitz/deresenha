@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOLSA_ABOUT, BOLSA_GENERAL, filler, fillTemplate, headline } from "@/content/bolsa";
+import { BOLSA_ABOUT, BOLSA_GENERAL, filler, fillTemplate, headline, liveHeadline } from "@/content/bolsa";
 import { balanceOf, createBolsa, finishBolsa, isClosed, JUDGE_MS, NOTICE_MS, openConta, publicBalance, reduceBolsa, syncBolsa, viewBolsa, VOTE_MS, type BolsaAction, type BolsaCtx, type BolsaState } from "./bolsa";
 import { chanceOf } from "./bolsa-preco";
 import { seeded } from "./core";
@@ -8,6 +8,12 @@ const T = 1_000_000;
 const END = T + 10 * 60_000;
 const NAMES: Record<string, string> = { a: "Ana", b: "Beto", c: "Caio", d: "Duda", e: "Eva" };
 const ctx = (now = T, present = ["a", "b", "c", "d"]): BolsaCtx => ({ now, rng: seeded(now), present, micos: ["m1", "m2", "m3", "m4", "m5"] });
+it("no meio de um jogo, o letreiro avisa que saiu resultado sem contar qual foi", () => {
+  const p = { text: "Vai chover?", who: null, d: 0 };
+  const at = (side: "vai" | "nao", playing: boolean) => liveHeadline({ n: 1, at: T, kind: "resultado", p: 1, side }, p, null, playing);
+  expect(at("vai", true)).toBe(at("nao", true));
+  expect(at("vai", false)).not.toBe(at("nao", false));
+});
 /** Como na sala: o relógio roda antes da ação. */
 const act = (s: BolsaState, who: string, a: BolsaAction, now = T, present?: string[]) => reduceBolsa(syncBolsa(s, ctx(now, present)), who, a, ctx(now, present));
 const room = (ids = ["a", "b", "c", "d"]) => ids.reduce((s, id) => openConta(s, id, NAMES[id]!, T), createBolsa());

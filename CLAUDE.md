@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 357 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 404 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -75,6 +75,14 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   72 missões em `src/content/missoes.ts`, telas em `Missions.tsx` (cartão do lobby, botão fixo, folha e aviso) e
   `MissionTv.tsx` (plantão no telão). Cumprir +3 (a maioria anula em até 3 min), descobrir +2, acusar errado −1.
   As 4 opções da acusação só saem do servidor depois de "Quero acusar". Encerrar revela tudo e dá medalhas da noite.
+- Bolsa da Resenha (`state.bolsa`): apostas de mentira (resenhas) sobre a turma, por baixo dos outros jogos; não está na lista de jogos.
+  Conta em `src/engine/bolsa-preco.ts` (inteiros, sempre arredonda contra o jogador), regras em `src/engine/bolsa.ts` (saldo = soma do
+  extrato; fala de **contas**, e a sala liga participante a conta em `seats`), modelos e manchetes em `src/content/bolsa.ts`.
+  Peças em `src/games/bolsa/` (`Gangorra`, `Moedas`, `Resolucao`, medidas em `em`: servem celular e TV); no celular `Bolsa.tsx`
+  (cartão do lobby, pregão, criar) e `BolsaExtras.tsx` (Vale-Resenha, fechar, pódio); no telão `BolsaTv.tsx`.
+  Segredos: ninguém sabe quem apostou até o resultado (peças disfarçadas, saldo dos outros parado), o alvo não vê a cotação no celular,
+  e nada pode contar o resultado antes da gangorra cair (saldo novo, letreiro no meio de um jogo). O telão só abre a gangorra no lobby e
+  nos jogos que ficam nos celulares; nos outros, só o letreiro, em linha própria no pé. Nunca escrever R$, "cota" ou "liquidez" na tela.
 - Filme da noite (`src/film/*`): vídeo vertical 720×1280 de cerca de 30 s, gravado no próprio aparelho (canvas +
   `MediaRecorder`, MP4 quando dá; a gravação leva a duração do vídeo). `moments.ts` guarda em `state.moments` poucos
   momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões e `answer`, a resposta de sucesso do Stop e do Dicionário maluco); eles **não**

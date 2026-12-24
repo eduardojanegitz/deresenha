@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Piece } from "@/brand/Piece";
@@ -16,6 +16,7 @@ import { FitText } from "@/ui/FitText";
 import { IconX } from "@/ui/Icons";
 import { ErrorNote, Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { BolsaResultCard, CloseBolsa, FullScreen, ValeBar, valeFor } from "./BolsaExtras";
 import type { Room } from "./RoomScreen";
 
 type Bolsa = NonNullable<RoomView["bolsa"]>;
@@ -35,7 +36,7 @@ function useNow(room: Room) {
 }
 
 /** Quem é cada peça da gangorra: só a minha ou, depois do resultado, todas. */
-function ridersOf(p: PalpiteView, b: Bolsa, view: RoomView): Rider[] {
+export function ridersOf(p: PalpiteView, b: Bolsa, view: RoomView): Rider[] {
   return p.trades.map((t) => {
     if (!t.conta) return { ...t, real: null };
     const who = view.players.find((x) => x.id === b.people[t.conta!]);
@@ -117,10 +118,13 @@ export function BolsaCard({ view, room }: { view: RoomView; room: Room }) {
   const close = useCallback(() => setOpen(false), []);
   const news = useUnseen(view);
   const b = view.bolsa;
-  if (!b) return null;
+  if (!b) return view.bolsaResult ? <BolsaResultCard view={view} room={room} /> : null;
   const hot = hottest(b.palpites);
   const results = news.unseen.filter((p) => p.phase === "resolvido").length;
   const running = b.palpites.filter(onAir).length;
+  // Palpite parado esperando a turma dizer o que aconteceu.
+  const waiting = b.palpites.some((p) => !p.aboutMe && (p.phase === "votacao" ? !p.myVote : (p.phase === "apuracao" || p.phase === "aviso") && !p.myConfirm));
+  const vale = valeFor(b);
   return (
     <>
       <section data-tone="noite" className="grid gap-3 overflow-hidden rounded-[28px] bg-[var(--bg)] px-5 pt-5 pb-5 text-[var(--fg)]" aria-label="Bolsa da Resenha">
@@ -131,8 +135,9 @@ export function BolsaCard({ view, room }: { view: RoomView; room: Room }) {
         <Gangorra chance={hot?.chance ?? 50} riders={hot ? ridersOf(hot, b, view) : []} still label={!!hot} />
         <p className="text-center leading-snug font-semibold text-balance [overflow-wrap:anywhere]">{hot ? hot.text : running ? "Tem palpite rolando sobre você." : "Pregão aberto. Falta o primeiro palpite."}</p>
         <button className="btn btn-gema" onClick={() => setOpen(true)}>
-          {results > 0 ? "Ver o resultado" : running ? "Entrar no pregão" : "Criar um palpite"}
+          {results > 0 ? "Ver o resultado" : waiting ? "Contar o que aconteceu" : vale && vale.conta !== b.me ? vale.label : running ? "Entrar no pregão" : "Criar um palpite"}
         </button>
+        {view.me === view.hostId && <CloseBolsa b={b} room={room} />}
       </section>
       <AnimatePresence>{open && <Pregao key="pregao" view={view} b={b} room={room} news={news} onClose={close} />}</AnimatePresence>
     </>
@@ -151,7 +156,6 @@ function Wallet({ value }: { value: number }) {
 /* ---------- o pregão, em tela cheia ---------- */
 
 function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; room: Room; news: ReturnType<typeof useUnseen>; onClose: () => void }) {
-  const reduce = useReducedMotion();
   const now = useNow(room);
   const live = b.palpites.filter(onAir);
   const [picked, setPicked] = useState<number | null>(null);
@@ -183,41 +187,13 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
     return () => window.clearTimeout(id);
   }, [notice]);
 
-  const box = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState(false);
-  const busy = creating || sheet;
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const scroll = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    box.current?.focus();
-    return () => {
-      document.body.style.overflow = scroll;
-      prev?.focus?.();
-    };
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const [valeOpen, setValeOpen] = useState(false);
+  const busy = creating || sheet || valeOpen;
 
-  return createPortal(
+  return (
     <>
-      <motion.div
-        ref={box}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bolsa da Resenha"
-        data-tone="noite"
-        className="fixed inset-0 z-[52] overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--bg)] text-[var(--fg)] outline-none"
-        initial={reduce ? { opacity: 0 } : { y: "100%" }}
-        animate={reduce ? { opacity: 1 } : { y: 0 }}
-        exit={reduce ? { opacity: 0 } : { y: "100%" }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="mx-auto flex min-h-full max-w-[560px] flex-col px-4 pt-[calc(8px+env(safe-area-inset-top))] pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <FullScreen label="Bolsa da Resenha" busy={busy} onClose={onClose}>
           <header className="flex h-12 items-center gap-2">
             <button className="-ml-2 grid size-11 place-items-center rounded-2xl" aria-label="Sair do pregão" onClick={onClose}>
               <IconX />
@@ -229,6 +205,7 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
           <p role="status" className={notice ? "mt-2 rounded-2xl bg-[var(--card)] px-4 py-3 font-semibold" : "sr-only"}>
             {notice ? "Saiu do ar. Todo mundo recebeu de volta." : ""}
           </p>
+          {!holding && <ValeBar view={view} b={b} room={room} now={now} onSheet={setValeOpen} />}
           {shown ? (
             <div className="my-auto">
               <Resolucao
@@ -266,20 +243,21 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
               </button>
             </div>
           )}
-        </div>
-      </motion.div>
-      <Sheet open={creating} onClose={closeCreate} title="Novo palpite" tall piece={<Piece kind="pino" mood="wow" size={40} />}>
-        <Create
-          view={view}
-          room={room}
-          onDone={() => {
-            setPicked(null);
-            setCreating(false);
-          }}
-        />
-      </Sheet>
-    </>,
-    document.body,
+      </FullScreen>
+      {createPortal(
+        <Sheet open={creating} onClose={closeCreate} title="Novo palpite" tall piece={<Piece kind="pino" mood="wow" size={40} />}>
+          <Create
+            view={view}
+            room={room}
+            onDone={() => {
+              setPicked(null);
+              setCreating(false);
+            }}
+          />
+        </Sheet>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -348,6 +326,8 @@ function Trade({ p, b, view, room, now, onSheet, onCreate }: { p: PalpiteView; b
   const moved = err?.code === "price-moved" && again;
   const lean = over && p.d !== null && canBet ? quote(p.d, over, value).chance : null;
   const riders = useMemo(() => ridersOf(p, b, view), [p, b, view]);
+  // Outras faixas na tela (palpites, aposta feita, vale): a gangorra cede um pouco do lugar dela.
+  const extra = (b.palpites.filter(onAir).length > 1 ? 40 : 0) + (p.mine ? 40 : 0) + (valeFor(b) ? 50 : 0);
   const last = [...b.feed].reverse().find((e) => e.p === p.id && e.kind !== "novo");
   const creator = p.by === b.me ? "seu" : `de ${b.ranking.find((r) => r.conta === p.by)?.name ?? "quem saiu"}`;
 
@@ -364,7 +344,7 @@ function Trade({ p, b, view, room, now, onSheet, onCreate }: { p: PalpiteView; b
         </p>
       </div>
       {/* Em celular baixo a gangorra encolhe, para os botões continuarem à vista. */}
-      <div className="mx-auto my-auto w-full max-w-[max(240px,calc((100dvh-540px)*1.2))] pt-6 pb-2">
+      <div className="mx-auto my-auto w-full max-w-[max(240px,calc((100dvh-540px-var(--extra))*1.2))] pt-6 pb-2" style={{ "--extra": `${extra}px` } as React.CSSProperties}>
         <Gangorra chance={p.chance ?? 50} riders={riders} lean={lean === null ? null : over === "vai" ? lean : 100 - lean} />
         <p className="mt-2 min-h-[22px] text-center text-[15px] leading-snug font-semibold" role="status">
           {last ? headline(last, { text: p.text, who: null, d: p.d ?? 0 }, null) : "Ninguém apostou ainda."}
