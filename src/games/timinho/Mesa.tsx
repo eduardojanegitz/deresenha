@@ -6,8 +6,9 @@ import { Piece } from "@/brand/Piece";
 import { TIMINHO } from "@/content/timinho";
 import { TIMINHO_EXEMPLO } from "@/content/timinho-exemplo";
 import { completo, fotografar, novaCampanha, reduceCampanha, VAGA_NOME, VAGAS, verCampanha, verCarta, type AcaoCampanha, type Campanha, type CartaVista, type Modo, type Vaga } from "@/engine/timinho";
-import { RARIDADES, type Raridade } from "@/engine/timinho-baralho";
+import { type Raridade } from "@/engine/timinho-baralho";
 import { useSound } from "@/ui/sound";
+import { Album, Ampliada } from "./Album";
 import { Campinho, type Reacao } from "./Campinho";
 import { Figurinha } from "./Figurinha";
 import { Pacotinho } from "./Pacotinho";
@@ -45,7 +46,7 @@ export function Mesa() {
         </div>
         <Escolha label="O que ver" value={aba} onChange={setAba} options={{ montar: "Montar", album: "Álbum" }} />
       </div>
-      {aba === "montar" ? <Montagem /> : <Album abrir={setZoom} />}
+      {aba === "montar" ? <Montagem /> : <Album cartas={ALBUM} abrir={setZoom} />}
       {aba === "album" && <Ampliada carta={zoom} onFechar={() => setZoom(null)} />}
     </div>
   );
@@ -65,65 +66,6 @@ function Escolha<T extends string>({ label, value, onChange, options }: { label:
 }
 
 /* ---------- álbum ---------- */
-
-function Album({ abrir }: { abrir: (c: CartaVista) => void }) {
-  return (
-    <div className="grid gap-7 pt-2">
-      {RARIDADES.map((r) => (
-        <section key={r}>
-          <h2 className="mb-3 capitalize">{r}</h2>
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 min-[1600px]:grid-cols-6">
-            {ALBUM.filter((c) => c.raridade === r).map((c) => (
-              <motion.button key={c.id} className="rounded-2xl text-left" whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 500, damping: 20 }} onClick={() => abrir(c)} aria-label={`Ver ${c.nome} ${c.apelido}, ${r}`}>
-                <Figurinha carta={c} mini inclina />
-              </motion.button>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/** A figurinha grande na mão. Arrastar o dedo por cima inclina a carta. */
-function Ampliada({ carta, onFechar, onEscalar }: { carta: CartaVista | null; onFechar: () => void; onEscalar?: () => void }) {
-  const reduce = !!useReducedMotion();
-  const caixa = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!carta) return;
-    const antes = document.activeElement as HTMLElement | null;
-    caixa.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && onFechar();
-    window.addEventListener("keydown", tecla);
-    return () => {
-      window.removeEventListener("keydown", tecla);
-      antes?.focus?.({ preventScroll: true });
-    };
-  }, [carta, onFechar]);
-  return (
-    <AnimatePresence>
-      {carta && (
-        <motion.div ref={caixa} role="dialog" aria-modal="true" aria-label={`${carta.nome} ${carta.apelido}`} data-tone="noite" className="fixed inset-0 z-[56] grid place-content-center justify-items-center gap-6 px-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-          <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--color-noite-3)_88%,transparent)]" onClick={onFechar} />
-          {carta.raridade === "lenda" && <div className="lenda-luz pointer-events-none absolute top-1/2 left-1/2 -mt-[380px] -ml-[340px] size-[680px]" />}
-          <motion.div className="relative w-[min(78vw,440px,44dvh)] touch-none" initial={reduce ? false : { scale: 0.55, rotate: -7, y: 60 }} animate={{ scale: 1, rotate: 0, y: 0 }} transition={{ type: "spring", stiffness: 340, damping: 19 }}>
-            <Figurinha carta={carta} inclina />
-          </motion.div>
-          <div className="relative flex w-[min(78vw,340px)] gap-3">
-            {onEscalar && (
-              <button className="btn btn-gema" onClick={onEscalar}>
-                Escalar
-              </button>
-            )}
-            <button className="btn btn-ghost" onClick={onFechar}>
-              {onEscalar ? "Voltar" : "Fechar"}
-            </button>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
 
 /* ---------- montagem ---------- */
 
@@ -307,14 +249,17 @@ function Montagem() {
       </div>
 
       {voo && <Voando voo={voo} onFim={() => campanha && pousa(campanha, voo.carta, voo.vaga)} />}
-      <Ampliada
-        carta={vendo}
-        onFechar={() => setVendo(null)}
-        onEscalar={() => {
-          setEscolhida(vendo!.id);
-          setVendo(null);
-        }}
-      />
+      <Ampliada carta={vendo} onFechar={() => setVendo(null)} fechar="Voltar">
+        <button
+          className="btn btn-gema"
+          onClick={() => {
+            setEscolhida(vendo!.id);
+            setVendo(null);
+          }}
+        >
+          Escalar
+        </button>
+      </Ampliada>
     </div>
   );
 }

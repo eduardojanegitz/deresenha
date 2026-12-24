@@ -72,7 +72,8 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
 
 function Stage({ view, serverNow }: { view: TvView; serverNow: () => number }) {
   if (view.status === "lobby") return view.auto?.stage === "over" ? <AutoOverTv view={view} /> : view.auto ? <AutoIntroTv view={view} serverNow={serverNow} /> : <LobbyTv view={view} />;
-  if (view.status === "ended")
+  // A convocação do Timinho não tem pódio: no fim, o telão vira vitrine das figurinhas.
+  if (view.status === "ended" && view.match?.game !== "timinho")
     return view.auto?.stage === "result" ? (
       <div className="grid grid-rows-[1fr_auto] gap-[.8em] text-[.84em]">
         <EndTv view={view} />

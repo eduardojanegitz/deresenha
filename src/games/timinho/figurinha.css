@@ -206,6 +206,7 @@
   gap: 0.6cqw;
   text-align: center;
   font: 500 4.3cqw/1.2 var(--font-ui);
+  text-wrap: balance;
 }
 .fig-poder b {
   font: 800 5cqw/1.1 var(--font-display);

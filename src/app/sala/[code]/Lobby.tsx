@@ -18,6 +18,7 @@ import { PushRow } from "./RoomAlerts";
 import { NightCard } from "./RoomExtras";
 import type { Room } from "./RoomScreen";
 import { CodeTiles, GAME_NAME, GAME_PIECE, LeaveSheet, SwitchRow } from "./roomParts";
+import { FigurinhasSheet, resumoBaralho } from "./TiminhoRoom";
 
 /**
  * Lobby da sala. De cima para baixo, na ordem em que a turma precisa: a mesa (código e quem
@@ -342,7 +343,7 @@ function GameCard({ view, room, setup }: { view: RoomView; room: Room; setup: Ga
 
 function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
-  const [sheet, setSheet] = useState<"tv" | "missoes" | "visual" | null>(null);
+  const [sheet, setSheet] = useState<"tv" | "missoes" | "visual" | "figurinhas" | null>(null);
   const close = useCallback(() => setSheet(null), []);
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
@@ -355,6 +356,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
   return (
     <section className="card rounded-[24px] px-4 py-1.5" aria-label="Mais para a noite">
       <ul className="divide-y-2 divide-[var(--line)]">
+        {view.baralho && <Row piece="bolota" title="Figurinhas da turma" hint={resumoBaralho(view.baralho)} onClick={() => setSheet("figurinhas")} />}
         <Row piece="estrela" title="Telão na TV" hint="Código, placar e pódio em tela grande" onClick={() => setSheet("tv")} />
         {amHost && !running && !view.missionsResult && <Row piece="pino" mood="sus" title="Missões secretas" hint="Um jogo escondido, a noite toda" onClick={() => setSheet("missoes")} />}
         {amHost && (
@@ -366,6 +368,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         <PushRow code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       </ul>
 
+      <FigurinhasSheet open={sheet === "figurinhas"} onClose={close} view={view} room={room} />
       <Sheet open={sheet === "tv"} onClose={close} title="Telão na TV" piece={<Piece kind="estrela" mood="happy" size={44} />}>
         <p>
           No navegador da TV, abra <b className="[overflow-wrap:anywhere]">{host}/tv</b> e digite <b>{view.code}</b>.

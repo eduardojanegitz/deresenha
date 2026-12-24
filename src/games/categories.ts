@@ -37,6 +37,7 @@ export const CATEGORY_OF: Record<RoomGame, Category> = {
   complete: "criar",
   desenha: "criar",
   telefone: "criar",
+  timinho: "criar",
   stop: "correria",
   bomba: "correria",
   tabu: "correria",

@@ -26,6 +26,8 @@ export const PODERES: Record<PoderId, { name: string; text: string }> = {
 export const PODER_IDS = Object.keys(PODERES) as PoderId[];
 
 export type AcessorioId = "escuros" | "gravata" | "avental" | "olheira" | "fone";
+export const ACESSORIO_NOME: Record<AcessorioId, string> = { escuros: "Óculos escuros", gravata: "Gravata", avental: "Avental", olheira: "Olheira", fone: "Fone" };
+export const ACESSORIO_IDS = Object.keys(ACESSORIO_NOME) as AcessorioId[];
 export const MAX_ACESSORIOS = 2;
 
 export const APELIDO_MAX = 28;

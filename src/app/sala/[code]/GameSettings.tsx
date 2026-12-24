@@ -14,6 +14,7 @@ import { ChipGroup, Stepper, Toggle } from "@/ui/play";
 import { EXTRA_UI } from "./ExtraRooms";
 import type { Room } from "./RoomScreen";
 import { StopFields } from "./StopRoom";
+import { EpocasFields } from "./TiminhoRoom";
 
 /** Ajustes do jogo escolhido no lobby (temas, rodadas, tempo) e o resumo deles em uma frase. */
 
@@ -194,6 +195,7 @@ export function GameSettings({ view, room, setup }: { view: RoomView; room: Room
             />
           )}
           {view.game === "stop" && <StopFields view={view} room={room} />}
+          {view.game === "timinho" && <EpocasFields view={view} room={room} />}
           {EXTRA_UI[view.game].options?.map((o) => (
             <ChipGroup
               key={o.key}

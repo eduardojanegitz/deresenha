@@ -1,3 +1,4 @@
+import { TIMINHO } from "@/content/timinho";
 import type { PieceKind } from "@/engine/core";
 import type { GameId } from "@/content/types";
 
@@ -705,6 +706,28 @@ export const GAMES: GameDefinition[] = [
       "No fim de cada grade aparecem exemplos de respostas que valiam.",
     ],
     scoring: "Na sala, cada grade vencida dá 3 pontos para cada pessoa do time. Sozinho, conta quantos quadrados você completou.",
+  },
+  {
+    id: "timinho",
+    name: TIMINHO.name,
+    tagline: TIMINHO.tagline,
+    description: "Os craques são os seus amigos. Na Hora da Convocação, cada pessoa recebe alguém da turma e uma época (\"Escola\", \"Churrasco de 2022\") e tem 60 segundos para criar a figurinha: apelido, frase do narrador e um poder. A turma dá as notas, e o jogo diz quem é Lenda e quem é Bagre.",
+    piece: "capsula",
+    tint: "var(--color-menta-t)",
+    players: { min: 3, max: 12 },
+    modes: ["room"],
+    available: ["room"],
+    status: "ready",
+    minutes: "3 a 5 minutos por rodada",
+    rules: [
+      "Quem comanda escolhe de 3 a 5 épocas da turma e quantas rodadas vai ter.",
+      "Em cada rodada, cada pessoa recebe alguém da turma e uma época. Ninguém recebe a si mesmo, e todos aparecem o mesmo número de vezes.",
+      "São 60 segundos para criar. O tempo acabou no meio? O jogo completa com uma sugestão.",
+      "As figurinhas aparecem uma a uma, sem dizer quem criou. A turma dá a nota e regula Chute, Marcação e Fôlego.",
+      "Só vale se a pessoa também for rir. Quem aparece na figurinha pode apagar com um toque, a qualquer hora.",
+      "Com 15 figurinhas de pelo menos 5 amigos, o baralho está pronto. Ele fica guardado enquanto a sala existir.",
+    ],
+    scoring: "A convocação não vale pontos: ela monta o baralho. As mais bem avaliadas viram Lenda e Craque.",
   },
   {
     id: "musica",

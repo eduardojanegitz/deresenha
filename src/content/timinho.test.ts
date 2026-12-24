@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ADVERSARIOS, APELIDO_MAX, FRASE_MAX, MAX_ACESSORIOS, PODER_IDS, PODERES } from "./timinho";
+import { APELIDOS_SUGERIDOS, EPOCAS_SUGERIDAS, FRASES_SUGERIDAS } from "./timinho-convocacao";
 import { TIMINHO_EXEMPLO as B } from "./timinho-exemplo";
 
 /** Assuntos que o jogo nunca sugere: corpo, saúde, dinheiro, traição e sexo. */
@@ -23,6 +24,16 @@ describe("Timinho: conteúdo", () => {
       expect(`${f.apelido} ${f.frase}`, f.id).not.toMatch(PROIBIDO);
     }
     for (const t of [...ADVERSARIOS.flatMap((a) => [a.name, a.provocacao]), ...Object.values(PODERES).map((p) => p.text)]) expect(t).not.toMatch(PROIBIDO);
+  });
+
+  it("sugestões da convocação cabem e não tocam em assunto proibido", () => {
+    for (const [lista, max] of [[APELIDOS_SUGERIDOS, APELIDO_MAX], [FRASES_SUGERIDAS, FRASE_MAX], [EPOCAS_SUGERIDAS, 28]] as const) {
+      expect(new Set<string>(lista).size).toBe(lista.length);
+      for (const t of lista) {
+        expect(t.length, t).toBeLessThanOrEqual(max);
+        expect(t).not.toMatch(PROIBIDO);
+      }
+    }
   });
 
   it("sete adversários, cada um mais forte que o anterior", () => {

@@ -34,14 +34,17 @@ import { createTelefone, reduceTelefone, TELEFONE_MIN, telefonePending, viewTele
 import { createProvavel, DEFAULT_PROVAVEL_CONFIG, PROVAVEL_MIN, reduceProvavel, viewProvavelFor, type PromptItem, type ProvavelState } from "@/engine/provavel";
 import { createRsp, DEFAULT_RSP_CONFIG, reduceRsp, RSP_LEVELS, RSP_MIN, RSP_MODES, RSP_SECONDS, rspDeck, viewRspFor, type RspEnv, type RspLevel, type RspMode, type RspState } from "@/engine/respostas";
 import { RSP_CARDS, RSP_THEMES } from "@/content/respostas";
+import { ACESSORIO_IDS, PODER_IDS, TIMINHO } from "@/content/timinho";
+import { CONV_MIN, createConvocacao, DEFAULT_CONV_CONFIG, EPOCAS_MAX, EPOCAS_MIN, lerEpocas, reduceConvocacao, RODADAS_MAX, viewConvocacaoFor, type ConvState } from "@/engine/timinho-convocacao";
+import type { Baralho } from "@/engine/timinho-baralho";
 
 /**
  * Jogos que só existem no Modo Sala e entram por este registro: cada um diz como começa,
  * como reage às ações, o que cada celular pode ver e quando acaba. A sala (./room.ts) cuida
  * de quem comanda, de quem saiu, do prazo e de mandar a projeção certa para cada um.
  */
-export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "dj" | "digita" | "bingo-bola" | "grade-bola" | "respostas";
-export const EXTRA_GAMES: ExtraGame[] = ["respostas", "provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "dj", "digita", "bingo-bola", "grade-bola"];
+export type ExtraGame = "provavel" | "eu-nunca" | "complete" | "desenha" | "telefone" | "sexo" | "stop" | "quem-disse" | "dicionario" | "termometro" | "emoji" | "bomba" | "fakefato" | "concordo" | "pensa" | "tabu" | "verdade" | "truco" | "guitarra" | "dj" | "digita" | "bingo-bola" | "grade-bola" | "respostas" | "timinho";
+export const EXTRA_GAMES: ExtraGame[] = ["respostas", "provavel", "eu-nunca", "complete", "desenha", "telefone", "sexo", "stop", "quem-disse", "dicionario", "termometro", "emoji", "bomba", "fakefato", "concordo", "pensa", "tabu", "verdade", "truco", "guitarra", "dj", "digita", "bingo-bola", "grade-bola", "timinho"];
 export const isExtraGame = (g: string): g is ExtraGame => (EXTRA_GAMES as string[]).includes(g);
 
 export type ExtraState = { game: string; players: Player[]; scores?: Record<string, number>; phase: string };
@@ -62,6 +65,8 @@ export interface ExtraCtx {
   online: Set<string>;
   /** Conteúdo que esta sala já viu em partidas anteriores deste jogo. */
   seen: string[];
+  /** Figurinhas do Timinho que esta sala já criou. */
+  baralho?: Baralho | null;
 }
 
 export interface ExtraDef<S extends ExtraState = ExtraState> {
@@ -1112,6 +1117,50 @@ const respostas: ExtraDef<RspState> = {
   },
 };
 
+/* ---------- Timinho: Hora da Convocação ---------- */
+
+const nota10 = z.number().int().min(0).max(10);
+const timinhoAction = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("criar"),
+    apelido: z.string().max(200),
+    frase: z.string().max(400),
+    poder: z.enum(PODER_IDS).nullable(),
+    acessorios: z.array(z.enum(ACESSORIO_IDS)).max(4),
+    parcial: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal("avaliar"), voto: z.object({ nota: nota10, chute: nota10, marcacao: nota10, folego: nota10 }) }),
+  z.object({ type: z.literal("seguir") }),
+]);
+const convEnv = (ctx: ExtraCtx) => ({ now: ctx.now, absent: ctx.absent });
+const timinho: ExtraDef<ConvState> = {
+  min: CONV_MIN,
+  defaults: { ...DEFAULT_CONV_CONFIG },
+  config(c) {
+    const { rounds } = roundsConfig(1, RODADAS_MAX, "rodadas")(c);
+    const epocas = lerEpocas(String(c.epocas ?? ""));
+    assertRule(epocas.length >= EPOCAS_MIN && epocas.length <= EPOCAS_MAX, "epocas", `Escolha de ${EPOCAS_MIN} a ${EPOCAS_MAX} épocas.`);
+    return { rounds: rounds!, epocas: epocas.join("|") };
+  },
+  themes: [],
+  create: (c, players, ctx) => createConvocacao({ rounds: Number(c.rounds), epocas: lerEpocas(String(c.epocas)) }, players, ctx.baralho ?? null, ctx.rng),
+  act(s, raw, ctx) {
+    const a = parse(timinhoAction, raw);
+    if (a.type === "seguir") {
+      hostOnly(ctx);
+      return reduceConvocacao(s, a, convEnv(ctx), ctx.rng);
+    }
+    return reduceConvocacao(s, { ...a, playerId: ctx.actorId }, convEnv(ctx), ctx.rng);
+  },
+  auto: (s, ctx) => reduceConvocacao(s, { type: "auto" }, convEnv(ctx), ctx.rng),
+  timeUp: (s, ctx) => reduceConvocacao(s, { type: "time-up" }, convEnv(ctx), ctx.rng),
+  deadline: (s) => s.deadline,
+  view: (s, viewer) => viewConvocacaoFor(s, viewer),
+  ended: (s) => s.phase === "end",
+  // Sem citar figurinha: a retrospectiva guarda a frase, e um veto não alcançaria a cópia.
+  highlight: (s) => (s.baralho.figurinhas.length > 0 ? `A turma já convocou ${s.baralho.figurinhas.length} figurinhas no ${TIMINHO.name}.` : null),
+};
+
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   respostas: respostas as unknown as ExtraDef,
   provavel: provavel as unknown as ExtraDef,
@@ -1137,6 +1186,7 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   digita: digita as unknown as ExtraDef,
   "bingo-bola": bingoBola as unknown as ExtraDef,
   "grade-bola": gradeBola as unknown as ExtraDef,
+  timinho: timinho as unknown as ExtraDef,
 };
 
 export const EXTRA_DEFAULT_CONFIG = Object.fromEntries(EXTRA_GAMES.map((g) => [g, { ...EXTRA[g].defaults }])) as Record<ExtraGame, ExtraConfig>;

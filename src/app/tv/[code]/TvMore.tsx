@@ -27,6 +27,7 @@ import { DrawingView } from "@/ui/draw";
 import { useSound } from "@/ui/sound";
 import { ProvavelTv, QuizTv, ScoreStrip, Waiting } from "./TvGames";
 import { TvClock, TvPiece, useBefore } from "./tvUi";
+import { TiminhoTv } from "./TiminhoTv";
 
 /** Telas do telão dos outros jogos. Só mostram o que qualquer pessoa da sala já pode ver. */
 interface Props<S> {
@@ -842,6 +843,7 @@ const STAGES = {
   verdade: VerdadeTv,
   digita: DigitaTv,
   stop: StopTv,
+  timinho: TiminhoTv,
 } satisfies Record<TvGame, (p: Props<never>) => ReactNode>;
 
 /** O estado chega sem tipo da sala; quem escolhe a tela pelo jogo garante que os dois combinam. */
