@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -129,9 +130,9 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
 
   const shareText = [
     `🎲 Retrospectiva da noite no DeResenha`,
-    champs.length ? `👑 Campeão da noite: ${champs.map(name).join(" e ")}` : "",
+    champs.length ? `👑 Campeão da noite: ${joinNames(champs.map(name))}` : "",
     `${night.matches.length} ${night.matches.length === 1 ? "partida" : "partidas"}:`,
-    ...night.matches.map((m) => `• ${gameName[m.game]}${m.winners.length ? `: ${m.winners.map(name).join(" e ")} venceu` : ""}${m.line ? ` (${m.line})` : ""}`),
+    ...night.matches.map((m) => `• ${gameName[m.game]}${m.winners.length ? `: ${joinNames(m.winners.map(name))} ${m.winners.length === 1 ? "venceu" : "venceram"}` : ""}${m.line ? ` (${m.line})` : ""}`),
   ]
     .filter(Boolean)
     .join("\n");
@@ -193,7 +194,7 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
                 })}
               </div>
               <span className="text-[14px] font-bold">Campeão da noite</span>
-              <b className="font-display text-[28px] leading-none font-black">{champs.map(name).join(" e ")}</b>
+              <b className="font-display text-[28px] leading-none font-black">{joinNames(champs.map(name))}</b>
               <span className="text-[14px]">
                 {top} {top === 1 ? "medalha" : "medalhas"}
               </span>
@@ -204,7 +205,7 @@ export function NightCard({ view, room, gameName }: { view: RoomView; room: Room
               <li key={i} className="grid gap-0.5 rounded-[18px] bg-[var(--card)] px-4 py-3">
                 <b>{gameName[m.game]}</b>
                 <span className="text-[15px] text-[var(--fg-2)]">
-                  {m.winners.length ? `${m.winners.map(name).join(" e ")} ${m.winners.length === 1 ? "venceu" : "venceram"}` : "Sem placar: só risada."}
+                  {m.winners.length ? `${joinNames(m.winners.map(name))} ${m.winners.length === 1 ? "venceu" : "venceram"}` : "Sem placar: só risada."}
                   {m.last ? ` · lanterna: ${name(m.last)}` : ""}
                 </span>
                 {m.line && <span className="text-[14px]">{m.line}</span>}

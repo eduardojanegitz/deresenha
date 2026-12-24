@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -400,7 +401,7 @@ function Score({ view, room, s }: PhaseProps) {
         <Progress round={s.round} total={s.config.rounds} label="Letra" />
       </div>
       <div className="grid gap-1 text-center">
-        <h1 className="text-[clamp(26px,7vw,38px)]">{winners.length ? `${winners.join(" e ")} ${winners.length > 1 ? "levaram" : "levou"} a letra ${s.letter}` : `Ninguém pontuou com ${s.letter}`}</h1>
+        <h1 className="text-[clamp(26px,7vw,38px)]">{winners.length ? `${joinNames(winners)} ${winners.length > 1 ? "levaram" : "levou"} a letra ${s.letter}` : `Ninguém pontuou com ${s.letter}`}</h1>
         {s.stoppedBy && <p className="text-[var(--fg-2)]">{name(s.stoppedBy)} pediu STOP</p>}
       </div>
       <ol className="grid gap-2">
@@ -491,7 +492,7 @@ function End({ view, room, s }: PhaseProps) {
                 <span className="min-w-0">
                   <b className="font-display block text-[18px] leading-tight font-extrabold">{m.title}</b>
                   <span className="text-[15px] text-[var(--fg-2)]">
-                    {m.got.who.map((p) => name(p.id)).join(" e ")}: {m.got.max} {m.unit[m.got.max === 1 ? 0 : 1]}
+                    {joinNames(m.got.who.map((p) => name(p.id)))}: {m.got.max} {m.unit[m.got.max === 1 ? 0 : 1]}
                   </span>
                 </span>
               </li>

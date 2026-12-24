@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -65,7 +66,7 @@ export function History() {
                     <p className="text-[15px]">
                       {w.length ? (
                         <>
-                          Venceu: <b>{w.join(" e ")}</b>.{" "}
+                          Venceu: <b>{joinNames(w)}</b>.{" "}
                         </>
                       ) : null}
                       <span className="muted">

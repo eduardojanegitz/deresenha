@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -180,7 +181,7 @@ export function InfiltradoMatch({ config, players, pool, onRematch, onSetup, nig
           {s.wentToRevote && s.candidates && (
             <div className="card grid gap-1 rounded-[22px] p-4">
               <b className="font-display text-xl font-black">Deu empate!</b>
-              <span className="muted">Desempate só entre {s.candidates.map((id) => P(id).name).join(" e ")}.</span>
+              <span className="muted">Desempate só entre {joinNames(s.candidates.map((id) => P(id).name))}.</span>
             </div>
           )}
           <PassPhone player={nextVoter} title={`Voto secreto de ${nextVoter.name}`} note={`Faltam ${pendingVoters(s).length} votos. Ninguém mais olha.`} cta={`Sou ${nextVoter.name}, quero votar`} onReady={() => setPrivateOpen(true)} />

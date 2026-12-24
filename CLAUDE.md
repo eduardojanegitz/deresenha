@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 354 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 355 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -122,6 +122,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Temas de historinha (`src/content/sala-historias.ts`): Reality, Tribunal, Fim do mundo, Grupo do zap, Novela e Bola de cristal,
   os mesmos em Quem é mais provável?, Eu Nunca, Complete a frase, Concordo ou discordo e Quem disse isso?. Todos servem para
   família. Tema novo: entrada em `HISTORIA_THEMES` e frases nas cinco listas (o teste cobra).
+- Lista de nomes na tela ou em frase: `joinNames` (`src/engine/core.ts`), que escreve "Ana, Duda e Gui". As telas de jogo ficam em `PhaseStage`; nos temas com cordão no topo, a classe `phase-stage` desce o conteúdo.
 - Peças (bonecos): `src/brand/Piece.tsx` (6 peças: bolota, tijolo, pino, meialua, capsula, estrela;
   enfeites: óculos, chapéu, laço, bigode; coroa automática para quem lidera o placar da noite).
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
@@ -163,7 +164,6 @@ Corrida de digitação (mesma frase para todos, bonecos na pista, acento/maiúsc
   (perguntas novas do Quiz, Limite e pares do Infiltrado), e cadastrar na Vercel as chaves VAPID
   (`npm run push:keys`) para o aviso push.
 - O mesmo `migrate.mjs` cria as tabelas de uso e erros (`004_uso.sql`); as chaves VAPID também valem para o aviso de erro novo no painel.
-- Não abertos no navegador (só testados): telas de Eu Nunca, Complete a frase e Telefone sem fio desenhado.
 
 ## Temas do site inteiro (visual)
 

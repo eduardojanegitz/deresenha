@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { IconX } from "./Icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -64,7 +65,7 @@ export function PhaseStage({ phaseKey, children }: { phaseKey: string; children:
   }, [phaseKey]);
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={phaseKey} ref={ref} variants={phaseVariants(!!reduce)} initial="initial" animate="animate" exit="exit" className="grid gap-5">
+      <motion.div key={phaseKey} ref={ref} variants={phaseVariants(!!reduce)} initial="initial" animate="animate" exit="exit" className="phase-stage grid gap-5">
         {children}
       </motion.div>
     </AnimatePresence>
@@ -386,7 +387,6 @@ export function RestOfPodium({ entries, unit = "" }: { entries: { id: string; na
   return <Scoreboard players={entries.map(({ id, name, piece }) => ({ id, name, piece }))} scores={Object.fromEntries(entries.map((e) => [e.id, e.score]))} unit={unit} afterPodium />;
 }
 
-const joinNames = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`);
 
 /**
  * Pódio por posição: cada degrau (1º, 2º, 3º) recebe todo mundo que está naquela posição.

@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -586,7 +587,7 @@ function EndScreen({ v, view, room, P }: Common & { v: RspView; P: (id: string) 
               </span>
               <span className="min-w-0">
                 <b className="font-display block text-[17px] font-black">{AWARD[a.id].title}</b>
-                <span className="block truncate font-semibold">{a.who.map((id) => (id === view.me ? "Você" : P(id).name)).join(" e ")}</span>
+                <span className="block truncate font-semibold">{joinNames(a.who.map((id) => (id === view.me ? "Você" : P(id).name)))}</span>
                 <span className="block text-[13.5px] text-[var(--fg-2)]">{a.detail}</span>
               </span>
             </motion.div>

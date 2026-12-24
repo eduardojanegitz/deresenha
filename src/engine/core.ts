@@ -124,3 +124,6 @@ export function standings(players: readonly Player[], scores: Readonly<Record<st
 }
 
 export const zeroScores = (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, 0])) as Record<string, number>;
+
+/** "Ana", "Ana e Duda", "Ana, Duda e Gui". */
+export const joinNames = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`);

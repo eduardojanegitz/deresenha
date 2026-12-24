@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import type { BombaView } from "@/engine/bomba";
@@ -677,7 +678,7 @@ function StopTv({ s, view, serverNow }: Props<StopView>) {
     <Frame top={top}>
       <div className="flex items-center gap-[1.4em]">
         {letter(3)}
-        <Big text={won.length ? `${won.map((p) => p.name).join(" e ")} ${won.length > 1 ? "levaram" : "levou"} a letra` : "Ninguém pontuou"} small />
+        <Big text={won.length ? `${joinNames(won.map((p) => p.name))} ${won.length > 1 ? "levaram" : "levou"} a letra` : "Ninguém pontuou"} small />
       </div>
       <ol className="grid w-full max-w-[64em] gap-[.6em]" style={{ gridTemplateColumns: rows.length > 5 ? "1fr 1fr" : "minmax(0, 36em)", justifyContent: "center" }}>
         {rows.map((p) => (

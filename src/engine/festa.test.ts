@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DICIONARIO_WORDS, QUEM_DISSE_PROMPTS, STOP_CATEGORIES, STOP_PACKS, TERMOMETRO_ITEMS } from "@/content/sala-mais";
-import { seeded, type Player } from "./core";
+import { joinNames, seeded, type Player } from "./core";
 import { createDicionario, reduceDicionario, viewDicionarioFor } from "./dicionario";
 import { createQuemDisse, reduceQuemDisse, viewQuemDisseFor } from "./quemdisse";
 import { EXTRA, type ExtraState } from "@/rooms/extra";
@@ -8,6 +8,10 @@ import { answered, createStop, normalizeAnswer, parseFields, reduceStop, startsW
 import { createTermometro, reduceTermometro, viewTermometroFor } from "./termometro";
 
 const players: Player[] = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), piece: "bolota" }));
+
+it("junta nomes como a gente fala", () => {
+  expect([[], ["Ana"], ["Ana", "Duda"], ["Ana", "Duda", "Gui"]].map(joinNames)).toEqual(["", "Ana", "Ana e Duda", "Ana, Duda e Gui"]);
+});
 
 describe("Stop", () => {
   const cfg = (rounds: number, seconds = 0) => ({ rounds, seconds, letters: "comuns" as const, double: true });

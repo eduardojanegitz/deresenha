@@ -273,6 +273,12 @@ export function TelefoneRoom({ view, room }: Common) {
     setText("");
     setStrokes([]);
   }, [s.step]);
+  // Na apresentação, a tela de todo mundo desce até o que acabou de aparecer.
+  const newest = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (s.phase !== "show" || s.show.item < 2) return;
+    newest.current?.scrollIntoView({ block: "end", behavior: reduce ? "auto" : "smooth" });
+  }, [s.phase, s.show.chain, s.show.item, reduce]);
 
   let body: React.ReactNode;
   if (s.phase === "play" && s.task) {
@@ -361,10 +367,10 @@ export function TelefoneRoom({ view, room }: Common) {
     const current = s.phase === "show" ? chains[chains.length - 1] : null;
     const renderChain = (c: (typeof chains)[number], animate: boolean) => (
       <section key={c.owner} className="grid gap-3">
-        <h2 className="text-center">Sequência de {c.owner === view.me ? "você" : P(c.owner).name}</h2>
+        <h2 className="text-center">{c.owner === view.me ? "Sua sequência" : `Sequência de ${P(c.owner).name}`}</h2>
         <AnimatePresence initial={false}>
           {c.items.map((it, i) => (
-            <motion.div key={i} initial={animate && !reduce ? { opacity: 0, y: 16, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} className="grid gap-1.5">
+            <motion.div key={i} ref={animate && i === c.items.length - 1 ? newest : undefined} initial={animate && !reduce ? { opacity: 0, y: 16, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} className="grid scroll-mb-28 gap-1.5">
               <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--fg-2)]">
                 <Piece kind={P(it.by).piece} size={22} />
                 {it.by === view.me ? "Você" : P(it.by).name} {it.kind === "text" ? (i === 0 ? "escreveu" : "achou que era") : "desenhou"}
@@ -389,9 +395,11 @@ export function TelefoneRoom({ view, room }: Common) {
           <Progress round={chains.length} total={s.order.length} label="Sequência" />
           {renderChain(current, true)}
           {amHost ? (
-            <button className="btn btn-gema" onClick={() => game({ type: "show-next" }).then((ok) => ok && play(atEnd ? "win" : "reveal"))}>
-              {!atEnd ? "Mostrar o próximo" : lastChain ? "Terminar" : "Próxima sequência"}
-            </button>
+            <div className="sticky-cta z-10 !mt-0 pr-[68px] lg:pr-0">
+              <button className="btn btn-gema" disabled={room.pending} onClick={() => game({ type: "show-next" }).then((ok) => ok && play(atEnd ? "win" : "reveal"))}>
+                {!atEnd ? "Mostrar o próximo" : lastChain ? "Terminar" : "Próxima sequência"}
+              </button>
+            </div>
           ) : (
             <p className="muted py-2 text-center">Quem comanda vai mostrando, um por um.</p>
           )}

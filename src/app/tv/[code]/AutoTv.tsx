@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { nightLeaders, rulesFor, useAutoCountdown } from "@/app/sala/[code]/Automatico";
 import { getGame } from "@/games/registry";
@@ -89,7 +90,7 @@ export function AutoOverTv({ view }: { view: TvView }) {
           <TvPiece key={r.player.id} kind={r.player.piece} size={top.length > 2 ? 9 : 15} mood="happy" accessory="coroa" />
         ))}
       </motion.div>
-      <h1 className="!text-[5em]">{top.length > 0 ? top.map((r) => r.player.name).join(" e ") : "Ninguém, desta vez"}</h1>
+      <h1 className="!text-[5em]">{top.length > 0 ? joinNames(top.map((r) => r.player.name)) : "Ninguém, desta vez"}</h1>
       {top[0] && (
         <p className="text-[2em] text-[var(--fg-2)]">
           {top[0].score} {top[0].score === 1 ? "medalha" : "medalhas"} na noite

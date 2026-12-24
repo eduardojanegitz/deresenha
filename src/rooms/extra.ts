@@ -1,3 +1,4 @@
+import { joinNames } from "@/engine/core";
 import { z } from "zod";
 import { COMPLETE_PROMPTS, DESENHA_WORDS, EU_NUNCA_PROMPTS, PROVAVEL_PROMPTS } from "@/content/sala";
 import { assertRule, shuffle, type Player, type Rng } from "@/engine/core";
@@ -160,7 +161,7 @@ const euNunca: ExtraDef<EuNuncaState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "foi" : "foram"} a pessoa mais vivida no Eu Nunca.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "foi a pessoa mais vivida" : "foram as pessoas mais vividas"} no Eu Nunca.` : null;
   },
 };
 
@@ -196,7 +197,7 @@ const complete: ExtraDef<CompleteState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "escreveu" : "escreveram"} as respostas mais votadas no Complete a frase.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "escreveu" : "escreveram"} as respostas mais votadas no Complete a frase.` : null;
   },
 };
 
@@ -259,7 +260,7 @@ const desenha: ExtraDef<DesenhaState> = {
   timeUp: (s) => (s.phase === "draw" ? desenhaReveal(s) : s),
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "mandou" : "mandaram"} melhor no Desenha Aí.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "mandou" : "mandaram"} melhor no Desenha Aí.` : null;
   },
 };
 
@@ -380,7 +381,7 @@ const stop: ExtraDef<StopState> = {
     const top = topOf(s.scores);
     const best = s.top?.[0];
     const clap = best && best.claps > 1 ? ` A resposta mais aplaudida foi "${best.text}", de ${nameOf(s, best.by)}.` : "";
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "venceu" : "venceram"} o Stop.${clap}` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "venceu" : "venceram"} o Stop.${clap}` : null;
   },
 };
 
@@ -419,7 +420,7 @@ const quemDisse: ExtraDef<QuemDisseState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "desvendou" : "desvendaram"} a turma no Quem disse isso?.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "desvendou" : "desvendaram"} a turma no Quem disse isso?.` : null;
   },
 };
 
@@ -460,7 +461,7 @@ const dicionario: ExtraDef<DicionarioState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "enganou" : "enganaram"} geral no Dicionário maluco.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "enganou" : "enganaram"} geral no Dicionário maluco.` : null;
   },
 };
 
@@ -493,7 +494,7 @@ const termometro: ExtraDef<TermometroState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "leu" : "leram"} melhor a turma no Termômetro.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "leu" : "leram"} melhor a turma no Termômetro.` : null;
   },
 };
 
@@ -529,7 +530,7 @@ const emoji: ExtraDef<EmojiState> = {
   timeUp: (s) => (s.phase === "guess" ? { ...s, phase: "reveal" } : s),
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "decifrou" : "decifraram"} mais emojis na Emoji Charada.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "decifrou" : "decifraram"} mais emojis na Emoji Charada.` : null;
   },
 };
 
@@ -558,7 +559,7 @@ const bomba: ExtraDef<BombaState> = {
   highlight(s) {
     const max = Math.max(0, ...Object.values(s.losses));
     const worst = Object.keys(s.losses).filter((id) => s.losses[id] === max);
-    return max > 0 ? `${worst.map((id) => nameOf(s, id)).join(" e ")} ${worst.length === 1 ? "explodiu" : "explodiram"} ${max} ${max === 1 ? "vez" : "vezes"} na Bomba-relógio.` : null;
+    return max > 0 ? `${joinNames(worst.map((id) => nameOf(s, id)))} ${worst.length === 1 ? "explodiu" : "explodiram"} ${max} ${max === 1 ? "vez" : "vezes"} na Bomba-relógio.` : null;
   },
 };
 
@@ -585,7 +586,7 @@ const fakefato: ExtraDef<FakeFatoState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} não ${top.length === 1 ? "caiu" : "caíram"} em fake nenhum no Fake ou fato.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} não ${top.length === 1 ? "caiu" : "caíram"} em fake nenhum no Fake ou fato.` : null;
   },
 };
 
@@ -613,7 +614,7 @@ const concordo: ExtraDef<ConcordoState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "leu" : "leram"} a turma como ninguém no Concordo ou discordo.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "leu" : "leram"} a turma como ninguém no Concordo ou discordo.` : null;
   },
 };
 
@@ -641,7 +642,7 @@ const pensa: ExtraDef<PensaState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "pensou" : "pensaram"} igual à turma no Pensou igual.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "pensou" : "pensaram"} igual à turma no Pensou igual.` : null;
   },
 };
 
@@ -690,7 +691,7 @@ const tabu: ExtraDef<TabuState> = {
   timeUp: (s) => reduceTabu(s, { type: "time-up" }, TABU_CARDS, () => 0),
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "mandou" : "mandaram"} bem na Palavra proibida.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "mandou" : "mandaram"} bem na Palavra proibida.` : null;
   },
 };
 
@@ -729,7 +730,7 @@ const verdade: ExtraDef<VerdadeState> = {
   ended: (s) => s.phase === "end",
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} não ${top.length === 1 ? "amarelou" : "amarelaram"} no Verdade ou desafio.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} não ${top.length === 1 ? "amarelou" : "amarelaram"} no Verdade ou desafio.` : null;
   },
 };
 
@@ -785,7 +786,7 @@ const truco: ExtraDef<TrucoState> = {
     const names = s.seats.filter((_, i) => i % 2 === win).map((id) => nameOf(s, id));
     const maxRun = Math.max(0, ...Object.values(s.stats.runs));
     const chicken = maxRun > 0 ? Object.keys(s.stats.runs).find((id) => s.stats.runs[id] === maxRun) : null;
-    return `${names.join(" e ")} ${names.length === 1 ? "ganhou" : "ganharam"} o truco por ${s.teamScores[win]} a ${s.teamScores[win === 0 ? 1 : 0]}.${chicken ? ` ${nameOf(s, chicken)} correu ${maxRun} ${maxRun === 1 ? "vez" : "vezes"} 🐔` : ""}`;
+    return `${joinNames(names)} ${names.length === 1 ? "ganhou" : "ganharam"} o truco por ${s.teamScores[win]} a ${s.teamScores[win === 0 ? 1 : 0]}.${chicken ? ` ${nameOf(s, chicken)} correu ${maxRun} ${maxRun === 1 ? "vez" : "vezes"} 🐔` : ""}`;
   },
 };
 
@@ -868,7 +869,7 @@ const guitarra: ExtraDef<GuitarraState> = {
       return `${nameOf(s, king)} foi o rei da guitarra com ${s.wins[king]} ${s.wins[king] === 1 ? "duelo vencido" : "duelos vencidos"}${st >= 3 ? ` (${st} seguidos 🔥)` : ""}.`;
     }
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "detonou" : "detonaram"} no Duelo de guitarra.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "detonou" : "detonaram"} no Duelo de guitarra.` : null;
   },
 };
 
@@ -992,7 +993,7 @@ const bingoBola: ExtraDef<BingoState> = {
   highlight(s) {
     if (s.firstLine) return `${nameOf(s, s.firstLine)} gritou BINGO primeiro no Bingo da Bola.`;
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "montou" : "montaram"} a melhor cartela do Bingo da Bola.` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "montou" : "montaram"} a melhor cartela do Bingo da Bola.` : null;
   },
 };
 
@@ -1107,7 +1108,7 @@ const respostas: ExtraDef<RspState> = {
   timeUp: (s, ctx) => reduceRsp(s, { type: "time-up" }, rspPool(s, {}, ctx), ctx.rng, rspEnv(ctx)),
   highlight(s) {
     const top = topOf(s.scores);
-    return top.length ? `${top.map((id) => nameOf(s, id)).join(" e ")} ${top.length === 1 ? "foi o Mestre" : "foram os Mestres"} das Perguntas.${rspHigh(s)}` : null;
+    return top.length ? `${joinNames(top.map((id) => nameOf(s, id)))} ${top.length === 1 ? "foi o Mestre" : "foram os Mestres"} das Perguntas.${rspHigh(s)}` : null;
   },
 };
 

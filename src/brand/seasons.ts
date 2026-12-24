@@ -303,6 +303,8 @@ export function seasonCss(): string {
       .map(([k, v]) => `${k}:${v};`)
       .join("");
     if (vars) rules.push(`${sel}{${vars}}`);
+    // O cordão pende da barra do topo: as telas de jogo descem um pouco para ele não cobrir a primeira linha.
+    if (s.lights || s.flags) rules.push(`${sel} .phase-stage{padding-top:14px}`);
     rules.push(`${sel} [data-season-only="${s.id}"]{display:revert}`);
     rules.push(`${sel} svg [data-season-only="${s.id}"]{display:inline}`);
     // O que o tema substitui some: o texto normal de boas-vindas, o "Nenhum" do enfeite...

@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -138,7 +139,7 @@ export function InfiltradoRoom({ view, room }: { view: RoomView; room: Room }) {
           {s.wentToRevote && s.candidates && (
             <div className="card grid gap-1 rounded-[22px] p-4">
               <b className="font-display text-xl font-black">Deu empate!</b>
-              <span className="muted">Desempate só entre {s.candidates.map((id) => P(id).name).join(" e ")}.</span>
+              <span className="muted">Desempate só entre {joinNames(s.candidates.map((id) => P(id).name))}.</span>
             </div>
           )}
           <h1 className="text-[clamp(26px,7vw,36px)]">{voted ? "Voto registrado" : "Quem é o infiltrado?"}</h1>

@@ -46,17 +46,17 @@ export function ViradaPill({ v }: { v: Virada }) {
 }
 
 /** Último minuto e comemoração: tomam o telão. A partida continua normal nos celulares. */
-export function ViradaTakeover({ v, view }: { v: Virada; view: RoomView }) {
+export function ViradaTakeover({ v, view }: { v: Virada; view: Pick<RoomView, "players"> | null }) {
   const reduce = useReducedMotion();
   if (v.stage !== "final" && v.stage !== "party") return null;
-  const people = view.players.filter((p) => !p.left);
+  const people = (view?.players ?? []).filter((p) => !p.left);
   return (
     <div className="absolute inset-0 z-10 grid place-items-center overflow-hidden bg-[var(--color-noite-3)] text-center text-white">
       {v.stage === "party" && !reduce && <Confetti />}
       <div className="relative grid justify-items-center gap-[1em]">
         {v.stage === "final" ? (
           <>
-            <p className="font-display text-[2.4em] leading-none font-extrabold">Faltam</p>
+            <p className="font-display text-[2.4em] leading-none font-extrabold">{v.left === 1 ? "Falta" : "Faltam"}</p>
             <motion.b key={v.left} className="num text-[16em] leading-[.9] text-[var(--color-gema)]" initial={reduce ? false : { scale: 1.25 }} animate={{ scale: 1 }} transition={{ duration: 0.35 }} role="timer">
               {v.left}
             </motion.b>

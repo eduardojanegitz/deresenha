@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { standings, type PieceKind } from "@/engine/core";
@@ -331,7 +332,7 @@ export function AutoOver({ view }: { view: RoomView }) {
           <Piece key={r.player.id} kind={r.player.piece} mood="happy" size={top.length > 2 ? 64 : 100} accessory="coroa" alive />
         ))}
       </div>
-      <h2 className="text-3xl [overflow-wrap:anywhere]">{top.length > 0 ? top.map((r) => r.player.name).join(" e ") : "Ninguém, desta vez"}</h2>
+      <h2 className="text-3xl [overflow-wrap:anywhere]">{top.length > 0 ? joinNames(top.map((r) => r.player.name)) : "Ninguém, desta vez"}</h2>
       {top[0] && (
         <span>
           {top[0].score} {top[0].score === 1 ? "medalha" : "medalhas"}

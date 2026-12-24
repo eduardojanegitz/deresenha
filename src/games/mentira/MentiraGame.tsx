@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -258,7 +259,7 @@ export function MentiraEnd({ s, actions }: { s: Pick<MentiraState, "players" | "
         <Piece kind={b.list[0]!.piece} mood={mood} size={52} alive />
         <div>
           <div className="text-[13.5px] font-semibold text-[var(--fg-2)]">{title}</div>
-          <div className="font-display text-xl font-black">{b.list.map((p) => p.name).join(" e ")}</div>
+          <div className="font-display text-xl font-black">{joinNames(b.list.map((p) => p.name))}</div>
           <div className="muted text-[14px]">{note(b.max)}</div>
         </div>
       </div>

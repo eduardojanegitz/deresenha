@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -378,7 +379,7 @@ export function ProvavelRoom({ view, room }: Common) {
               </motion.div>
             ))}
           </div>
-          <h1 className="text-[clamp(28px,8vw,40px)]">{s.winners.map((id) => (id === view.me ? "Você" : P(id).name)).join(" e ")}!</h1>
+          <h1 className="text-[clamp(28px,8vw,40px)]">{joinNames(s.winners.map((id) => (id === view.me ? "Você" : P(id).name)))}!</h1>
           <p className="font-display text-lg font-extrabold">{s.winners.length > 1 ? "Empate! Levam o título juntos." : "A turma decidiu."}</p>
         </div>
         <ul className="grid gap-2" aria-label="Votos">
@@ -537,9 +538,9 @@ export function EuNuncaRoom({ view, room }: Common) {
         <Podium entries={entries} unit="já fiz" />
         <div className="card grid justify-items-center gap-1 rounded-[22px] p-4 text-center">
           <span className="text-[14px] font-semibold text-[var(--fg-2)]">Prêmio santinho</span>
-          <b className="font-display text-xl font-black">😇 {saints.map((e) => e.name).join(" e ")}</b>
+          <b className="font-display text-xl font-black">😇 {joinNames(saints.map((e) => e.name))}</b>
           <span className="text-[14px] text-[var(--fg-2)]">
-            só {min} {min === 1 ? "“já fiz”" : "“já fiz”"} na partida inteira
+            {min === 0 ? "nenhum" : `só ${min}`} “já fiz” na partida inteira
           </span>
         </div>
         <Scoreboard players={s.players} scores={s.scores} unit="" afterPodium />
@@ -573,7 +574,7 @@ export function CompleteRoom({ view, room }: Common) {
         {promptHtml.map((part, i) => (
           <span key={i}>
             {part}
-            {i < promptHtml.length - 1 && <span className="mx-1 inline-block min-w-[3ch] border-b-[3px] border-current px-1 text-[var(--color-chiclete-d)]">{fill ?? " "}</span>}
+            {i < promptHtml.length - 1 && <span className={`border-b-[3px] border-current text-[var(--color-chiclete-d)] ${fill ? "" : "mx-1 inline-block min-w-[3ch] px-1"}`}>{fill ?? " "}</span>}
           </span>
         ))}
       </p>

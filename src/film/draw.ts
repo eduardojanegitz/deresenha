@@ -1,3 +1,4 @@
+import { joinNames } from "@/engine/core";
 import { DRAW_H, DRAW_W, PALETTE, WIDTHS, type Stroke } from "@/engine/draw";
 import type { FilmPerson } from "./moments";
 import type { FilmScene, FilmTimeline } from "./script";
@@ -281,7 +282,7 @@ function paint(g: G, a: FilmAssets, s: FilmScene, t: number, dur: number, skin: 
       const size = top.length > 2 ? 150 : top.length === 2 ? 220 : 320;
       top.slice(0, 4).forEach((r, i, all) => face(g, a, { ...r, accessory: "coroa" }, mid + (i - (all.length - 1) / 2) * (size + 14), 690, size, t + i * 0.2, pop((t - 0.5) / 0.4)));
       scaled(790, pop((t - 0.8) / 0.35), () => {
-        block(g, a, top.map((r) => r.name).join(" e "), 780, { size: 86, h: 130, color: "#fff" });
+        block(g, a, joinNames(top.map((r) => r.name)), 780, { size: 86, h: 130, color: "#fff" });
         block(g, a, `${top[0]?.score ?? 0} ${top[0]?.score === 1 ? "medalha" : "medalhas"}`, 875, { size: 38, h: 46, color: "#a9c7ba", weight: 700, ui: true });
       });
       s.rows

@@ -62,9 +62,10 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
           </div>
           <Floating view={view} />
           <MissionTv view={view} />
-          <ViradaTakeover v={virada} view={view} />
         </>
       )}
+      {/* A contagem aparece mesmo com a sala encerrada ou a internet fora: ela só depende do relógio. */}
+      <ViradaTakeover v={virada} view={view} />
     </div>
   );
 }

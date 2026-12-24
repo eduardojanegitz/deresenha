@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@/engine/core";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
@@ -152,7 +153,7 @@ export function TrucoRoom({ view, room }: Common) {
   const { now, left } = useClock(view, room, myTurn || (!!s.pending && s.pending.team !== s.myTeam && s.myTeam !== null));
   const [picked, setPicked] = useState<number | null>(null);
   const [panel, setPanel] = useState<"say" | "signal" | null>(null);
-  const teamName = (t: 0 | 1) => (s.myTeam === null ? s.seats.filter((_, i) => i % 2 === t).map((id) => P(id).name).join(" e ") : t === s.myTeam ? "Nós" : "Eles");
+  const teamName = (t: 0 | 1) => (s.myTeam === null ? joinNames(s.seats.filter((_, i) => i % 2 === t).map((id) => P(id).name)) : t === s.myTeam ? "Nós" : "Eles");
   const manilhaOf = (c: string | null) => !!c && isManilha(c, s.config.variant, s.vira);
   const isZapCard = (c: string | null) => !!c && manilhaOf(c) && cardStrength(c, s.config.variant, s.vira) === 103;
   const tagOf = (c: string | null) => (isZapCard(c) ? "ZAP" : manilhaOf(c) ? "manilha" : null);
@@ -229,7 +230,7 @@ export function TrucoRoom({ view, room }: Common) {
                 <span className="grid">
                   <b>{a.t}</b>
                   <span className="text-[14.5px] text-[var(--fg-2)]">
-                    {a.r!.ids.map((id) => (id === view.me ? "Você" : P(id).name)).join(" e ")} · {a.r!.max} {a.r!.max === 1 ? a.u[0] : a.u[1]}
+                    {joinNames(a.r!.ids.map((id) => (id === view.me ? "Você" : P(id).name)))} · {a.r!.max} {a.r!.max === 1 ? a.u[0] : a.u[1]}
                   </span>
                 </span>
               </li>
