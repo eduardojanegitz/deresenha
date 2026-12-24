@@ -3,7 +3,9 @@ import type { Accessory, PieceKind, Player } from "@/engine/core";
 import type { DesenhaState } from "@/engine/desenha";
 import { pointCount, type Stroke } from "@/engine/draw";
 import type { MissionEvent } from "@/engine/missoes";
+import type { DicionarioState } from "@/engine/dicionario";
 import { provavelTally, type ProvavelState } from "@/engine/provavel";
+import type { StopState } from "@/engine/stop";
 import type { TelefoneState } from "@/engine/telefone";
 
 /**
@@ -21,11 +23,13 @@ export type FilmMoment =
   | (Base & { kind: "drawing"; word: string; strokes: Stroke[]; solved: number; guess: string | null })
   | (Base & { kind: "phone"; from: string; to: string; strokes: Stroke[] })
   | (Base & { kind: "quote"; prompt: string; text: string; votes: number })
+  /** Resposta que fez sucesso num jogo de escrever: `prompt` é a pergunta e `foot`, o porquê de estar no filme. */
+  | (Base & { kind: "answer"; tag: string; prompt: string; text: string; foot: string; worth: number })
   | (Base & { kind: "title"; text: string; votes: number })
   | (Base & { kind: "mission"; text: string; caughtBy: string | null });
 
 /** Quantos momentos de cada tipo a sala guarda: os desenhos pesam, então são poucos. */
-const KEEP: Record<FilmMoment["kind"], number> = { drawing: 3, phone: 2, quote: 4, title: 4, mission: 6 };
+const KEEP: Record<FilmMoment["kind"], number> = { drawing: 3, phone: 2, quote: 4, answer: 4, title: 4, mission: 6 };
 const MAX_NUMBERS = 1600;
 
 /** Menos pontos no mesmo desenho: some detalhe que ninguém vê num vídeo de poucos segundos. */
@@ -49,6 +53,7 @@ const person = (players: readonly Player[], id: string): FilmPerson => {
 function worth(m: FilmMoment): number {
   if (m.kind === "drawing") return (m.solved === 0 ? 10 : 0) + (m.guess ? 5 : 0) - m.solved;
   if (m.kind === "quote" || m.kind === "title") return m.votes;
+  if (m.kind === "answer") return m.worth;
   if (m.kind === "mission") return m.caughtBy ? 1 : 2;
   return 0;
 }
@@ -63,6 +68,8 @@ export function addMoments(list: readonly FilmMoment[], fresh: readonly FilmMome
   }
   return out;
 }
+
+const count = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
 type Match = { game: string; state: unknown } | null;
 const phaseOf = (m: Match) => (m?.state as { phase?: string } | undefined)?.phase;
@@ -82,6 +89,19 @@ export function momentsBetween(prev: Match, next: Match, at: number): FilmMoment
     const tally = provavelTally(s.votes);
     const best = [...s.ballot].sort((a, b) => (tally[b.id] ?? 0) - (tally[a.id] ?? 0))[0];
     return best && tally[best.id] ? [{ kind: "quote", at, who: person(s.players, best.author), prompt: s.prompt.text, text: best.text, votes: tally[best.id]! }] : [];
+  }
+  if (next.game === "stop" && phase === "score") {
+    // A mais aplaudida da letra que acabou de fechar.
+    const s = next.state as StopState;
+    const best = s.top?.find((t) => t.letter === s.letter);
+    return best ? [{ kind: "answer", at, who: person(s.players, best.by), tag: `Stop com ${best.letter}`, prompt: best.category, text: best.text, foot: count(best.claps, "aplauso", "aplausos"), worth: best.claps }] : [];
+  }
+  if (next.game === "dicionario" && phase === "reveal") {
+    // A invenção que mais enganou.
+    const s = next.state as DicionarioState;
+    const tally = provavelTally(s.votes);
+    const best = s.options.filter((o) => o.author && tally[o.id]).sort((a, b) => tally[b.id]! - tally[a.id]!)[0];
+    return best ? [{ kind: "answer", at, who: person(s.players, best.author!), tag: "Dicionário maluco", prompt: `O que é ${s.word.word}?`, text: best.text, foot: `enganou ${count(tally[best.id]!, "pessoa", "pessoas")}`, worth: tally[best.id]! }] : [];
   }
   if (next.game === "provavel" && phase === "reveal") {
     const s = next.state as ProvavelState;
