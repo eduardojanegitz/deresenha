@@ -9,7 +9,7 @@ import { filler, liveHeadline } from "@/content/bolsa";
 import { BOLSA_START, type BolsaEvent, type PalpiteView } from "@/engine/bolsa";
 import { Gangorra } from "@/games/bolsa/Gangorra";
 import { Resolucao } from "@/games/bolsa/Resolucao";
-import { closesText, hottest, onAir, plain, resenhas } from "@/games/bolsa/util";
+import { closesText, featured, hottest, onAir, plain, resenhas } from "@/games/bolsa/util";
 import { getGame } from "@/games/registry";
 import { isTvGame, type RoomBolsaResult, type TvView } from "@/rooms/room";
 import { useSound } from "@/ui/sound";
@@ -32,12 +32,19 @@ export function useBolsaScene(view: TvView | null, serverNow: () => number): Bol
   useEffect(() => {
     if (!view) return;
     const done = (list ?? []).filter((p) => p.phase === "resolvido");
+    const main = (p: PalpiteView) => p.auto === null || featured(done.filter((x) => x.auto === p.auto))?.id === p.id;
     const mark = (p: PalpiteView) => `${p.id}:${p.closedAt}`;
     // O que já tinha acabado quando a TV abriu não é novidade.
-    const fresh = seen.current ? done.filter((p) => !seen.current!.has(mark(p))) : [];
+    const fresh = seen.current ? done.filter((p) => !seen.current!.has(mark(p)) && main(p)) : [];
     seen.current = new Set([...(seen.current ?? []), ...done.map(mark)]);
     if (fresh.length) setQueue((q) => [...q, ...fresh].slice(-3));
   }, [view, list]);
+
+  // Resultado da partida anterior fica velho quando outra começa.
+  const playing = view?.status === "playing";
+  useEffect(() => {
+    if (playing) setQueue((q) => q.filter((p) => p.auto === null));
+  }, [playing]);
 
   const free = !!view && ((view.status === "lobby" && !view.auto) || (view.status === "playing" && !(view.match && isTvGame(view.match.game))));
   const now = free ? (queue[0] ?? null) : null;
@@ -90,12 +97,14 @@ function PregaoTv({ p, view, serverNow }: { p: PalpiteView; view: TvView; server
     const id = window.setInterval(() => setNow(clock.current()), 500);
     return () => window.clearInterval(id);
   }, []);
-  const others = b.palpites.filter((x) => onAir(x) && x.id !== p.id).slice(0, 3);
+  const others = b.palpites.filter((x) => onAir(x) && x.id !== p.id).sort((x, y) => Number(x.auto !== null) - Number(y.auto !== null)).slice(0, 3);
   const people = view.players.filter((x) => !x.left);
   const left = p.until ? Math.max(0, Math.ceil((p.until - now) / 1000)) : 0;
   const long = p.text.length > 58;
   const status =
-    p.phase === "aberto"
+    p.auto !== null
+      ? `${p.phase === "aberto" ? "Apostas até o jogo começar" : "Apostas fechadas: agora é com o placar"}. ${p.total > 0 ? `${resenhas(p.total)} em jogo.` : "Ninguém apostou ainda."}`
+      : p.phase === "aberto"
       ? `${closesText(p.closesAt, now).replace("fecha ", "Apostas fecham ")}. ${p.total > 0 ? `${resenhas(p.total)} em jogo.` : "Ninguém apostou ainda."}`
       : p.phase === "aviso"
         ? "Dizem que já aconteceu. Alguém confere no celular?"
@@ -255,13 +264,16 @@ export function Letreiro({ view, paused }: { view: TvView; paused: boolean }) {
   }, [n, quiet, hidden]);
   const kind = e?.kind;
   useEffect(() => {
-    if (!hidden && (kind === "novo" || kind === "vale-pedido")) play("reveal");
+    if (!hidden && (kind === "novo" || kind === "proxima" || kind === "vale-pedido")) play("reveal");
   }, [n, kind, hidden, play]);
 
   const info = (p: PalpiteView | null | undefined) => (p ? { text: p.text, who: p.target?.name ?? null, d: p.d ?? 0 } : null);
   const hot = hottest(b.palpites);
   const playing = view.status !== "lobby";
-  const text = e ? liveHeadline(e, info(b.palpites.find((p) => p.id === e.p)), b.ranking.find((r) => r.conta === e.conta)?.name ?? null, playing) : filler(info(hot), quiet);
+  const about = b.palpites.find((p) => p.id === e?.p);
+  // São vários palpites parecidos ao mesmo tempo: a notícia precisa dizer de quem é.
+  const lead = about && about.auto !== null && e?.kind !== "proxima" ? `“${about.text}” ` : "";
+  const text = e ? lead + liveHeadline(e, info(about), b.ranking.find((r) => r.conta === e.conta)?.name ?? null, playing) : filler(info(hot), quiet);
   return (
     <div className={`flex h-[3.6em] items-stretch overflow-hidden rounded-[1.1em] bg-[var(--color-noite-3)] ${hidden ? "invisible" : ""}`} role="status">
       <b className="font-display grid shrink-0 place-items-center bg-[var(--color-gema)] px-[1.1em] text-[1.25em] font-black text-[var(--color-tinta)]">Plantão da Bolsa</b>

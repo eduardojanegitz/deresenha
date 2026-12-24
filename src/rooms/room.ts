@@ -34,7 +34,7 @@ import {
   type QuemSalaView,
 } from "@/engine/quem-sala";
 import { createMissions, finishMissions, reduceMissions, syncMissions, viewMissions, type MissionAction, type MissionsResult, type MissionsState, type MissionsView } from "@/engine/missoes";
-import { BOLSA_MIN, BOLSA_START, createBolsa, finishBolsa, openConta, reduceBolsa, syncBolsa, viewBolsa, type BolsaAction, type BolsaCtx, type BolsaResult, type BolsaState, type BolsaView } from "@/engine/bolsa";
+import { BOLSA_MIN, BOLSA_START, createBolsa, finishBolsa, lockNext, nextIsOpen, openConta, openNext, reduceBolsa, settleNext, syncBolsa, viewBolsa, type BolsaAction, type BolsaCtx, type BolsaResult, type BolsaState, type BolsaView } from "@/engine/bolsa";
 import { PENALTIES } from "@/content/sala";
 import { AUTO_CATALOG, INTRO_MS, PENALTY_MS, pickGame, planNight, refit, RESULT_MS, roundsPatch, STALE_MS, themesForMood, type AutoAction, type AutoNight, type AutoStep } from "./auto";
 import { addMoments, missionMoments, momentsBetween, type FilmMoment } from "@/film/moments";
@@ -120,7 +120,7 @@ export interface RoomBolsaResult extends BolsaResult {
   people: Record<string, string | null>;
 }
 /** No palpite, o alvo chega como participante da sala ou como o nome de quem ainda não veio. */
-export type BolsaRoomAction = { type: "start" } | { type: "stop" } | { type: "tick" } | (Exclude<BolsaAction, { type: "create" }>) | { type: "create"; text: string; closesAt: number; target: { playerId?: string; name?: string } | null };
+export type BolsaRoomAction = { type: "start" } | { type: "stop" } | { type: "tick" } | { type: "next" } | (Exclude<BolsaAction, { type: "create" }>) | { type: "create"; text: string; closesAt: number; target: { playerId?: string; name?: string } | null };
 
 export interface RoomCustomSet {
   game: CustomGame;
@@ -327,12 +327,15 @@ function withMissions(s: RoomState, rng: Rng): RoomState {
 function withSeats(s: RoomState, now: number): RoomState {
   if (!s.bolsa) return s;
   let { state, seats } = s.bolsa;
+  const waiting = nextIsOpen(state);
   for (const p of activePlayers(s)) {
     if (seats[p.id]) continue;
     const taken = new Set(s.players.map((x) => seats[x.id]));
     const old = Object.keys(state.contas).find((c) => !taken.has(c) && state.contas[c]!.name.toLowerCase() === p.nickname.toLowerCase());
     seats = { ...seats, [p.id]: old ?? p.id };
     state = openConta(state, old ?? p.id, p.nickname, now);
+    // Chegou antes de a próxima começar: também pode ser quem ganha.
+    if (waiting) state = openNext(state, old ?? p.id, [old ?? p.id], now);
   }
   return seats === s.bolsa.seats ? s : { ...s, bolsa: { state, seats } };
 }
@@ -779,6 +782,33 @@ function withBolsaClock(s: RoomState, ctx: RoomCtx): RoomState {
   return state === s.bolsa.state ? s : { ...s, bolsa: { ...s.bolsa, state } };
 }
 
+/** O jogo que vem aí, se der para apostar em quem ganha: precisa ter placar. */
+function nextGame(s: RoomState): RoomGame | null {
+  const a = autoRunning(s.auto) ? s.auto : null;
+  const game = a ? (s.status === "lobby" && (a.stage === "review" || a.stage === "intro") ? a.steps[a.i]?.game : s.status === "ended" && a.stage === "result" ? a.steps[a.i + 1]?.game : undefined) : s.status === "lobby" ? s.game : undefined;
+  return game && hasScore(s, game) ? game : null;
+}
+function hasScore(s: RoomState, game: RoomGame): boolean {
+  if (game === "telefone") return false;
+  // No automático, o Jogo da Nota é sempre o modo com pontos.
+  if (game === "nota") return autoRunning(s.auto) || s.config.nota.mode === "secreta" || s.config.nota.scoreAvaliacao;
+  if (game === "voce-prefere") return s.config.prefere.scoreMajority;
+  if (game === "dj") return (s.config.extra?.dj as { mode?: string } | undefined)?.mode !== "festa";
+  return true;
+}
+
+/** "Quem ganha a próxima?" acompanha a partida: tranca no começo, resolve no placar e devolve se ela for abandonada. */
+function withNextBets(before: RoomState, s: RoomState, now: number): RoomState {
+  const b = s.bolsa;
+  if (!b || before.status === s.status) return s;
+  const contas = (ids: readonly string[]) => ids.flatMap((id) => b.seats[id] ?? []);
+  const present = contas((s.match?.state.players ?? []).map((p) => p.id).filter((id) => s.players.some((p) => p.id === id && !p.left)));
+  let state = b.state;
+  if (s.status === "playing") state = lockNext(state, hasScore(s, s.match!.game) ? present : [], now);
+  else if (before.status === "playing") state = settleNext(state, s.status === "ended" ? contas(s.night?.matches.at(-1)?.winners ?? []) : [], present, now);
+  return state === b.state ? s : { ...s, bolsa: { ...b, state } };
+}
+
 /** Participante atual de cada conta. */
 const seatOwners = (s: RoomState, b: RoomBolsa): Record<string, string | null> => {
   const owner = Object.fromEntries(s.players.map((p) => [b.seats[p.id], p.id]));
@@ -807,6 +837,11 @@ function applyBolsa(s: RoomState, actorId: string, a: Exclude<BolsaRoomAction, {
       if (medal && id) night.scores[id] = (night.scores[id] ?? 0) + medal;
     }
     return { ...s, bolsa: null, bolsaResult: { ...result, people }, night };
+  }
+  if (a.type === "next") {
+    assertRule(nextGame(s), "next", "Agora não dá para apostar na próxima partida.");
+    const state = openNext(b.state, b.seats[actorId] ?? "", activePlayers(s).flatMap((p) => b.seats[p.id] ?? []), ctx.now);
+    return state === b.state ? s : { ...s, bolsa: { ...b, state } };
   }
   let action: BolsaAction;
   if (a.type === "create") {
@@ -992,10 +1027,10 @@ export function reduceRoom(before: RoomState, actorId: string, a: RoomAction, ct
   if (fresh.length > 0) next = { ...next, moments: addMoments(next.moments ?? [], fresh) };
   // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
   if (raw.status !== "ended" && next.status === "ended") {
-    const done = finishMatch(next, ctx);
+    const done = withNextBets(raw, finishMatch(next, ctx), ctx.now);
     return done.auto?.stage === "play" ? { ...done, auto: { ...done.auto, stage: "result", nextAt: ctx.now + (done.penalty ? PENALTY_MS : RESULT_MS) } } : done;
   }
-  return next;
+  return withNextBets(raw, next, ctx.now);
 }
 
 function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: RoomCtx): RoomState {
@@ -1248,7 +1283,7 @@ export interface RoomView {
   missions: MissionsView | null;
   missionsResult: MissionsResult | null;
   /** Bolsa da Resenha do ponto de vista de quem pede: apostas dos outros, só depois que o palpite acaba. */
-  bolsa: (BolsaView & { me: string | null; people: Record<string, string | null> }) | null;
+  bolsa: (BolsaView & { me: string | null; people: Record<string, string | null>; /** Próximo jogo com placar: dá para apostar em quem ganha. */ next: RoomGame | null }) | null;
   bolsaResult: RoomBolsaResult | null;
   /** Noite no automático, sem o que ficou guardado do lobby. */
   auto: Omit<AutoNight, "before"> | null;
@@ -1298,7 +1333,7 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
     missions: s.missions ? viewMissions(s.missions, viewerId) : null,
     missionsResult: s.missionsResult ?? null,
-    bolsa: s.bolsa ? { ...viewBolsa(s.bolsa.state, s.bolsa.seats[viewerId] ?? ""), me: s.bolsa.seats[viewerId] ?? null, people: seatOwners(s, s.bolsa) } : null,
+    bolsa: s.bolsa ? { ...viewBolsa(s.bolsa.state, s.bolsa.seats[viewerId] ?? ""), me: s.bolsa.seats[viewerId] ?? null, people: seatOwners(s, s.bolsa), next: nextGame(s) } : null,
     bolsaResult: s.bolsaResult ?? null,
     auto: s.auto ? (({ before: _b, ...rest }) => rest)(s.auto) : null,
     name: s.name ?? null,

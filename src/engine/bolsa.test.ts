@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOLSA_ABOUT, BOLSA_GENERAL, filler, fillTemplate, headline, liveHeadline } from "@/content/bolsa";
-import { balanceOf, createBolsa, finishBolsa, isClosed, JUDGE_MS, NOTICE_MS, openConta, publicBalance, reduceBolsa, syncBolsa, viewBolsa, VOTE_MS, type BolsaAction, type BolsaCtx, type BolsaState } from "./bolsa";
+import { balanceOf, createBolsa, finishBolsa, isClosed, JUDGE_MS, lockNext, NOTICE_MS, openConta, openNext, publicBalance, reduceBolsa, settleNext, syncBolsa, viewBolsa, VOTE_MS, type BolsaAction, type BolsaCtx, type BolsaState } from "./bolsa";
 import { chanceOf } from "./bolsa-preco";
 import { seeded } from "./core";
 
@@ -365,5 +365,70 @@ describe("conteúdo", () => {
         expect(l).not.toMatch(/R\$|LMSR|cotas?\b|liquidez|undefined|\[Nome\]/i);
       }
     }
+  });
+});
+
+describe("quem ganha a próxima?", () => {
+  const all = ["a", "b", "c", "d"];
+  const of = (s: BolsaState, conta: string) => s.palpites.findLast((p) => p.auto !== undefined && p.target!.conta === conta)!;
+  const on = (s: BolsaState, who: string, about: string, side: "vai" | "nao", amount: number, now = T) => act(s, who, { type: "bet", p: of(s, about).id, side, amount, seen: 100 }, now);
+  const open = (contas = all) => openNext(room(), "a", contas, T);
+
+  it("abre um palpite por pessoa, uma vez só, e aceita quem chega depois", () => {
+    const s = open(["a", "b", "c"]);
+    expect(s.palpites.map((p) => p.text)).toEqual(["Ana ganha a próxima?", "Beto ganha a próxima?", "Caio ganha a próxima?"]);
+    expect(openNext(s, "b", ["a", "b", "c"], T)).toBe(s);
+    expect(openNext(s, "b", all, T).palpites).toHaveLength(4);
+    expect(s.feed.map((e) => e.kind)).toEqual(["proxima"]);
+  });
+
+  it("ninguém aposta em si mesmo, nem decide no lugar do placar", () => {
+    const s = open();
+    expect(() => on(s, "a", "a", "vai", 50)).toThrow(/sobre você/);
+    expect(() => act(s, "b", { type: "confirm", p: of(s, "a").id, result: "vai" })).toThrow(/pelo placar/);
+    expect(viewBolsa(s, "a").palpites.find((p) => p.aboutMe)!.chance).toBeNull();
+  });
+
+  it("não conta no limite de palpites abertos", () => {
+    let s = openNext([..."efghij"].reduce((r, id) => openConta(r, id, `Nome ${id}`, T), room()), "a", [...all, ..."efghij"], T);
+    s = add(s, null, "a", "Vai chover hoje?");
+    expect(s.palpites).toHaveLength(11);
+  });
+
+  it("tranca quando a partida começa e paga pelo placar; empate vale para os dois", () => {
+    let s = on(on(on(open(), "c", "a", "vai", 100), "d", "b", "vai", 100), "a", "c", "vai", 100);
+    s = lockNext(s, all, T);
+    expect(() => on(s, "c", "a", "vai", 10)).toThrow(/fechadas/);
+    expect(() => act(s, "c", { type: "sell", p: of(s, "a").id, seen: 0 })).toThrow(/pular fora/);
+    s = settleNext(s, ["a", "b"], all, T);
+    expect(money(s)).toEqual({ a: 900, b: 1000, c: 1074, d: 1074 });
+    expect(s.palpites.map((p) => p.target!.name)).toEqual(["Ana", "Beto", "Caio"]);
+    expect(s.feed.at(-1)!.kind).toBe("placar");
+  });
+
+  it("partida abandonada devolve tudo, até de quem pulou fora perdendo", () => {
+    let s = on(on(open(), "c", "a", "vai", 100), "d", "a", "nao", 200);
+    s = act(s, "c", { type: "sell", p: of(s, "a").id, seen: 0 });
+    s = settleNext(lockNext(s, all, T), [], all, T);
+    expect(money(s)).toEqual({ a: 1000, b: 1000, c: 1000, d: 1000 });
+    expect(s.feed.at(-1)!.kind).toBe("anulado");
+  });
+
+  it("quem ficou na plateia ou saiu no meio tem o palpite devolvido", () => {
+    let s = on(on(on(open(), "c", "a", "vai", 100), "c", "b", "vai", 100), "a", "d", "nao", 100);
+    s = lockNext(s, ["a", "b", "c"], T);
+    expect(money(s).a).toBe(1000);
+    s = settleNext(s, ["a"], ["a", "c"], T);
+    expect(money(s).c).toBe(1074);
+  });
+
+  it("não acumula grupos antigos, e o saldo segue batendo com o extrato", () => {
+    let s = room();
+    for (let i = 0; i < 30; i++) {
+      s = on(openNext(s, "a", all, T + i), "b", "a", "nao", 10, T + i);
+      s = settleNext(lockNext(s, all, T + i), [i % 2 ? "a" : "c"], all, T + i);
+    }
+    expect(s.palpites.length).toBeLessThanOrEqual(2);
+    expect(money(s).b).toBe(s.ledger.filter((m) => m.conta === "b").reduce((t, m) => t + m.v, 0));
   });
 });

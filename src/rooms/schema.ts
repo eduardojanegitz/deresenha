@@ -90,6 +90,7 @@ const bolsaAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("stop") }),
   z.object({ type: z.literal("tick") }),
+  z.object({ type: z.literal("next") }),
   z.object({ type: z.literal("create"), text: z.string().max(200), closesAt: z.number().int(), target: z.object({ playerId: z.string().uuid().optional(), name: z.string().max(40).optional() }).nullable() }),
   z.object({ type: z.literal("bet"), p: palpiteN, side: sideSchema, amount: z.number().int().min(1).max(1_000_000), seen: seenChance }),
   z.object({ type: z.literal("sell"), p: palpiteN, seen: seenChance }),

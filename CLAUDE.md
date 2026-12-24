@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 404 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 419 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -80,6 +80,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   extrato; fala de **contas**, e a sala liga participante a conta em `seats`), modelos e manchetes em `src/content/bolsa.ts`.
   Peças em `src/games/bolsa/` (`Gangorra`, `Moedas`, `Resolucao`, medidas em `em`: servem celular e TV); no celular `Bolsa.tsx`
   (cartão do lobby, pregão, criar) e `BolsaExtras.tsx` (Vale-Resenha, fechar, pódio); no telão `BolsaTv.tsx`.
+  "Quem ganha a próxima?": um palpite por pessoa com o mesmo `auto` (grupo). Abre no lobby e no automático (`nextGame`/`hasScore` no
+  `room.ts`), tranca quando a partida começa (`rolando`), o placar resolve e abandono devolve (`withNextBets`). Só uma gangorra cai por
+  grupo (`featured`). Jogo novo sem placar: um caso em `hasScore`. O pregão mora na sala (`BolsaHost`), aberto por `useBolsaDoor`; durante
+  os jogos, só o botão na barra do topo (`BolsaNoJogo.tsx`, vaga `#bolsa-topo` no `TopBar`), que nunca cobre o jogo nem abre sozinho.
   Segredos: ninguém sabe quem apostou até o resultado (peças disfarçadas, saldo dos outros parado), o alvo não vê a cotação no celular,
   e nada pode contar o resultado antes da gangorra cair (saldo novo, letreiro no meio de um jogo). O telão só abre a gangorra no lobby e
   nos jogos que ficam nos celulares; nos outros, só o letreiro, em linha própria no pé. Nunca escrever R$, "cota" ou "liquidez" na tela.

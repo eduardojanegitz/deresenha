@@ -57,9 +57,12 @@ export interface Trade {
   piece: PieceKind;
 }
 
-export type PalpitePhase = "aberto" | "aviso" | "apuracao" | "votacao" | "resolvido" | "anulado";
+/** "rolando": só nos de "Quem ganha a próxima?", enquanto a partida acontece. O placar resolve. */
+export type PalpitePhase = "aberto" | "rolando" | "aviso" | "apuracao" | "votacao" | "resolvido" | "anulado";
 export interface Palpite {
   id: number;
+  /** Grupo do "Quem ganha a próxima?": um palpite por pessoa, resolvidos pelo placar. */
+  auto?: number;
   text: string;
   by: string;
   /** `conta` nula: a pessoa ainda não chegou, só se sabe o nome. */
@@ -88,7 +91,7 @@ export type Vale =
   | { phase: "decide" | "pagando"; mico: string }
   | { phase: "assistindo" };
 
-export type BolsaEventKind = "novo" | "aposta" | "fora" | "virada" | "aviso" | "reabriu" | "apuracao" | "votacao" | "resultado" | "anulado" | "vale-pedido" | "vale-pago";
+export type BolsaEventKind = "novo" | "aposta" | "fora" | "virada" | "aviso" | "reabriu" | "apuracao" | "votacao" | "resultado" | "anulado" | "vale-pedido" | "vale-pago" | "proxima" | "placar";
 /** Acontecimento público. Nunca diz quem apostou, quem confirmou ou quem tirou do ar. */
 export interface BolsaEvent {
   n: number;
@@ -159,10 +162,14 @@ function say(s: BolsaState, now: number, e: Omit<BolsaEvent, "n" | "at">): Bolsa
   return { ...s, seq, feed: [...s.feed, { ...e, n: seq, at: now }].slice(-FEED_MAX) };
 }
 
+const lastGroup = (s: BolsaState) => Math.max(0, ...s.palpites.map((p) => p.auto ?? 0));
+
 /** Extrato comprido: o que já acabou vira um subtotal por pessoa. A soma de ninguém muda. */
 function compact(s: BolsaState, now: number): BolsaState {
-  const closed = s.palpites.filter(isClosed);
-  const old = new Set(closed.slice(0, Math.max(0, closed.length - CLOSED_MAX)).map((p) => p.id));
+  const closed = s.palpites.filter((p) => isClosed(p) && p.auto === undefined);
+  // De "Quem ganha a próxima?" só fica o grupo mais recente, para não empurrar os outros para fora.
+  const group = lastGroup(s);
+  const old = new Set([...closed.slice(0, Math.max(0, closed.length - CLOSED_MAX)), ...s.palpites.filter((p) => isClosed(p) && p.auto !== undefined && p.auto !== group)].map((p) => p.id));
   const next = old.size > 0 ? { ...s, palpites: s.palpites.filter((p) => !old.has(p.id)) } : s;
   if (next.ledger.length <= LEDGER_MAX) return next;
   const open = openIds(next);
@@ -196,7 +203,7 @@ export function openConta(s: BolsaState, id: string, name: string, now: number):
 
 /* ---------- fim de um palpite ---------- */
 
-function resolve(s: BolsaState, p: Palpite, result: Side, now: number): BolsaState {
+function resolve(s: BolsaState, p: Palpite, result: Side, now: number, quiet = false): BolsaState {
   let next = s;
   for (const [conta, x] of Object.entries(p.pos)) if (x.side === result) next = pay(next, now, conta, prizeOf(x.shares), "premio", p.id);
   const nets = Object.fromEntries([...new Set(next.ledger.filter((m) => m.p === p.id).map((m) => m.conta))].map((c) => [c, netOn(next, c, p.id)]));
@@ -210,15 +217,69 @@ function resolve(s: BolsaState, p: Palpite, result: Side, now: number): BolsaSta
     if (x.side !== result && lost > (blunder?.lost ?? 0)) blunder = { conta, text: p.text, lost };
   }
   next = setP({ ...next, zebra, blunder }, p.id, { phase: "resolvido", result, until: null, closedAt: now, nets });
-  return say(next, now, { kind: "resultado", p: p.id, side: result });
+  return quiet ? next : say(next, now, { kind: "resultado", p: p.id, side: result });
 }
 
 /** Todo mundo recebe de volta. Quem pulou fora com lucro fica com ele; quem pulou perdendo recupera. */
-function annul(s: BolsaState, p: Palpite, now: number): BolsaState {
+function annul(s: BolsaState, p: Palpite, now: number, quiet = false): BolsaState {
   let next = s;
   for (const conta of new Set(s.ledger.filter((m) => m.p === p.id).map((m) => m.conta))) next = pay(next, now, conta, Math.max(0, -netOn(s, conta, p.id)), "devolucao", p.id);
   next = setP(next, p.id, { phase: "anulado", until: null, closedAt: now });
-  return say(next, now, { kind: "anulado", p: p.id });
+  return quiet ? next : say(next, now, { kind: "anulado", p: p.id });
+}
+
+/* ---------- "Quem ganha a próxima?" ---------- */
+
+const inGroup = (s: BolsaState, phase: PalpitePhase) => s.palpites.filter((p) => p.auto !== undefined && p.phase === phase);
+export const nextIsOpen = (s: BolsaState) => inGroup(s, "aberto").length > 0;
+
+/** Abre um palpite por pessoa. Com o grupo já no ar, só entra quem chegou depois. */
+export function openNext(s: BolsaState, by: string, contas: readonly string[], now: number): BolsaState {
+  const live = nextIsOpen(s);
+  const base = live ? s : compact(s, now);
+  let seq = base.seq;
+  const auto = live ? lastGroup(base) : seq + 1;
+  const has = new Set(base.palpites.filter((p) => p.auto === auto).map((p) => p.target?.conta));
+  const fresh = contas
+    .filter((c) => base.contas[c] && !has.has(c))
+    .map((conta): Palpite => {
+      const name = base.contas[conta]!.name;
+      return { id: ++seq, auto, text: `${name} ganha a próxima?`, by, target: { conta, name }, closesAt: now + DEADLINE_MAX_MS, phase: "aberto", d: 0, pos: {}, trades: [], confirms: {}, noticed: [], until: null, votes: {}, result: null, closedAt: null, nets: {} };
+    });
+  if (fresh.length === 0) return s;
+  const next = { ...base, seq, palpites: [...base.palpites, ...fresh] };
+  return live ? next : say(next, now, { kind: "proxima" });
+}
+
+/** Encerra palpites do grupo. O que ficou sem aposta nenhuma some, em vez de virar notícia. */
+function closeNext(s: BolsaState, list: readonly Palpite[], resultOf: (p: Palpite) => Side | null, now: number): BolsaState {
+  let next = s;
+  for (const p of list) {
+    const side = p.trades.length > 0 ? resultOf(p) : null;
+    next = side ? resolve(next, p, side, now, true) : annul(next, p, now, true);
+  }
+  const empty = new Set(list.filter((p) => p.trades.length === 0).map((p) => p.id));
+  return { ...next, palpites: next.palpites.filter((p) => !empty.has(p.id)) };
+}
+
+/** A partida começou: ninguém aposta mais. Quem não está jogando (ou jogo sem placar) sai do ar. */
+export function lockNext(s: BolsaState, playing: readonly string[], now: number): BolsaState {
+  const group = inGroup(s, "aberto");
+  if (group.length === 0) return s;
+  const out = group.filter((p) => !playing.includes(p.target!.conta!));
+  const next = closeNext(s, out, () => null, now);
+  const refunded = out.some((p) => p.trades.length > 0) ? say(next, now, { kind: "anulado" }) : next;
+  return { ...refunded, palpites: refunded.palpites.map((p) => (p.auto !== undefined && p.phase === "aberto" ? { ...p, phase: "rolando", text: `${p.target!.name} ganha esta partida?` } : p)) };
+}
+
+/** A partida acabou. Sem vencedor (abandonada ou sem placar), todo mundo recebe de volta. */
+export function settleNext(s: BolsaState, winners: readonly string[], present: readonly string[], now: number): BolsaState {
+  const group = inGroup(s, "rolando");
+  if (group.length === 0) return s;
+  const valid = (p: Palpite) => winners.length > 0 && present.includes(p.target!.conta!);
+  const next = closeNext(s, group, (p) => (valid(p) ? (winners.includes(p.target!.conta!) ? "vai" : "nao") : null), now);
+  const bets = group.filter((p) => p.trades.length > 0);
+  return bets.length === 0 ? next : say(next, now, { kind: bets.some(valid) ? "placar" : "anulado" });
 }
 
 const find = (s: BolsaState, id: number) => {
@@ -262,6 +323,11 @@ export function syncBolsa(s: BolsaState, ctx: BolsaCtx): BolsaState {
   for (const { id } of s.palpites) {
     const p = next.palpites.find((x) => x.id === id);
     if (!p || isClosed(p)) continue;
+    if (p.auto !== undefined) {
+      // Ninguém começou outra partida até o limite: devolve.
+      if (p.phase === "aberto" && ctx.now >= p.closesAt) next = closeNext(next, [p], () => null, ctx.now);
+      continue;
+    }
     if ((p.phase === "aberto" || p.phase === "aviso") && ctx.now >= p.closesAt) {
       next = say(setP(next, id, { phase: "apuracao", until: ctx.now + JUDGE_MS }), ctx.now, { kind: "apuracao", p: id });
       // O aviso que estava no ar já conta como uma confirmação.
@@ -303,7 +369,7 @@ export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: Bols
       assertRule(text.length >= 5 && text.length <= TEXT_MAX, "text", `Escreva um palpite de 5 a ${TEXT_MAX} letras.`);
       assertRule(!/r\s*\$|\bpix\b/i.test(text), "money", "Aqui só valem resenhas, nada de dinheiro de verdade.");
       assertRule(a.closesAt >= now + DEADLINE_MIN_MS && a.closesAt <= now + DEADLINE_MAX_MS, "deadline", "O prazo vai de 1 minuto a 6 horas.");
-      const open = s.palpites.filter((p) => !isClosed(p));
+      const open = s.palpites.filter((p) => !isClosed(p) && p.auto === undefined);
       assertRule(open.length < MAX_OPEN, "many", `Já tem ${MAX_OPEN} palpites no ar. Espere um acabar.`);
       assertRule(open.filter((p) => p.by === me).length < MAX_OPEN_EACH, "many", `Você já tem ${MAX_OPEN_EACH} palpites no ar.`);
       assertRule(!open.some((p) => normalizeText(p.text) === normalizeText(text)), "same", "Esse palpite já está no ar.");
@@ -368,6 +434,7 @@ export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: Bols
     case "confirm": {
       const p = find(s, a.p);
       notTarget(p);
+      assertRule(p.auto === undefined, "auto", "Esse se resolve sozinho, pelo placar do jogo.");
       assertRule(p.phase !== "votacao", "voting", "A turma já está votando.");
       if (p.confirms[me]) return s;
       const patch: Partial<Palpite> = { confirms: { ...p.confirms, [me]: a.result } };
@@ -458,6 +525,8 @@ export function finishBolsa(s: BolsaState, now: number): BolsaResult {
 
 export interface PalpiteView {
   id: number;
+  /** Grupo do "Quem ganha a próxima?". */
+  auto: number | null;
   text: string;
   by: string;
   target: Palpite["target"];
@@ -511,6 +580,7 @@ export function viewBolsa(s: BolsaState, me: string): BolsaView {
       const held = p.pos[me];
       return {
         id: p.id,
+        auto: p.auto ?? null,
         text: p.text,
         by: p.by,
         target: p.target,
@@ -527,7 +597,7 @@ export function viewBolsa(s: BolsaState, me: string): BolsaView {
         claim: p.phase === "aviso" ? (Object.values(p.confirms)[0] ?? null) : null,
         confirmed: Object.keys(p.confirms).length,
         myConfirm: p.confirms[me] ?? null,
-        canNotice: !p.noticed.includes(me),
+        canNotice: p.auto === undefined && !p.noticed.includes(me),
         voted: Object.keys(p.votes).length,
         myVote: p.votes[me] ?? null,
         result: p.result,

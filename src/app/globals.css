@@ -333,6 +333,13 @@
   }
 }
 
+/* Em celular estreito, o botão da Bolsa fica no lugar do atalho Jogos. */
+@media (max-width: 440px) {
+  #bolsa-topo:not(:empty) + nav [data-nav="jogos"] {
+    display: none;
+  }
+}
+
 /* Sala aberta dentro da janelinha flutuante: sem a barra do topo. */
 html[data-embed] [data-topbar] {
   display: none;

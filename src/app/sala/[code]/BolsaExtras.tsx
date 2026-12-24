@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Piece } from "@/brand/Piece";
 import { BOLSA_START, VALE_AMOUNT } from "@/engine/bolsa";
-import { onAir, plain } from "@/games/bolsa/util";
+import { countLive, plain } from "@/games/bolsa/util";
 import type { BolsaRoomAction, RoomBolsaResult, RoomView } from "@/rooms/room";
 import { ErrorNote, Podium, Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
@@ -173,7 +173,7 @@ export function ValeBar({ view, b, room, now, onSheet }: { view: RoomView; b: Bo
 export function CloseBolsa({ b, room }: { b: Bolsa; room: Room }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const left = b.palpites.filter(onAir).length;
+  const left = countLive(b.palpites);
   return (
     <>
       <button className="min-h-11 justify-self-center text-[15px] font-semibold underline underline-offset-4" onClick={() => setOpen(true)}>

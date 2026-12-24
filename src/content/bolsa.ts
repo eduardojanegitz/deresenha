@@ -117,6 +117,10 @@ export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | n
       return `Fechou em ${SIDE[e.side!]}! “${about}”`;
     case "anulado":
       return "Saiu do ar. Todo mundo recebeu de volta.";
+    case "proxima":
+      return pickBy(["Quem ganha a próxima? Façam suas apostas!", "Mercado aquecido: quem leva a próxima partida?"], e.n);
+    case "placar":
+      return pickBy(["Placar fechado. O pregão já fez as contas da partida.", "Acabou a partida: tem gente rica e gente triste."], e.n);
     case "vale-pedido":
       return `${name ?? "Alguém"} quebrou e pediu o Vale-Resenha.`;
     case "vale-pago":

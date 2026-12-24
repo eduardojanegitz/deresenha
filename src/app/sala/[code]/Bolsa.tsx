@@ -10,13 +10,14 @@ import { chanceOf, other, quote, type Side } from "@/engine/bolsa-preco";
 import { Gangorra, type Rider } from "@/games/bolsa/Gangorra";
 import { Coin, Pilha } from "@/games/bolsa/Moedas";
 import { Resolucao } from "@/games/bolsa/Resolucao";
-import { closesText, hottest, onAir, plain, resenhas, SIDE_UI } from "@/games/bolsa/util";
-import type { BolsaRoomAction, RoomView } from "@/rooms/room";
+import { closesText, countLive, featured, hottest, onAir, plain, resenhas, SIDE_UI } from "@/games/bolsa/util";
+import { autoRunning, type BolsaRoomAction, type RoomView } from "@/rooms/room";
 import { FitText } from "@/ui/FitText";
 import { IconX } from "@/ui/Icons";
 import { ErrorNote, Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { BolsaResultCard, CloseBolsa, FullScreen, ValeBar, valeFor } from "./BolsaExtras";
+import { BolsaButton, BolsaDoorContext, Contenders, GameMoved, GroupNets, NextBet, useBolsaDoor, type BolsaPick } from "./BolsaNoJogo";
 import type { Room } from "./RoomScreen";
 
 type Bolsa = NonNullable<RoomView["bolsa"]>;
@@ -48,6 +49,11 @@ export function ridersOf(p: PalpiteView, b: Bolsa, view: RoomView): Rider[] {
 /* ---------- resultados que esta pessoa ainda não viu ---------- */
 
 const seenKey = (code: string) => `deresenha:bolsa:${code}`;
+/** Ganho ou perda desta pessoa, somando os palpites da mesma partida. Nulo: não apostou. */
+const netOf = (group: PalpiteView[], me: string | null) => {
+  const mine = group.flatMap((p) => (me !== null && me in p.nets ? [p.nets[me]!] : []));
+  return mine.length > 0 ? mine.reduce((t, v) => t + v, 0) : null;
+};
 const markOf = (p: PalpiteView) => `${p.id}:${p.closedAt}`;
 function useUnseen(view: RoomView) {
   const [seen, setSeen] = useState<string[] | null>(null);
@@ -113,20 +119,44 @@ export function BolsaInvite({ view, room, onDone }: { view: RoomView; room: Room
   );
 }
 
-export function BolsaCard({ view, room }: { view: RoomView; room: Room }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+/**
+ * O pregão mora na sala, por cima de qualquer tela: abre pelo cartão do lobby, pelo convite da
+ * próxima partida ou pelo botão do topo, e não some quando a tela de baixo troca.
+ */
+export function BolsaHost({ view, room, embed, children }: { view: RoomView; room: Room; embed: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState<{ pick: BolsaPick } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const news = useUnseen(view);
+  const b = view.bolsa;
+  const playing = view.status === "playing";
+  // Começou a partida: todo mundo volta para o jogo. Reabrir é com cada um.
+  useEffect(() => {
+    if (playing) setOpen(null);
+  }, [playing]);
+  const door = {
+    open: (pick: BolsaPick = null) => setOpen({ pick }),
+    results: news.unseen.filter((p) => p.phase === "resolvido").length,
+    // Palpite parado esperando a turma dizer o que aconteceu.
+    waiting: !!b?.palpites.some((p) => !p.aboutMe && (p.phase === "votacao" ? !p.myVote : (p.phase === "apuracao" || p.phase === "aviso") && !p.myConfirm)),
+  };
+  const inLobby = view.status === "lobby" && !autoRunning(view.auto);
+  return (
+    <BolsaDoorContext.Provider value={door}>
+      {b?.me && !inLobby && <BolsaButton b={b} embed={embed} />}
+      {children}
+      <AnimatePresence>{open && b && <Pregao key="pregao" view={view} b={b} room={room} news={news} first={open.pick} onClose={close} />}</AnimatePresence>
+    </BolsaDoorContext.Provider>
+  );
+}
+
+export function BolsaCard({ view, room }: { view: RoomView; room: Room }) {
+  const { open, results, waiting } = useBolsaDoor();
   const b = view.bolsa;
   if (!b) return view.bolsaResult ? <BolsaResultCard view={view} room={room} /> : null;
   const hot = hottest(b.palpites);
-  const results = news.unseen.filter((p) => p.phase === "resolvido").length;
-  const running = b.palpites.filter(onAir).length;
-  // Palpite parado esperando a turma dizer o que aconteceu.
-  const waiting = b.palpites.some((p) => !p.aboutMe && (p.phase === "votacao" ? !p.myVote : (p.phase === "apuracao" || p.phase === "aviso") && !p.myConfirm));
+  const running = countLive(b.palpites);
   const vale = valeFor(b);
   return (
-    <>
       <section data-tone="noite" className="grid gap-3 overflow-hidden rounded-[28px] bg-[var(--bg)] px-5 pt-5 pb-5 text-[var(--fg)]" aria-label="Bolsa da Resenha">
         <div className="flex items-start justify-between gap-3">
           <h2>Bolsa da Resenha</h2>
@@ -134,13 +164,12 @@ export function BolsaCard({ view, room }: { view: RoomView; room: Room }) {
         </div>
         <Gangorra chance={hot?.chance ?? 50} riders={hot ? ridersOf(hot, b, view) : []} still label={!!hot} />
         <p className="text-center leading-snug font-semibold text-balance [overflow-wrap:anywhere]">{hot ? hot.text : running ? "Tem palpite rolando sobre você." : "Pregão aberto. Falta o primeiro palpite."}</p>
-        <button className="btn btn-gema" onClick={() => setOpen(true)}>
+        <button className="btn btn-gema" onClick={() => open()}>
           {results > 0 ? "Ver o resultado" : waiting ? "Contar o que aconteceu" : vale && vale.conta !== b.me ? vale.label : running ? "Entrar no pregão" : "Criar um palpite"}
         </button>
+        {results === 0 && <NextBet view={view} room={room} />}
         {view.me === view.hostId && <CloseBolsa b={b} room={room} />}
       </section>
-      <AnimatePresence>{open && <Pregao key="pregao" view={view} b={b} room={room} news={news} onClose={close} />}</AnimatePresence>
-    </>
   );
 }
 
@@ -155,27 +184,37 @@ function Wallet({ value }: { value: number }) {
 
 /* ---------- o pregão, em tela cheia ---------- */
 
-function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; room: Room; news: ReturnType<typeof useUnseen>; onClose: () => void }) {
+function Pregao({ view, b, room, news, first, onClose }: { view: RoomView; b: Bolsa; room: Room; news: ReturnType<typeof useUnseen>; first: BolsaPick; onClose: () => void }) {
   const now = useNow(room);
   const live = b.palpites.filter(onAir);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [creating, setCreating] = useState(live.length === 0 && news.unseen.length === 0);
+  const [picked, setPicked] = useState<BolsaPick>(first);
+  const [creating, setCreating] = useState(first === null && live.length === 0 && news.unseen.length === 0);
   const closeCreate = useCallback(() => setCreating(false), []);
-  const current = live.find((p) => p.id === picked) ?? hottest(live) ?? live[0] ?? null;
+  const group = live.filter((p) => p.auto !== null);
+  const papers = live.filter((p) => p.auto === null);
+  const inNext = hottest(group) ?? group[0];
+  const current = (picked === "next" ? inNext : live.find((p) => p.id === picked)) ?? hottest(live) ?? live[0] ?? null;
   // Um resultado por vez. O que está na tela continua nela mesmo depois de contar como visto.
-  const [shown, setShown] = useState<PalpiteView | null>(null);
-  const nextResult = news.unseen.find((p) => p.phase === "resolvido") ?? null;
+  const [shown, setShown] = useState<{ p: PalpiteView; group: PalpiteView[] } | null>(null);
+  // A partida acabou com o pregão aberto: quem conta o vencedor é o jogo. A gangorra espera a próxima visita.
+  const [openedIn] = useState(view.status);
+  const spoiler = (p: PalpiteView) => p.auto !== null && openedIn === "playing";
+  const nextResult = news.unseen.find((p) => p.phase === "resolvido" && !spoiler(p)) ?? null;
+  const waitingGame = news.unseen.some((p) => p.phase === "resolvido" && spoiler(p));
+  const settled = b.palpites;
   const gone = news.unseen.find((p) => p.phase === "anulado") ?? null;
   const [revealed, setRevealed] = useState(false);
-  const holding = (shown || nextResult) && !revealed;
+  const holding = waitingGame || ((shown || nextResult) && !revealed);
   const [notice, setNotice] = useState(false);
   const { markSeen } = news;
   useEffect(() => {
     if (shown || !nextResult) return;
     setRevealed(false);
-    setShown(nextResult);
-    markSeen([markOf(nextResult)]);
-  }, [shown, nextResult, markSeen]);
+    // Da partida, uma gangorra só: a de quem ganhou. O resto vira uma lista embaixo.
+    const same = nextResult.auto === null ? [nextResult] : settled.filter((p) => p.auto === nextResult.auto && p.phase === "resolvido");
+    setShown({ p: featured(same) ?? nextResult, group: same });
+    markSeen(same.map(markOf));
+  }, [shown, nextResult, settled, markSeen]);
   useEffect(() => {
     if (!gone) return;
     markSeen([markOf(gone)]);
@@ -202,6 +241,7 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
             {/* O saldo novo contaria o resultado antes da gangorra cair. */}
             {!holding && <Wallet value={b.balance} />}
           </header>
+          <GameMoved view={view} onBack={onClose} />
           <p role="status" className={notice ? "mt-2 rounded-2xl bg-[var(--card)] px-4 py-3 font-semibold" : "sr-only"}>
             {notice ? "Saiu do ar. Todo mundo recebeu de volta." : ""}
           </p>
@@ -210,28 +250,32 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
             <div className="my-auto">
               <Resolucao
                 onReveal={() => setRevealed(true)}
-                key={markOf(shown)}
-                text={shown.text}
-                result={shown.result!}
-                chance={shown.chance ?? 50}
-                riders={ridersOf(shown, b, view)}
-                net={b.me && b.me in shown.nets ? shown.nets[b.me]! : null}
+                key={markOf(shown.p)}
+                text={shown.p.text}
+                result={shown.p.result!}
+                chance={shown.p.chance ?? 50}
+                riders={ridersOf(shown.p, b, view)}
+                net={netOf(shown.group, b.me)}
                 actions={
-                  <button
-                    className="btn btn-gema"
-                    onClick={() => {
-                      setRevealed(false);
-                      setShown(null);
-                    }}
-                  >
-                    {nextResult ? "Próximo resultado" : "Voltar ao pregão"}
-                  </button>
+                  <>
+                    <GroupNets group={shown.group} me={b.me} />
+                    <button
+                      className="btn btn-gema"
+                      onClick={() => {
+                        setRevealed(false);
+                        setShown(null);
+                      }}
+                    >
+                      {nextResult ? "Próximo resultado" : "Voltar ao pregão"}
+                    </button>
+                  </>
                 }
               />
             </div>
           ) : current ? (
             <>
-              {live.length > 1 && <Papers list={live} current={current.id} onPick={setPicked} />}
+              {countLive(live) > 1 && <Papers list={papers} next={inNext ?? null} current={current} onPick={setPicked} />}
+              {current.auto !== null && <Contenders group={group} current={current.id} b={b} view={view} onPick={setPicked} />}
               <Trade key={current.id} p={current} b={b} view={view} room={room} now={now} onSheet={setSheet} onCreate={() => setCreating(true)} />
             </>
           ) : (
@@ -262,15 +306,21 @@ function Pregao({ view, b, room, news, onClose }: { view: RoomView; b: Bolsa; ro
 }
 
 /** Os outros palpites da noite, como papéis na bancada. */
-function Papers({ list, current, onPick }: { list: PalpiteView[]; current: number; onPick: (id: number) => void }) {
+function Papers({ list, next, current, onPick }: { list: PalpiteView[]; next: PalpiteView | null; current: PalpiteView; onPick: (id: number) => void }) {
   return (
     <div className="-mx-4 mt-1 flex shrink-0 gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]" role="group" aria-label="Palpites abertos">
+      {next && (
+        <button aria-pressed={current.auto !== null} onClick={() => onPick(next.id)} className={`flex h-[58px] shrink-0 items-center gap-2.5 rounded-2xl px-3 text-left ${current.auto !== null ? "bg-white text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}>
+          <Piece kind="estrela" mood="happy" accessory="coroa" size={28} />
+          <span className="text-[14px] leading-tight font-semibold">{next.phase === "aberto" ? "Quem ganha a próxima?" : "Quem ganha esta?"}</span>
+        </button>
+      )}
       {list.map((p) => (
         <button
           key={p.id}
-          aria-pressed={p.id === current}
+          aria-pressed={p.id === current.id}
           onClick={() => onPick(p.id)}
-          className={`flex h-[58px] w-[214px] shrink-0 items-center gap-2.5 rounded-2xl px-3 text-left ${p.id === current ? "bg-white text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}
+          className={`flex h-[58px] w-[214px] shrink-0 items-center gap-2.5 rounded-2xl px-3 text-left ${p.id === current.id ? "bg-white text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}
         >
           <span className="num text-[18px]">{p.chance === null ? "?" : `${Math.round(p.chance)}%`}</span>
           <span className="line-clamp-2 min-w-0 text-[14px] leading-tight font-semibold [overflow-wrap:anywhere]">{p.text}</span>
@@ -327,7 +377,7 @@ function Trade({ p, b, view, room, now, onSheet, onCreate }: { p: PalpiteView; b
   const lean = over && p.d !== null && canBet ? quote(p.d, over, value).chance : null;
   const riders = useMemo(() => ridersOf(p, b, view), [p, b, view]);
   // Outras faixas na tela (palpites, aposta feita, vale): a gangorra cede um pouco do lugar dela.
-  const extra = (b.palpites.filter(onAir).length > 1 ? 40 : 0) + (p.mine ? 40 : 0) + (valeFor(b) ? 50 : 0);
+  const extra = (countLive(b.palpites) > 1 ? 40 : 0) + (p.auto !== null ? 60 : 0) + (p.mine ? 40 : 0) + (valeFor(b) ? 50 : 0);
   const last = [...b.feed].reverse().find((e) => e.p === p.id && e.kind !== "novo");
   const creator = p.by === b.me ? "seu" : `de ${b.ranking.find((r) => r.conta === p.by)?.name ?? "quem saiu"}`;
 
@@ -337,10 +387,11 @@ function Trade({ p, b, view, room, now, onSheet, onCreate }: { p: PalpiteView; b
     <div className="flex flex-1 flex-col">
       <div className="pt-2 text-center">
         <h2 className="font-display font-black">
-          <FitText text={p.text} min={20} max={32} minHeight="70px" />
+          {/* Na partida, a fileira de peças já diz de quem se fala: a frase cabe numa linha. */}
+          <FitText text={p.text} min={20} max={p.auto !== null ? 25 : 32} minHeight={p.auto !== null ? "34px" : "70px"} />
         </h2>
         <p className="text-[15px] text-[var(--fg-2)]">
-          Palpite {creator}, {p.phase === "aberto" ? closesText(p.closesAt, now) : "apostas fechadas"}
+          {p.auto !== null ? (p.phase === "aberto" ? "As apostas fecham quando o jogo começar" : "Apostas fechadas") : `Palpite ${creator}, ${p.phase === "aberto" ? closesText(p.closesAt, now) : "apostas fechadas"}`}
         </p>
       </div>
       {/* Em celular baixo a gangorra encolhe, para os botões continuarem à vista. */}
@@ -495,6 +546,7 @@ function Judge({ p, now, busy, send }: { p: PalpiteView; now: number; busy: bool
   );
   const title = (text: string) => <p className="font-display text-center text-[24px] leading-tight font-black text-balance">{text}</p>;
 
+  if (p.phase === "rolando") return wait("A partida está valendo. Quem decide é o placar.");
   if (p.phase === "aviso") {
     if (p.myConfirm) return wait("Falta outra pessoa confirmar.");
     return (
@@ -556,7 +608,7 @@ function AboutMe({ p, view, now, busy, err, onWithdraw, onCreate }: { p: Palpite
         <p className="text-[17px]">
           É sobre você, então você não aposta. {p.total > 0 ? `A turma já pôs ${resenhas(p.total)}.` : "Ninguém apostou ainda."}
         </p>
-        <p className="text-[15px] text-[var(--fg-2)]">{p.phase === "aberto" ? closesText(p.closesAt, now).replace("fecha ", "As apostas fecham ") : "As apostas fecharam. A turma está decidindo."}</p>
+        <p className="text-[15px] text-[var(--fg-2)]">{p.auto !== null ? (p.phase === "aberto" ? "As apostas fecham quando o jogo começar. Escolha outra pessoa para apostar." : "As apostas fecharam. Agora é com você.") : p.phase === "aberto" ? closesText(p.closesAt, now).replace("fecha ", "As apostas fecham ") : "As apostas fecharam. A turma está decidindo."}</p>
       </div>
       <div className="grid gap-2">
         <ErrorNote message={err?.message ?? null} />
