@@ -8,7 +8,7 @@ import { DayBars } from "./DayBars";
 import { ErrorAlerts } from "./ErrorAlerts";
 
 const PERIODS = [7, 30, 90];
-const FEATURE: Record<string, string> = { tv: "Telão aberto", missoes: "Missões secretas", automatico: "Noite no automático", filme: "Filme da noite aberto" };
+const FEATURE: Record<string, string> = { tv: "Telão aberto", missoes: "Missões secretas", bolsa: "Bolsa da Resenha", automatico: "Noite no automático", filme: "Filme da noite aberto" };
 const DEVICE: Record<string, string> = { celular: "Celular", tablet: "Tablet", computador: "Computador" };
 const when = (d: string) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const num = (n: number) => n.toLocaleString("pt-BR");

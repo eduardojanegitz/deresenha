@@ -153,15 +153,24 @@ export function useRoom(code: string) {
   }, [creds, code, fatal, accept, handleError]);
 
   const act = useCallback(
-    async (action: RoomAction, opts: { quiet?: boolean } = {}) => {
+    /**
+     * `id`: o mesmo id para vários toques do mesmo pedido (uma aposta montada na tela), para o
+     * servidor aplicar uma vez só. `onError` recebe o código do erro, quando a tela reage a ele.
+     */
+    async (action: RoomAction, opts: { quiet?: boolean; id?: string; onError?: (e: { code: string; message: string }) => void } = {}) => {
       if (!credsRef.current) return false;
       // O mesmo id em todas as tentativas: se a resposta se perder, reenviar é seguro.
-      const id = crypto.randomUUID();
+      const id = opts.id ?? crypto.randomUUID();
       if (!opts.quiet) setPending(true);
       setActionError(null);
-      let res = await api<{ version: number; view: RoomView }>(`/api/rooms/${code}/actions`, { method: "POST", token: credsRef.current.token, body: JSON.stringify({ id, action }) });
-      if (!res.ok && res.status === 0) {
-        res = await api(`/api/rooms/${code}/actions`, { method: "POST", token: credsRef.current.token, body: JSON.stringify({ id, action }) });
+      const token = credsRef.current.token;
+      const send = () => api<{ version: number; view: RoomView }>(`/api/rooms/${code}/actions`, { method: "POST", token, body: JSON.stringify({ id, action }) });
+      let res = await send();
+      if (!res.ok && res.status === 0) res = await send();
+      // Muita gente mandando ao mesmo tempo: espera um tiquinho, cada um o seu, e tenta de novo.
+      for (let i = 0; i < 3 && !res.ok && res.code === "busy"; i++) {
+        await new Promise((r) => window.setTimeout(r, 150 + Math.random() * 350));
+        res = await send();
       }
       if (!opts.quiet) setPending(false);
       if (res.ok) {
@@ -169,6 +178,7 @@ export function useRoom(code: string) {
         return true;
       }
       handleError(res);
+      opts.onError?.(res);
       if (!opts.quiet) setActionError(res.message);
       return false;
     },

@@ -17,7 +17,8 @@ describe("contagem de uso", () => {
     expect(roomUsage(ended, playing)[0]).toEqual({ event: "partida", detail: "quiz" }); // revanche
   });
 
-  it("conta missões e noite no automático uma vez", () => {
+  it("conta missões, Bolsa e noite no automático uma vez", () => {
+    expect(roomUsage(room({}), room({ bolsa: {} }))).toEqual([{ event: "recurso", detail: "bolsa" }]);
     expect(roomUsage(room({}), room({ missions: {} }))).toEqual([{ event: "recurso", detail: "missoes" }]);
     expect(roomUsage(room({}), room({ auto: { stage: "review" } }))).toEqual([]);
     expect(roomUsage(room({ auto: { stage: "review" } }), room({ auto: { stage: "intro" } }))).toEqual([{ event: "recurso", detail: "automatico" }]);
