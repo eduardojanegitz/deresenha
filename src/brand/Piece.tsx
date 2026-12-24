@@ -88,7 +88,7 @@ function Face({ x, y, mood }: { x: number; y: number; mood: Mood }) {
 }
 
 /** Topo de cada forma (y), para chapéu, coroa e laço ficarem em cima da cabeça. */
-const TOP: Record<PieceKind, number> = { bolota: 5, tijolo: 7, pino: 6, meialua: 24, capsula: 4, estrela: 5 };
+export const TOP: Record<PieceKind, number> = { bolota: 5, tijolo: 7, pino: 6, meialua: 24, capsula: 4, estrela: 5 };
 
 export const ACCESSORY_NAME: Record<Accessory, string> = { oculos: "Óculos", chapeu: "Chapéu de festa", laco: "Laço", bigode: "Bigode", coroa: "Coroa" };
 

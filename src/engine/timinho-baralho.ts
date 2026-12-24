@@ -12,6 +12,8 @@ export interface Amigo {
   id: string;
   name: string;
   piece: PieceKind;
+  /** Cor emprestada de outra peça, para duas pessoas com a mesma forma não se confundirem. */
+  cor?: PieceKind;
 }
 export interface Epoca {
   id: string;

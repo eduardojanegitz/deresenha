@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TIMINHO_EXEMPLO } from "@/content/timinho-exemplo";
 import { RuleError, seeded } from "./core";
 import { cartasDe, divisao, falta, PONTOS, repartir, vetar, type Figurinha } from "./timinho-baralho";
-import { AVISO_COMPLETOU, completo, fotografar, novaCampanha, reduceCampanha, sorteioDe, timeDe, VAGAS, verCampanha, vetarNaCampanha, type Campanha, type Modo } from "./timinho";
+import { AVISO_COMPLETOU, completo, fotografar, novaCampanha, reduceCampanha, sorteioDe, timeDe, VAGAS, verCampanha, vetarNaCampanha, verCarta, type Campanha, type Modo } from "./timinho";
 import { simular } from "./timinho-partida";
 
 const fails = (f: () => unknown, code: string) => {
@@ -199,6 +199,14 @@ describe("veto de figurinha já usada na Rodada do Dia", () => {
 });
 
 describe("o que o celular recebe", () => {
+  it("a cor do amigo vai na carta, e some junto quando ela é vetada", () => {
+    const foto = fotografar(TIMINHO_EXEMPLO);
+    const amigo = foto.amigos.find((x) => x.cor)!;
+    const carta = foto.cartas.find((x) => x.amigo === amigo.id)!;
+    expect(verCarta(foto, carta, true)).toMatchObject({ piece: amigo.piece, cor: amigo.cor });
+    expect(verCarta(foto, { ...carta, vetada: true }, true)).toMatchObject({ nome: "", piece: null, cor: null });
+  });
+
   it("No olho não entrega número, raridade nem poder, e mostra tudo no fim", () => {
     const c = dado(escala(dado(nova(4, "olho"))));
     const v = verCampanha(c);

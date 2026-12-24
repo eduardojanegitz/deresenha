@@ -12,8 +12,8 @@ const AMIGOS: Baralho["amigos"] = [
   { id: "carol", name: "Carol", piece: "capsula" },
   { id: "juninho", name: "Juninho", piece: "pino" },
   { id: "nanda", name: "Nanda", piece: "meialua" },
-  { id: "rafa", name: "Rafa", piece: "bolota" },
-  { id: "dede", name: "Dedé", piece: "tijolo" },
+  { id: "rafa", name: "Rafa", piece: "bolota", cor: "capsula" },
+  { id: "dede", name: "Dedé", piece: "tijolo", cor: "pino" },
 ];
 
 const EPOCAS: Baralho["epocas"] = [

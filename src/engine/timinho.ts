@@ -129,6 +129,7 @@ export interface CartaVista {
   vetada: boolean;
   nome: string;
   piece: Amigo["piece"] | null;
+  cor: Amigo["piece"] | null;
   apelido: string;
   frase: string;
   epoca: string;
@@ -139,13 +140,14 @@ export interface CartaVista {
   poder: PoderId | null;
 }
 
-function verCarta(c: Campanha, x: Carta, aberta: boolean): CartaVista {
+export function verCarta(c: Pick<Campanha, "amigos" | "epocas">, x: Carta, aberta: boolean): CartaVista {
   const amigo = x.vetada ? undefined : c.amigos.find((a) => a.id === x.amigo);
   return {
     id: x.id,
     vetada: !!x.vetada,
     nome: x.vetada ? "" : (amigo?.name ?? "Gandula"),
     piece: amigo?.piece ?? null,
+    cor: amigo?.cor ?? amigo?.piece ?? null,
     apelido: x.apelido,
     frase: x.frase,
     epoca: c.epocas.find((e) => e.id === x.epoca)?.label ?? "",
