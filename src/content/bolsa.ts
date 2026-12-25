@@ -64,6 +64,62 @@ export const BOLSA_GENERAL: BolsaTemplate[] = [
   t("marcar", "A turma vai marcar a próxima antes de ir embora?", 180),
 ];
 
+/* ---------- Bolsa da Turma: palpites do dia a dia, para quem não está junto ---------- */
+
+export type TurmaPrazo = "hoje" | "amanha" | "domingo" | "semana";
+export interface TurmaTemplate {
+  id: string;
+  text: string;
+  prazo: TurmaPrazo;
+}
+const d = (id: string, text: string, prazo: TurmaPrazo = "semana"): TurmaTemplate => ({ id: `bt-${id}`, text, prazo });
+
+export const TURMA_ABOUT: TurmaTemplate[] = [
+  d("furar", "[Nome] vai furar o próximo rolê?"),
+  d("chego", "[Nome] vai dizer “semana que vem eu vou” e não ir?"),
+  d("audio3", "[Nome] vai mandar áudio de mais de três minutos no grupo?"),
+  d("sumir", "[Nome] vai sumir do grupo por um dia inteiro?"),
+  d("visto", "[Nome] vai deixar o grupo no visto hoje?", "hoje"),
+  d("figurinha", "[Nome] vai responder só com figurinha hoje?", "hoje"),
+  d("bomdia", "[Nome] vai mandar bom dia antes das oito?", "amanha"),
+  d("soneca", "[Nome] vai perder a hora amanhã?", "amanha"),
+  d("academia", "[Nome] vai cumprir a promessa que fez no grupo?"),
+  d("serie", "[Nome] vai terminar aquela série até domingo?", "domingo"),
+  d("episodio", "[Nome] vai dizer “só mais um episódio” e virar a noite?", "domingo"),
+  d("delivery", "[Nome] vai pedir delivery no lugar de cozinhar?", "domingo"),
+  d("receita", "[Nome] vai postar foto de comida feita em casa?", "domingo"),
+  d("perfil", "[Nome] vai trocar a foto de perfil?"),
+  d("foto-velha", "[Nome] vai mandar uma foto antiga da turma?"),
+  d("apagada", "[Nome] vai apagar uma mensagem e fingir que nada aconteceu?", "domingo"),
+  d("corretor", "[Nome] vai passar vergonha por causa do corretor?", "domingo"),
+  d("grupo-errado", "[Nome] vai mandar no grupo uma mensagem que era para outra pessoa?"),
+  d("segunda", "[Nome] vai reclamar da segunda-feira?"),
+  d("reuniao", "[Nome] vai reclamar de uma reunião que podia ser mensagem?"),
+  d("ferias", "[Nome] vai falar de férias no grupo?"),
+  d("onibus", "[Nome] vai perder o ônibus ou errar o caminho?"),
+  d("guarda-chuva", "[Nome] vai esquecer o guarda-chuva em algum lugar?"),
+  d("celular", "[Nome] vai deixar a bateria acabar bem na hora?", "domingo"),
+  d("time", "[Nome] vai sumir se o time perder?", "domingo"),
+  d("juiz", "[Nome] vai botar a culpa no juiz?", "domingo"),
+  d("ex-grupo", "[Nome] vai citar o ex no grupo?"),
+  d("marcar", "[Nome] vai marcar o próximo encontro da turma?"),
+  d("mudar", "[Nome] vai mudar de ideia em cima da hora?"),
+  d("planta", "[Nome] vai deixar uma planta passar sede?"),
+];
+
+export const TURMA_GENERAL: TurmaTemplate[] = [
+  d("encontro", "A turma vai conseguir se encontrar até domingo?", "domingo"),
+  d("data", "Vai sair uma data para o próximo rolê?"),
+  d("remarcar", "O próximo encontro vai ser remarcado?"),
+  d("chove", "Vai chover no fim de semana?", "domingo"),
+  d("silencio", "O grupo vai passar um dia inteiro em silêncio?"),
+  d("cem", "O grupo vai passar de cem mensagens hoje?", "hoje"),
+  d("nome-grupo", "Alguém vai trocar o nome do grupo?"),
+  d("enquete", "Vai ter enquete no grupo que ninguém responde?"),
+  d("novela", "Vai ter fofoca boa no grupo até domingo?", "domingo"),
+  d("almoco", "Alguém vai mandar foto do almoço hoje?", "hoje"),
+];
+
 export const fillTemplate = (text: string, name: string) => text.replaceAll("[Nome]", name);
 
 const SIDE: Record<Side, string> = { vai: "Vai", nao: "Não vai" };
@@ -88,9 +144,12 @@ const QUIET = ["Pregão calmo. Calmo demais.", "Investidor pede água e perde a 
 
 const pickBy = <T,>(list: readonly T[], n: number) => list[n % list.length]!;
 
+/** A frase vai entre aspas: as aspas de dentro viram simples. */
+const inner = (text: string) => text.replaceAll("“", "‘").replaceAll("”", "’");
+
 /** Manchete de um acontecimento. Sai igual em todas as telas, porque depende só do número dele. */
-export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | null): string {
-  const about = p?.text ?? "";
+export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | null, slow = false): string {
+  const about = inner(p?.text ?? "");
   switch (e.kind) {
     case "novo":
       return pickBy([`Novo papel na praça: “${about}”`, `Abre o pregão: “${about}”`, `O mercado quer saber: “${about}”`], e.n);
@@ -112,7 +171,7 @@ export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | n
     case "apuracao":
       return `Acabou o prazo. E aí, turma: “${about}”`;
     case "votacao":
-      return "Confusão no pregão! A turma tem 30 segundos para decidir.";
+      return `Confusão no pregão! A turma tem ${slow ? "um dia" : "30 segundos"} para decidir.`;
     case "resultado":
       return `Fechou em ${SIDE[e.side!]}! “${about}”`;
     case "anulado":
@@ -133,7 +192,7 @@ export function headline(e: BolsaEvent, p: HeadlineInfo | null, name: string | n
  * grande momento e fica guardada para depois, no telão e nos celulares.
  */
 export function liveHeadline(e: BolsaEvent, p: HeadlineInfo | null, name: string | null, playing: boolean): string {
-  if (e.kind === "resultado" && playing) return `Saiu resultado: “${p?.text ?? ""}” A gangorra cai depois do jogo.`;
+  if (e.kind === "resultado" && playing) return `Saiu resultado: “${inner(p?.text ?? "")}” A gangorra cai depois do jogo.`;
   return headline(e, p, name);
 }
 
@@ -141,5 +200,5 @@ export function liveHeadline(e: BolsaEvent, p: HeadlineInfo | null, name: string
 export function filler(p: HeadlineInfo | null, n: number): string {
   if (!p) return pickBy(QUIET, n);
   if (p.who && n % 2 === 0) return fillTemplate(pickBy(ABOUT, n / 2), p.who);
-  return `“${p.text}”: ${Math.round(chanceOf(p.d))}% acham que vai.`;
+  return `“${inner(p.text)}”: ${Math.round(chanceOf(p.d))}% acham que vai.`;
 }

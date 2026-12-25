@@ -16,11 +16,12 @@ export function isNoise(message: string, stack = "") {
   );
 }
 
-/** Tira o que pode identificar alguém: código de sala, parâmetros, e-mails, senhas de banco e textos digitados. */
+/** Tira o que pode identificar alguém: código de sala, convite de turma, parâmetros, e-mails, senhas de banco e textos digitados. */
 export function scrub(text: string, max: number, side: "aparelho" | "servidor" = "aparelho") {
   let t = text
     .replace(/\b(postgres(ql)?|https?):\/\/[^\s/]*@[^\s)]*/gi, "[endereço]")
     .replace(/\/(sala|tv|rooms)\/[a-z0-9]{4}(?![a-z0-9])/gi, "/$1/[código]")
+    .replace(/\/convite\/[^\s/?#:)"']+/gi, "/convite/[código]")
     .replace(/\?[^\s:)"']*/g, "")
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-mail]")
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[chave]");

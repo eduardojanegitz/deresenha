@@ -3,12 +3,13 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { flat, mentions, podiumRows } from "@/app/sala/[code]/BolsaExtras";
-import { ridersOf } from "@/app/sala/[code]/Bolsa";
+import { whoInRoom } from "@/app/sala/[code]/Bolsa";
 import { useMissionNews } from "@/app/sala/[code]/Missions";
 import { filler, liveHeadline } from "@/content/bolsa";
 import { BOLSA_START, type BolsaEvent, type PalpiteView } from "@/engine/bolsa";
 import { Gangorra } from "@/games/bolsa/Gangorra";
 import { Resolucao } from "@/games/bolsa/Resolucao";
+import { ridersOf } from "@/games/bolsa/mesa";
 import { closesText, featured, hottest, onAir, plain, resenhas } from "@/games/bolsa/util";
 import { getGame } from "@/games/registry";
 import { isTvGame, type RoomBolsaResult, type TvView } from "@/rooms/room";
@@ -82,7 +83,7 @@ export function BolsaStage({ scene, view, serverNow }: { scene: NonNullable<Bols
   if (scene.kind === "reveal")
     return (
       <div className="mx-auto w-[54em]">
-        <Resolucao key={`${scene.p.id}:${scene.p.closedAt}`} tv text={scene.p.text} result={scene.p.result!} chance={scene.p.chance ?? 50} riders={view.bolsa ? ridersOf(scene.p, view.bolsa, view) : []} net={null} />
+        <Resolucao key={`${scene.p.id}:${scene.p.closedAt}`} tv text={scene.p.text} result={scene.p.result!} chance={scene.p.chance ?? 50} riders={view.bolsa ? ridersOf(scene.p, view.bolsa, whoInRoom(view)) : []} net={null} />
       </div>
     );
   return <PregaoTv p={scene.p} view={view} serverNow={serverNow} />;
@@ -119,7 +120,7 @@ function PregaoTv({ p, view, serverNow }: { p: PalpiteView; view: TvView; server
         </h1>
         <p className="text-[1.5em] font-semibold text-[var(--fg-2)]">{status}</p>
         <div className="mt-[1.4em]" style={{ width: long ? "26em" : "28em" }}>
-          <Gangorra key={p.id} chance={p.chance ?? 50} riders={ridersOf(p, b, view)} />
+          <Gangorra key={p.id} chance={p.chance ?? 50} riders={ridersOf(p, b, whoInRoom(view))} />
         </div>
       </section>
       <aside className="grid gap-[1.8em]">

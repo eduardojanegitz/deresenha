@@ -24,7 +24,7 @@ export const joinTurmaBody = z.object(face);
 /** `confirm` falso só diz de quem é a conta: abrir o link nunca entra sozinho. */
 export const enterBody = z.union([
   z.object({ link: z.string().min(20).max(80), confirm: z.boolean() }),
-  z.object({ code: codeOf(DEVICE_CODE_LENGTH, "São 8 letras e números."), confirm: z.boolean() }),
+  z.object({ code: codeOf(DEVICE_CODE_LENGTH, "Código errado. Confira no outro aparelho."), confirm: z.boolean() }),
 ]);
 export const linkBody = z.object({ person: z.string().uuid().optional() });
 

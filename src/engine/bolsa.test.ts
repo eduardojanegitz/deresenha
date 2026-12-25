@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOLSA_ABOUT, BOLSA_GENERAL, filler, fillTemplate, headline, liveHeadline } from "@/content/bolsa";
+import { BOLSA_ABOUT, BOLSA_GENERAL, filler, fillTemplate, headline, liveHeadline, TURMA_ABOUT, TURMA_GENERAL } from "@/content/bolsa";
 import { balanceOf, createBolsa, finishBolsa, isClosed, JUDGE_MS, lockNext, NOTICE_MS, openConta, openNext, publicBalance, reduceBolsa, settleNext, syncBolsa, viewBolsa, VOTE_MS, type BolsaAction, type BolsaCtx, type BolsaState } from "./bolsa";
 import { chanceOf } from "./bolsa-preco";
 import { seeded } from "./core";
@@ -343,16 +343,16 @@ describe("extrato e fim", () => {
 });
 
 describe("conteúdo", () => {
-  const all = [...BOLSA_ABOUT, ...BOLSA_GENERAL];
+  const all = [...BOLSA_ABOUT, ...BOLSA_GENERAL, ...TURMA_ABOUT, ...TURMA_GENERAL];
   it("os modelos cabem, não se repetem e fogem dos assuntos proibidos", () => {
-    expect(all.length).toBeGreaterThanOrEqual(40);
+    expect(all.length).toBeGreaterThanOrEqual(80);
     expect(new Set(all.map((x) => x.text)).size).toBe(all.length);
     expect(new Set(all.map((x) => x.id)).size).toBe(all.length);
     for (const x of all) {
       expect(fillTemplate(x.text, "N".repeat(24)).length, x.text).toBeLessThanOrEqual(90);
       expect(x.text, x.text).not.toMatch(/R\$|pix|dinheiro|dívida|salário|gord|magr|peso|corpo|doen|remédio|médic|trai|chifre|sexo|transar|beij|pegar algu|nude/i);
     }
-    expect(BOLSA_ABOUT.every((x) => x.text.includes("[Nome]"))).toBe(true);
+    expect([...BOLSA_ABOUT, ...TURMA_ABOUT].every((x) => x.text.includes("[Nome]"))).toBe(true);
   });
 
   it("toda manchete tem texto e nenhuma fala em dinheiro ou jargão", () => {

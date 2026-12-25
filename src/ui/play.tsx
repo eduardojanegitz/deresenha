@@ -469,6 +469,7 @@ export function Sheet({ open, onClose, title, children, piece, tall = false }: {
             role="dialog"
             aria-modal="true"
             aria-labelledby={id}
+            data-tone="claro"
             className={`absolute inset-x-0 bottom-0 mx-auto grid ${tall ? "h-[92dvh] max-w-[820px] content-start" : "max-h-[92dvh] max-w-[520px]"} gap-3.5 overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-[26px] pb-[calc(20px+env(safe-area-inset-bottom))] text-[var(--color-tinta)]`}
             initial={reduce ? { opacity: 0 } : { y: "100%" }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
