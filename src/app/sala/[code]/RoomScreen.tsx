@@ -14,6 +14,7 @@ import { autoRunning, type RoomMatchView, type RoomView } from "@/rooms/room";
 import { AutoLobby, AutoNext, AutoPlaying } from "./Automatico";
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { Lobby } from "./Lobby";
+import { Treino, TreinoProvider, useTreino } from "./TiminhoTreino";
 import { CodeTiles, LeaveSheet } from "./roomParts";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
@@ -56,6 +57,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
     setErrorGame(playing);
     return () => setErrorGame(null);
   }, [playing]);
+  const treino = useTreino(view);
 
   if (fatal) return <Gone code={code} message={fatal.message} />;
   if (creds === undefined) return <Loading />;
@@ -67,19 +69,22 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   const running = view.status === "lobby" && autoRunning(view.auto);
   // Na convocação do Timinho são 60 segundos com botão preso embaixo: as reações saem da frente.
   const criando = view.status === "playing" && view.match?.game === "timinho" && (view.match.state as { phase: string }).phase === "criar";
-  const docked = criando || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
+  const docked = criando || treino.aberto || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
 
   return (
     // Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase.
     <div
-      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
+      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
       // Com o botão principal preso embaixo, reações e missão sobem para não ficar em cima dele.
       style={docked ? ({ "--dock": "80px" } as React.CSSProperties) : undefined}
     >
       {needsTap && <SoundTapBanner />}
       <ConnectionBanner conn={conn} />
+      <TreinoProvider value={treino.abrir}>
       {view.status === "ended" && view.auto?.stage === "result" && <AutoNext view={view} room={room} />}
-      {view.status === "lobby" && autoRunning(view.auto) ? (
+      {treino.aberto ? (
+        <Treino baralho={treino.baralho} sair={treino.fechar} />
+      ) : view.status === "lobby" && autoRunning(view.auto) ? (
         <AutoRoom view={view} room={room} />
       ) : view.status === "lobby" || !view.match ? (
         <Lobby view={view} room={room} />
@@ -100,11 +105,12 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       ) : (
         <InfiltradoRoom view={view} room={room} />
       )}
+      </TreinoProvider>
       {view.status === "ended" && <PenaltyCard view={view} room={room} />}
       {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
-      {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
+      {!embed && !treino.aberto && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
       <Missions view={view} room={room} />
-      {!criando && <Reactions view={view} room={room} />}
+      {!criando && !treino.aberto && <Reactions view={view} room={room} />}
     </div>
   );
 }

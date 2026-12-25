@@ -19,6 +19,7 @@ import { Progress, Sheet, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { Shell, Status, useCommon, type Common } from "./ExtraRooms";
 import { useDeadline, type Room } from "./RoomScreen";
+import { useAbrirTreino } from "./TiminhoTreino";
 
 /* Hora da Convocação: a turma cria as figurinhas do Timinho (motor em src/engine/timinho-convocacao.ts). */
 
@@ -516,6 +517,7 @@ function Fim({ view, room, s }: Tela) {
     tocou.current = true;
     if (s.falta.pronto) play("win");
   }, [s.falta.pronto, play]);
+  const treinar = useAbrirTreino();
   const { album, ampliada } = useBaralho({ b: s.baralho!, view, room });
   return (
     <>
@@ -525,9 +527,14 @@ function Fim({ view, room, s }: Tela) {
           <p className="text-[17px]">{resumoBaralho(s.baralho!)}</p>
           {s.falta.amigos > 0 && <p className="max-w-[34ch] text-[15px] text-balance text-[var(--fg-2)]">Só entra no baralho quem está na sala, porque só assim a pessoa pode apagar o que não gostar. Chame mais gente.</p>}
         </div>
+        {treinar && (
+          <button className="btn btn-gema" onClick={treinar}>
+            Montar meu time
+          </button>
+        )}
         {amHost ? (
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <button className="btn btn-gema" disabled={room.pending} onClick={() => room.act({ type: "rematch" })}>
+            <button className={`btn ${treinar ? "btn-ghost" : "btn-gema"}`} disabled={room.pending} onClick={() => room.act({ type: "rematch" })}>
               Convocar mais
             </button>
             <button className="btn btn-ghost" disabled={room.pending} onClick={() => room.act({ type: "back-to-lobby" })}>

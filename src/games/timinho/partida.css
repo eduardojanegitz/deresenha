@@ -1,0 +1,347 @@
+/* Timinho: a partida, o caminho dos sete jogos e o fim da campanha. */
+
+.tim-partida {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  width: 100%;
+  margin-inline: auto;
+  /* Placar, campo, narrador e botões cabem na tela, sem rolar. */
+  max-width: min(100%, max(280px, calc((100dvh - var(--sobra, 360px)) * 0.8)));
+}
+/* A câmera chega perto no gol: o campo cresce até a beirada da tela, sem criar rolagem. */
+.tim-campo {
+  position: relative;
+  z-index: 0;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overflow-x: clip;
+}
+.tim-letreiro {
+  position: relative;
+  z-index: 2;
+  padding: 10px 12px 6px;
+  border-radius: 22px;
+  background: var(--color-noite-2);
+  box-shadow: 0 5px 0 var(--color-noite-3);
+  color: #fff;
+}
+.tim-lado {
+  font: 800 clamp(15px, 4.2vw, 21px) / 1.1 var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.tim-placa {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 54px;
+  perspective: 260px;
+}
+.tim-placa-folha {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(#fff6df 50%, #f1e4c4 50%);
+  box-shadow: 0 4px 0 #b9a578;
+  color: var(--color-tinta);
+  font-size: 36px;
+  line-height: 1;
+  transform-origin: 50% 0;
+  backface-visibility: hidden;
+}
+.tim-placa-argolas {
+  position: absolute;
+  z-index: 3;
+  inset: -5px 9px auto;
+  height: 11px;
+  border: solid #aebcb4;
+  border-width: 0 4px;
+  border-radius: 3px;
+}
+.tim-narrador {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 106px;
+  padding: 10px 14px 10px 12px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 5px 0 var(--color-linha);
+  color: var(--color-tinta);
+  font: 600 clamp(16px, 4.3vw, 19px) / 1.26 var(--font-ui);
+}
+.tim-narrador[data-forte] {
+  background: var(--color-gema);
+  box-shadow: 0 5px 0 var(--color-gema-d);
+  font-weight: 700;
+}
+.tim-narrador[data-forte] .tim-radio {
+  animation: tim-radio 0.22s linear 5;
+}
+@keyframes tim-radio {
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+.tim-botoes {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+}
+.tim-gol {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 9%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.tim-gol .fig-nome {
+  font-size: clamp(72px, 24vw, 128px);
+  color: var(--color-gema);
+}
+.tim-balao {
+  transform-origin: 50% 100%;
+  animation: tim-balao 0.38s var(--ease-spring) both;
+}
+@keyframes tim-balao {
+  from {
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tim-balao,
+  .tim-narrador[data-forte] .tim-radio {
+    animation: none;
+  }
+}
+@media (min-width: 1024px) {
+  /* No computador, o campo fica à esquerda, grande, e o resto ao lado. */
+  .tim-partida {
+    --sobra: 165px;
+    max-width: 1180px;
+    grid-template-columns: minmax(0, calc((100dvh - var(--sobra)) * 0.8)) minmax(320px, 1fr);
+    grid-template-rows: 1fr auto auto auto 1fr;
+    justify-content: center;
+    gap: 16px 40px;
+  }
+  .tim-campo {
+    grid-row: 1 / -1;
+    align-self: center;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+  .tim-letreiro {
+    grid-area: 2 / 2;
+    padding: 18px 20px 12px;
+  }
+  .tim-narrador {
+    grid-area: 3 / 2;
+    min-height: 150px;
+    grid-template-columns: 60px minmax(0, 1fr);
+    padding-inline: 20px;
+    font-size: 21px;
+  }
+  .tim-botoes {
+    grid-area: 4 / 2;
+  }
+  .tim-placa {
+    width: 62px;
+    height: 72px;
+  }
+  .tim-placa-folha {
+    font-size: 48px;
+  }
+}
+
+/* ---------- o caminho dos sete jogos ---------- */
+.tim-passo {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.tim-passo-placa {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--color-noite-2);
+  color: #fff;
+  font-size: clamp(15px, 4.2vw, 20px);
+}
+.tim-passo[data-estado="agora"] .tim-passo-placa {
+  background: var(--color-gema);
+  box-shadow: 0 4px 0 var(--color-gema-d);
+  color: var(--color-tinta);
+}
+.tim-passo[data-estado="venceu"] .tim-passo-placa {
+  background: var(--color-menta);
+  box-shadow: 0 4px 0 var(--color-menta-d);
+  color: var(--color-tinta);
+}
+.tim-passo[data-estado="empatou"] .tim-passo-placa {
+  background: #fff;
+  box-shadow: 0 4px 0 #b9c6bd;
+  color: var(--color-tinta);
+}
+.tim-passo[data-estado="perdeu"] .tim-passo-placa {
+  background: var(--color-chiclete);
+  box-shadow: 0 4px 0 var(--color-chiclete-d);
+  color: var(--color-tinta);
+}
+.tim-passo-nome {
+  font: 600 clamp(11px, 3vw, 14px) / 1.2 var(--font-ui);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.tim-passo[data-estado="agora"] .tim-passo-nome {
+  color: var(--fg);
+  font-weight: 800;
+}
+.tim-rival {
+  display: grid;
+  gap: 14px;
+  padding: 22px 18px 20px;
+  border-radius: 32px;
+  background: radial-gradient(90% 70% at 50% 28%, color-mix(in srgb, var(--cor) 38%, var(--color-noite-2)), var(--color-noite-2));
+  box-shadow: 0 7px 0 var(--color-noite-3);
+}
+.tim-provoca {
+  position: relative;
+  margin-top: 6px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--color-tinta);
+  font: 700 clamp(18px, 4.9vw, 22px) / 1.24 var(--font-ui);
+  text-align: center;
+  text-wrap: balance;
+  transform-origin: 72% 0;
+}
+.tim-provoca cite {
+  display: block;
+  margin-top: 6px;
+  font: 600 14px/1.2 var(--font-ui);
+  color: var(--color-tinta-2);
+}
+@media (min-width: 1024px) {
+  .tim-rival {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 30px 34px;
+    column-gap: 30px;
+  }
+  .tim-rival > :first-child {
+    grid-row: 1 / 3;
+  }
+  .tim-rival > h2 {
+    align-self: end;
+  }
+  .tim-rival > blockquote {
+    align-self: start;
+  }
+}
+
+/* ---------- fim ---------- */
+.tim-fim {
+  display: grid;
+  gap: 22px;
+  max-width: 560px;
+  margin-inline: auto;
+}
+.tim-fim-campo {
+  width: min(100%, calc(52dvh * 0.8));
+  margin-inline: auto;
+}
+/* Na derrota a câmera chega perto: a janela fica do tamanho do campo e corta o resto. */
+.tim-fim-campo[data-final="derrota"] {
+  overflow: clip;
+  border-radius: 28px;
+}
+.tim-holofote {
+  position: absolute;
+  z-index: 5;
+  inset: -6%;
+  border-radius: 40px;
+  background: radial-gradient(circle at 50% 50%, transparent 13%, rgba(4, 20, 15, 0.72) 34%);
+  opacity: 0;
+  transition: opacity 1.4s;
+  pointer-events: none;
+}
+.tim-holofote[data-aceso] {
+  opacity: 1;
+}
+.tim-caneca {
+  filter: drop-shadow(0 0 10px rgba(255, 214, 90, 0.65));
+}
+.tim-papel {
+  position: absolute;
+  top: -24px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: tim-papel linear;
+}
+@keyframes tim-papel {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0) rotateX(0);
+  }
+  50% {
+    transform: translate3d(34px, 52vh, 0) rotate(260deg) rotateX(400deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-12px, 108vh, 0) rotate(560deg) rotateX(900deg);
+  }
+}
+.tim-capa {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px;
+  border-radius: 28px;
+  background: var(--card);
+}
+.tim-capa-foto {
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  background: #fff6df;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  rotate: -1.5deg;
+}
+.tim-capa-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 1024px) {
+  .tim-fim {
+    max-width: 1180px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .tim-fim-campo {
+    position: sticky;
+    top: 90px;
+    width: min(100%, calc((100dvh - 130px) * 0.8));
+  }
+}

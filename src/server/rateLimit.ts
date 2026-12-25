@@ -19,6 +19,8 @@ export const LIMITS = {
   /** Contagem de uso e erros: sem credencial, com folga para a turma toda no mesmo Wi-Fi. */
   usage: { max: 120, windowMs: 60_000 },
   error: { max: 40, windowMs: 60_000 },
+  /** Campanha do Timinho: uma chamada por time montado. */
+  timinho: { max: 60, windowMs: 60_000 },
 } as const;
 
 export function clientIp(req: Request) {

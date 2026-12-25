@@ -3,7 +3,7 @@
 import { motion, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { useEffect } from "react";
 import { PIECES, type Mood } from "@/brand/Piece";
-import { PODERES, TIMINHO } from "@/content/timinho";
+import { PODERES, TIMINHO, limpaFrase } from "@/content/timinho";
 import { seeded } from "@/engine/core";
 import { AVISO_VETO, type CartaVista } from "@/engine/timinho";
 import type { Raridade } from "@/engine/timinho-baralho";
@@ -110,8 +110,6 @@ const SIGLAS = [
   ["folego", "Fôlego"],
 ] as const;
 
-/** O "que" e o ponto já vêm da carta: tira os de quem escreveu a frase inteira. */
-const limpa = (frase: string) => frase.trim().replace(/^(?:…|\.{3})?\s*que\s+/i, "").replace(/\.+$/, "");
 
 /** `mini`: cartas pequenas, lado a lado. A frase só aparece nelas quando não há números. */
 export function Frente({ carta, mini = false }: { carta: CartaVista; mini?: boolean }) {
@@ -140,7 +138,7 @@ export function Frente({ carta, mini = false }: { carta: CartaVista; mini?: bool
           <div className="fig-texto">
             <FitText text={carta.nome} min={mini ? 11 : 18} max={mini ? 25 : 58} minHeight={mini ? "17cqw" : "20cqw"} className="fig-nome" />
             <span className="fig-apelido">{carta.apelido}</span>
-            {comFrase && <span className="fig-frase">…que {limpa(carta.frase)}.</span>}
+            {comFrase && <span className="fig-frase">…que {limpaFrase(carta.frase)}.</span>}
           </div>
         )}
         {carta.atributos && (

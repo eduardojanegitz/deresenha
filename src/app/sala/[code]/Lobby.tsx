@@ -19,6 +19,8 @@ import { NightCard } from "./RoomExtras";
 import type { Room } from "./RoomScreen";
 import { CodeTiles, GAME_NAME, GAME_PIECE, LeaveSheet, SwitchRow } from "./roomParts";
 import { FigurinhasSheet, resumoBaralho } from "./TiminhoRoom";
+import { useAbrirTreino } from "./TiminhoTreino";
+import { TIMINHO } from "@/content/timinho";
 
 /**
  * Lobby da sala. De cima para baixo, na ordem em que a turma precisa: a mesa (código e quem
@@ -345,6 +347,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
   const [sheet, setSheet] = useState<"tv" | "missoes" | "visual" | "figurinhas" | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  const treinar = useAbrirTreino();
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
   const running = !!view.missions;
@@ -356,6 +359,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
   return (
     <section className="card rounded-[24px] px-4 py-1.5" aria-label="Mais para a noite">
       <ul className="divide-y-2 divide-[var(--line)]">
+        {treinar && <Row piece="capsula" title={`Jogar o ${TIMINHO.name}`} hint="Monte um time com a turma e encare sete jogos" onClick={treinar} />}
         {view.baralho && <Row piece="bolota" title="Figurinhas da turma" hint={resumoBaralho(view.baralho)} onClick={() => setSheet("figurinhas")} />}
         <Row piece="estrela" title="Telão na TV" hint="Código, placar e pódio em tela grande" onClick={() => setSheet("tv")} />
         {amHost && !running && !view.missionsResult && <Row piece="pino" mood="sus" title="Missões secretas" hint="Um jogo escondido, a noite toda" onClick={() => setSheet("missoes")} />}

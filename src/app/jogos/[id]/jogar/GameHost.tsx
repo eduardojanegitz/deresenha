@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import type { GameId } from "@/content/types";
 import { BingoGame, GradeGame } from "@/games/bola/BolaGames";
@@ -14,6 +15,9 @@ import { QuemGame } from "@/games/quem/QuemGame";
 import { RankingGame } from "@/games/ranking/RankingGame";
 import { countUse } from "@/usage/client";
 
+// O maior dos jogos: só baixa quem abre.
+const Timinho = dynamic(() => import("@/games/timinho/Mesa").then((m) => m.Mesa));
+
 /** Mapa de jogos jogáveis. Um jogo novo entra aqui e no registro. */
 const SCREENS: Partial<Record<GameId, React.ComponentType>> = {
   nota: NotaGame,
@@ -27,6 +31,7 @@ const SCREENS: Partial<Record<GameId, React.ComponentType>> = {
   "bingo-bola": BingoGame,
   "grade-bola": GradeGame,
   guitarra: GuitarraGame,
+  timinho: Timinho,
 };
 
 export function GameHost({ id }: { id: GameId }) {

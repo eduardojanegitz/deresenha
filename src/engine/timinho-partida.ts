@@ -168,7 +168,8 @@ function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean
         // Só passa a valer no pedaço seguinte ao do cartão.
         expulso[i] = u.quando + 1;
         vermelhos.add(i);
-        lances.push({ min: minuto(u.quando), tipo: "expulso", quem: i });
+        // O cartão sai no último minuto do pedaço: até ali a pessoa ainda joga, e pode até fazer gol.
+        lances.push({ min: (u.quando + 1) * 15, tipo: "expulso", quem: i });
       };
       if (tem(i, "area")) {
         if (u.poder < AJUSTE.areaPenalti) {
@@ -234,7 +235,7 @@ function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean
     }
   }
 
-  lances.sort((a, b) => a.min - b.min);
+  lances.sort((a, b) => a.min - b.min || Number(a.tipo === "expulso") - Number(b.tipo === "expulso"));
   const mataMata = fase !== "grupo";
   const batedores = [ATAQUE, MEIO2, MEIO1, ZAGA, GOL].filter((i) => !vermelhos.has(i));
   const penaltis = mataMata && nos === eles ? baterPenaltis(seeded(semente(seed, "penaltis", g)), batedores) : null;

@@ -53,3 +53,6 @@ export const ADVERSARIOS: readonly Adversario[] = [
   { id: "veteranos", name: "Veteranos do Society", forca: 70, uniforme: { cor: "#1d2b33", detalhe: "#ffffff", estampa: "faixa" }, capitao: { piece: "tijolo", name: "Professor Ademir" }, provocacao: "A gente não corre. A bola é que corre atrás da gente." },
   { id: "condominio-a", name: "Turma do Condomínio A", forca: 75, uniforme: { cor: "#ffc23d", detalhe: "#1d2b33", estampa: "xadrez" }, capitao: { piece: "estrela", name: "Síndica Marlene" }, provocacao: "A quadra é nossa, a bola é nossa e a ata já diz que ganhamos." },
 ];
+
+/** O "que" e o ponto já vêm do jogo: tira os de quem escreveu a frase inteira. */
+export const limpaFrase = (frase: string) => frase.trim().replace(/^(?:…|\.{3})?\s*que\s+/i, "").replace(/\.+$/, "");

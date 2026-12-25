@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 415 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 434 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -61,7 +61,12 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   (`roomCap`). Sala tem nome opcional (`rename`) e revanche com a mesma turma (`rematch`).
 - Timinho (`timinho`, em construção por partes): figurinhas dos amigos viram time de futebol de botão. Nome, poderes e adversários em
   `src/content/timinho.ts`; baralho, campanha e partidas em `src/engine/timinho*.ts` (equilíbrio: `npm run simular-timinho`); visual em
-  `src/games/timinho/` (mesa de teste em `/timinho`). Na sala, por enquanto, só a **Hora da Convocação** (`timinho-convocacao.ts`,
+  `src/games/timinho/` (`/timinho` é atalho para o jogo sozinho, com turma inventada: `Mesa.tsx`). **Campanha** (`Campanha.tsx`): montar
+  (`Montagem.tsx`) roda no aparelho; os sete jogos são sorteados e simulados no servidor (`/api/timinho/jogar`, só recebe números e poder,
+  sem nome nem frase, e não guarda nada). Narração (`timinho-narracao.ts`, frases em `src/content/`) e física das peças (`fisica.ts`,
+  `encenar.ts`, `usePartida.ts`) nascem da semente; o desenho anda por `ref`, sem React a cada quadro. Imagem do jornal em `imagem.ts`.
+  Na sala, `TiminhoTreino.tsx` abre a campanha com o baralho da turma (lobby e fim da convocação); figurinha apagada some também do time,
+  da narração e do jornal, com o mesmo resultado. **Hora da Convocação** (`timinho-convocacao.ts`,
   `TiminhoRoom.tsx`, `TiminhoTv.tsx`): cada um cria a figurinha de outra pessoa em 60 s, a turma dá nota. Quem criou não fica guardado em
   lugar nenhum. O baralho fica em `state.baralho` no lobby e só dentro da partida enquanto ela roda: **nunca** ter duas cópias, porque a
   pessoa retratada pode apagar a figurinha a qualquer hora (ação de sala `baralho`) e o texto precisa sumir de verdade.
