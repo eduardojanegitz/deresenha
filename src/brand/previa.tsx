@@ -153,6 +153,29 @@ export const previaDaSala = (code: string) =>
     </div>,
   );
 
+/** O convite de uma turma. Não diz o nome dela: a prévia aparece para quem só recebeu o link. */
+export const previaDaTurma = () =>
+  desenha(
+    <div style={{ ...base, background: cor("noite"), paddingTop: 40 }}>
+      <Letreiro largura={330} />
+      <div style={{ marginTop: 12, fontSize: 66, fontWeight: 900, color: CREME }}>Te chamaram pra turma!</div>
+      <Peca kind="pino" mood="sus" size={210} style={{ position: "absolute", bottom: 8, left: 495 }} />
+      <div style={{ position: "absolute", left: 220, bottom: 196, width: 760, height: 210, display: "flex", flexDirection: "column", justifyContent: "flex-end", transform: "rotate(-6deg)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "0 24px", marginBottom: -13 }}>
+          <div style={{ display: "flex" }}>
+            <Peca kind="bolota" size={134} />
+            <Peca kind="estrela" size={134} />
+          </div>
+          <Peca kind="tijolo" mood="wow" size={134} />
+        </div>
+        <div style={{ display: "flex", height: 34, borderRadius: 14, overflow: "hidden" }}>
+          <div style={{ width: 380, background: cor("gema") }} />
+          <div style={{ width: 380, background: cor("ceu") }} />
+        </div>
+      </div>
+    </div>,
+  );
+
 /** O link de um jogo. */
 export const previaDoJogo = (g: { name: string; tagline: string; piece: PieceKind; tint: string }) =>
   desenha(

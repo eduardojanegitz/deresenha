@@ -4,9 +4,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Piece } from "@/brand/Piece";
-import type { BolsaEventKind, PalpiteView } from "@/engine/bolsa";
+import type { BolsaEventKind } from "@/engine/bolsa";
 import { Coin } from "@/games/bolsa/Moedas";
-import { hottest, plain, SIDE_UI } from "@/games/bolsa/util";
+import type { BolsaPick } from "@/games/bolsa/Pregao";
+import { hottest, plain } from "@/games/bolsa/util";
 import type { RoomView } from "@/rooms/room";
 import type { Room } from "./RoomScreen";
 
@@ -16,8 +17,6 @@ import type { Room } from "./RoomScreen";
  */
 type Bolsa = NonNullable<RoomView["bolsa"]>;
 
-/** Qual palpite mostrar ao abrir: um deles, o grupo da próxima partida ou o mais quente. */
-export type BolsaPick = number | "next" | null;
 export interface BolsaDoor {
   open: (pick?: BolsaPick) => void;
   /** Resultados que esta pessoa ainda não viu. */
@@ -57,47 +56,6 @@ export function NextBet({ view, room, className = "btn btn-ghost" }: { view: Roo
         </span>
       </span>
     </button>
-  );
-}
-
-/** Um palpite por pessoa: em vez de um papel para cada, uma fileira com as peças da turma. */
-export function Contenders({ group, current, b, view, onPick }: { group: PalpiteView[]; current: number; b: Bolsa; view: RoomView; onPick: (id: number) => void }) {
-  return (
-    <div className="-mx-4 flex shrink-0 overflow-x-auto px-4 py-1 [scrollbar-width:none]" role="group" aria-label="Quem ganha?">
-      <div className="mx-auto flex gap-1.5">
-        {group.map((p) => {
-          const who = view.players.find((x) => x.id === b.people[p.target?.conta ?? ""]);
-          const name = p.aboutMe ? "Você" : (p.target?.name ?? "?");
-          const on = p.id === current;
-          return (
-            <button key={p.id} aria-pressed={on} aria-label={`${name}${p.chance === null ? "" : `, ${Math.round(p.chance)}%`}${p.mine ? `, você apostou no ${SIDE_UI[p.mine.side].label}` : ""}`} onClick={() => onPick(p.id)} className={`relative grid w-[66px] shrink-0 justify-items-center gap-0.5 rounded-2xl px-1 pt-2.5 pb-1.5 ${on ? "bg-white text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}>
-              <Piece kind={who?.piece ?? "bolota"} size={30} mood={on ? "happy" : "neutral"} />
-              <span className="w-full truncate text-center text-[13px] leading-tight font-semibold">{name}</span>
-              <span className="num text-[15px] leading-none">{p.chance === null ? "?" : `${Math.round(p.chance)}%`}</span>
-              {p.mine && <Coin className="absolute top-1 right-1 size-4" />}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** Depois da gangorra: o que esta pessoa ganhou ou perdeu em cada um. */
-export function GroupNets({ group, me }: { group: PalpiteView[]; me: string | null }) {
-  const mine = group.filter((p) => me !== null && me in p.nets);
-  if (mine.length < 2) return null;
-  return (
-    <ul className="flex flex-wrap justify-center gap-1.5" aria-label="Suas apostas nesta partida">
-      {mine.map((p) => {
-        const v = p.nets[me!]!;
-        return (
-          <li key={p.id} className="rounded-full bg-[var(--card)] px-3 py-1.5 text-[15px]">
-            {p.target?.name} <b className="num">{v > 0 ? `+${plain(v)}` : v < 0 ? `−${plain(-v)}` : "0"}</b>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

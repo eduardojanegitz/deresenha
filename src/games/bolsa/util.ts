@@ -24,11 +24,28 @@ export const countLive = (list: readonly PalpiteView[]) => new Set(list.filter(o
 export const resenhas = (n: number) => `${n.toLocaleString("pt-BR")} ${Math.abs(n) === 1 ? "resenha" : "resenhas"}`;
 export const plain = (n: number) => n.toLocaleString("pt-BR");
 
-/** "fecha em 40 s", "fecha em 12 min", "fecha às 23:59". */
+const clockText = (at: number) => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dayOf = (at: number) => new Date(at).setHours(12, 0, 0, 0);
+/** "às 23:59", "amanhã às 23:59", "domingo às 23:59", "3 de janeiro às 23:59". No relógio de quem lê. */
+export function whenText(at: number, now: number): string {
+  const days = Math.round((dayOf(at) - dayOf(now)) / 86_400_000);
+  const day = days <= 0 ? "" : days === 1 ? "amanhã " : days < 7 ? `${new Date(at).toLocaleDateString("pt-BR", { weekday: "long" }).replace("-feira", "")} ` : `${new Date(at).toLocaleDateString("pt-BR", { day: "numeric", month: "long" })} `;
+  return `${day}às ${clockText(at)}`;
+}
+
+/** Quanto falta, sem passar vergonha: "40 s", "12 min", "5 h". */
+export function leftText(ms: number): string {
+  if (ms < 90_000) return `${Math.max(0, Math.ceil(ms / 1000))} s`;
+  if (ms < 89.5 * 60_000) return `${Math.round(ms / 60_000)} min`;
+  return `${Math.round(ms / 3_600_000)} h`;
+}
+export const missingText = (ms: number) => `Faltam ${leftText(ms)}`;
+
+/** "fecha em 40 s", "fecha em 12 min", "fecha às 23:59", "fecha amanhã às 23:59". */
 export function closesText(closesAt: number, now: number): string {
   const left = closesAt - now;
   if (left <= 0) return "fechando…";
   if (left < 90_000) return `fecha em ${Math.ceil(left / 1000)} s`;
   if (left < 59.5 * 60_000) return `fecha em ${Math.round(left / 60_000)} min`;
-  return `fecha às ${new Date(closesAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  return `fecha ${whenText(closesAt, now)}`;
 }

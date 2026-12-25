@@ -45,7 +45,9 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-:root {
+/* "claro": a folha branca continua clara mesmo aberta por cima de uma tela no tom escuro. */
+:root,
+[data-tone="claro"] {
   --bg: var(--color-giz);
   --fg: var(--color-tinta);
   --fg-2: var(--color-tinta-2);
@@ -179,6 +181,16 @@
     --c: var(--color-noite-off);
     --cd: var(--color-noite-3);
     --t: var(--color-noite-off-t);
+  }
+  [data-tone="claro"] .btn-ghost {
+    --c: #fff;
+    --cd: var(--color-linha);
+    --t: var(--color-tinta);
+  }
+  [data-tone="claro"] .btn:disabled {
+    --c: var(--color-sup-2);
+    --cd: #c9d5c9;
+    --t: #7d8f86;
   }
 
   .chip {
