@@ -31,12 +31,15 @@ export function TopBar() {
       <Link href="/" className="flex items-center rounded-xl p-1" aria-label="DeResenha, início">
         <Monogram className="h-[34px] w-auto" />
       </Link>
-      <nav className="ml-auto flex items-center gap-0.5" aria-label="Principal">
+      {/* Na sala com a Bolsa aberta, o botão dela entra aqui (ver BolsaNoJogo.tsx). */}
+      <span id="bolsa-topo" className="ml-auto flex" />
+      <nav className="flex items-center gap-0.5" aria-label="Principal">
         {nav.map((n) => {
           const active = path.startsWith(n.href);
           return (
             <Link
               key={n.href}
+              data-nav={n.href.slice(1)}
               href={n.href}
               aria-current={active ? "page" : undefined}
               className={`rounded-xl px-3 py-2.5 text-[15px] font-semibold hover:bg-black/5 ${active ? "text-[var(--fg)]" : "text-[var(--fg-2)]"}`}

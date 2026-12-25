@@ -52,6 +52,31 @@ describe("momentos da noite", () => {
     expect(filmMoments(s)).toMatchObject([{ kind: "quote", who: { name: "Beto" }, text: "resposta de b", votes: 2 }]);
   });
 
+  it("Stop: a resposta mais aplaudida da letra; sem aplauso, nada", () => {
+    let s = start("stop");
+    const later = 20_000;
+    const L = (s.match!.state as unknown as { letter: string }).letter;
+    for (const id of IDS) s = game(s, id, { type: "write", answers: [`${L} de ${id}`] }, later);
+    s = game(s, "a", { type: "close" }, later);
+    const quiet = game(s, "a", { type: "next" }, later);
+    expect(filmMoments(quiet)).toEqual([]);
+    s = game(s, "a", { type: "like", targetId: "b", field: 0 }, later);
+    s = game(s, "c", { type: "like", targetId: "b", field: 0 }, later);
+    s = game(s, "a", { type: "next" }, later);
+    expect(filmMoments(s)).toMatchObject([{ kind: "answer", who: { name: "Beto" }, tag: `Stop com ${L}`, text: `${L} de b`, foot: "2 aplausos" }]);
+  });
+
+  it("Dicionário maluco: a invenção que mais enganou, nunca o significado de verdade", () => {
+    let s = start("dicionario");
+    for (const id of IDS) s = game(s, id, { type: "write", text: `invento de ${id}` });
+    const options = (s.match!.state as unknown as { options: { id: string; author: string | null }[] }).options;
+    const of = (id: string | null) => options.find((o) => o.author === id)!.id;
+    s = game(s, "a", { type: "vote", optionId: of("c") });
+    s = game(s, "b", { type: "vote", optionId: of("c") });
+    s = game(s, "c", { type: "vote", optionId: of(null) });
+    expect(filmMoments(s)).toMatchObject([{ kind: "answer", who: { name: "Caio" }, text: "invento de c", foot: "enganou 2 pessoas" }]);
+  });
+
   it("Telefone sem fio: a frase do começo, a do fim e o desenho", () => {
     let s = start("telefone");
     for (const id of IDS) s = game(s, id, { type: "submit", text: `frase de ${id}` });

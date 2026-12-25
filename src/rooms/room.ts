@@ -34,6 +34,7 @@ import {
   type QuemSalaView,
 } from "@/engine/quem-sala";
 import { createMissions, finishMissions, reduceMissions, syncMissions, viewMissions, type MissionAction, type MissionsResult, type MissionsState, type MissionsView } from "@/engine/missoes";
+import { BOLSA_MIN, BOLSA_START, createBolsa, finishBolsa, lockNext, nextIsOpen, openConta, openNext, reduceBolsa, settleNext, syncBolsa, viewBolsa, type BolsaAction, type BolsaCtx, type BolsaResult, type BolsaState, type BolsaView } from "@/engine/bolsa";
 import { PENALTIES } from "@/content/sala";
 import { AUTO_CATALOG, INTRO_MS, PENALTY_MS, pickGame, planNight, refit, RESULT_MS, roundsPatch, STALE_MS, themesForMood, type AutoAction, type AutoNight, type AutoStep } from "./auto";
 import { addMoments, missionMoments, momentsBetween, type FilmMoment } from "@/film/moments";
@@ -101,6 +102,10 @@ export interface RoomState {
   missions?: MissionsState | null;
   /** Resultado das últimas missões, até começarem outras. */
   missionsResult?: MissionsResult | null;
+  /** Bolsa da Resenha: também corre por baixo de qualquer jogo, até fecharem o pregão. */
+  bolsa?: RoomBolsa | null;
+  /** Pódio da última Bolsa, até abrirem outra. */
+  bolsaResult?: RoomBolsaResult | null;
   /** Noite no automático: a sequência de jogos e em que ponto dela a sala está. */
   auto?: AutoNight | null;
   /** Figurinhas do Timinho criadas nesta sala. Durante a convocação elas ficam só na partida: uma cópia escaparia do veto. */
@@ -108,6 +113,18 @@ export interface RoomState {
   /** Nome que quem comanda deu à sala (opcional). */
   name?: string;
 }
+
+/** A Bolsa fala de contas; a sala guarda qual participante é qual conta. */
+export interface RoomBolsa {
+  state: BolsaState;
+  seats: Record<string, string>;
+}
+export interface RoomBolsaResult extends BolsaResult {
+  /** Participante de cada conta (nulo: saiu da sala). */
+  people: Record<string, string | null>;
+}
+/** No palpite, o alvo chega como participante da sala ou como o nome de quem ainda não veio. */
+export type BolsaRoomAction = { type: "start" } | { type: "stop" } | { type: "tick" } | { type: "next" } | (Exclude<BolsaAction, { type: "create" }>) | { type: "create"; text: string; closesAt: number; target: { playerId?: string; name?: string } | null };
 
 export interface RoomCustomSet {
   game: CustomGame;
@@ -219,6 +236,7 @@ export type RoomAction =
   | { type: "rematch" }
   | { type: "rename"; name: string }
   | { type: "missions"; action: MissionAction }
+  | { type: "bolsa"; action: BolsaRoomAction }
   | { type: "auto"; action: AutoAction }
   /** Figurinhas do Timinho: a pessoa retratada apaga a dela a qualquer hora; quem comanda pode recomeçar o baralho. */
   | { type: "baralho"; op: "apagar"; id: string }
@@ -299,7 +317,7 @@ export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece:
   assertRule(activePlayers(s).length < cap, "full", `A sala está cheia (máximo de ${cap}).`);
   const same = activePlayers(s).find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
   assertRule(!same, "nickname-taken", `Já tem alguém chamado ${same?.nickname} na sala. Escolha outro apelido.`);
-  return withMissions({ ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] }, rng);
+  return withSeats(withMissions({ ...s, players: [...s.players, { id: p.id, nickname: nick, piece: p.piece, accessory: p.accessory ?? null, joinedAt: now, ready: false, left: false }] }, rng), now);
 }
 
 /** Quem entrou ganha missão; quem foi removido perde a dele. */
@@ -307,6 +325,26 @@ function withMissions(s: RoomState, rng: Rng): RoomState {
   if (!s.missions) return s;
   const missions = syncMissions(s.missions, activePlayers(s).map((p) => p.id), s.players.map((p) => p.id), rng);
   return missions === s.missions ? s : { ...s, missions };
+}
+
+/**
+ * Dá conta na Bolsa a quem ainda não tem. Quem saiu e entrou de novo com o mesmo apelido volta
+ * para a conta antiga: sair da sala não apaga dívida nem devolve o saldo do começo.
+ */
+function withSeats(s: RoomState, now: number): RoomState {
+  if (!s.bolsa) return s;
+  let { state, seats } = s.bolsa;
+  const waiting = nextIsOpen(state);
+  for (const p of activePlayers(s)) {
+    if (seats[p.id]) continue;
+    const taken = new Set(s.players.map((x) => seats[x.id]));
+    const old = Object.keys(state.contas).find((c) => !taken.has(c) && state.contas[c]!.name.toLowerCase() === p.nickname.toLowerCase());
+    seats = { ...seats, [p.id]: old ?? p.id };
+    state = openConta(state, old ?? p.id, p.nickname, now);
+    // Chegou antes de a próxima começar: também pode ser quem ganha.
+    if (waiting) state = openNext(state, old ?? p.id, [old ?? p.id], now);
+  }
+  return seats === s.bolsa.seats ? s : { ...s, bolsa: { state, seats } };
 }
 
 const matchPlayerIds = (s: RoomState) => s.match?.state.players.map((p) => p.id) ?? [];
@@ -759,6 +797,90 @@ const missionsFilm = (s: RoomState): FilmMoment[] =>
 /** Tudo que pode entrar no Filme da noite agora, contando as missões que ainda estão valendo. */
 export const filmMoments = (s: RoomState): FilmMoment[] => addMoments(s.moments ?? [], missionsFilm(s)).sort((a, b) => a.at - b.at);
 
+/* ---------- Bolsa da Resenha ---------- */
+
+function bolsaCtx(s: RoomState, b: RoomBolsa, ctx: RoomCtx): BolsaCtx {
+  return { now: ctx.now, rng: ctx.rng, present: activePlayers(s).flatMap((p) => b.seats[p.id] ?? []), micos: PENALTIES };
+}
+
+/** Prazos vencidos valem antes de qualquer ação, mesmo que nenhum celular tenha avisado. */
+function withBolsaClock(s: RoomState, ctx: RoomCtx): RoomState {
+  if (!s.bolsa || s.status === "closed") return s;
+  const state = syncBolsa(s.bolsa.state, bolsaCtx(s, s.bolsa, ctx));
+  return state === s.bolsa.state ? s : { ...s, bolsa: { ...s.bolsa, state } };
+}
+
+/** O jogo que vem aí, se der para apostar em quem ganha: precisa ter placar. */
+function nextGame(s: RoomState): RoomGame | null {
+  const a = autoRunning(s.auto) ? s.auto : null;
+  const game = a ? (s.status === "lobby" && (a.stage === "review" || a.stage === "intro") ? a.steps[a.i]?.game : s.status === "ended" && a.stage === "result" ? a.steps[a.i + 1]?.game : undefined) : s.status === "lobby" ? s.game : undefined;
+  return game && hasScore(s, game) ? game : null;
+}
+function hasScore(s: RoomState, game: RoomGame): boolean {
+  if (game === "telefone") return false;
+  // No automático, o Jogo da Nota é sempre o modo com pontos.
+  if (game === "nota") return autoRunning(s.auto) || s.config.nota.mode === "secreta" || s.config.nota.scoreAvaliacao;
+  if (game === "voce-prefere") return s.config.prefere.scoreMajority;
+  if (game === "dj") return (s.config.extra?.dj as { mode?: string } | undefined)?.mode !== "festa";
+  return true;
+}
+
+/** "Quem ganha a próxima?" acompanha a partida: tranca no começo, resolve no placar e devolve se ela for abandonada. */
+function withNextBets(before: RoomState, s: RoomState, now: number): RoomState {
+  const b = s.bolsa;
+  if (!b || before.status === s.status) return s;
+  const contas = (ids: readonly string[]) => ids.flatMap((id) => b.seats[id] ?? []);
+  const present = contas((s.match?.state.players ?? []).map((p) => p.id).filter((id) => s.players.some((p) => p.id === id && !p.left)));
+  let state = b.state;
+  if (s.status === "playing") state = lockNext(state, hasScore(s, s.match!.game) ? present : [], now);
+  else if (before.status === "playing") state = settleNext(state, s.status === "ended" ? contas(s.night?.matches.at(-1)?.winners ?? []) : [], present, now);
+  return state === b.state ? s : { ...s, bolsa: { ...b, state } };
+}
+
+/** Participante atual de cada conta. */
+const seatOwners = (s: RoomState, b: RoomBolsa): Record<string, string | null> => {
+  const owner = Object.fromEntries(s.players.map((p) => [b.seats[p.id], p.id]));
+  return Object.fromEntries(Object.keys(b.state.contas).map((c) => [c, owner[c] ?? null]));
+};
+
+function applyBolsa(s: RoomState, actorId: string, a: Exclude<BolsaRoomAction, { type: "tick" }>, ctx: RoomCtx): RoomState {
+  if (a.type === "start") {
+    requireHost(s, actorId);
+    assertRule(!s.bolsa, "running", "A Bolsa já está aberta.");
+    assertRule(activePlayers(s).length >= BOLSA_MIN, "players", `A Bolsa precisa de pelo menos ${BOLSA_MIN} pessoas na sala.`);
+    return withSeats({ ...s, bolsa: { state: createBolsa(), seats: {} }, bolsaResult: null }, ctx.now);
+  }
+  const b = s.bolsa;
+  assertRule(b, "off", "A Bolsa está fechada.");
+  if (a.type === "stop") {
+    requireHost(s, actorId);
+    const result = finishBolsa(b.state, ctx.now);
+    const people = seatOwners(s, b);
+    // Como nas missões, o pódio vale medalha. Só para quem terminou melhor do que começou.
+    const night: RoomNight = { scores: { ...(s.night?.scores ?? {}) }, matches: s.night?.matches ?? [] };
+    const places = [...new Set(result.rows.map((r) => r.balance))].filter((v) => v > BOLSA_START);
+    for (const r of result.rows) {
+      const medal = NIGHT_MEDALS[places.indexOf(r.balance)] ?? 0;
+      const id = people[r.conta];
+      if (medal && id) night.scores[id] = (night.scores[id] ?? 0) + medal;
+    }
+    return { ...s, bolsa: null, bolsaResult: { ...result, people }, night };
+  }
+  if (a.type === "next") {
+    assertRule(nextGame(s), "next", "Agora não dá para apostar na próxima partida.");
+    const state = openNext(b.state, b.seats[actorId] ?? "", activePlayers(s).flatMap((p) => b.seats[p.id] ?? []), ctx.now);
+    return state === b.state ? s : { ...s, bolsa: { ...b, state } };
+  }
+  let action: BolsaAction;
+  if (a.type === "create") {
+    const conta = a.target?.playerId ? b.seats[a.target.playerId] : undefined;
+    assertRule(!a.target?.playerId || (conta && activePlayers(s).some((p) => p.id === a.target!.playerId)), "target", "Essa pessoa não está na sala.");
+    action = { ...a, target: conta ? { conta } : a.target?.name ? { name: a.target.name } : null };
+  } else action = a;
+  const state = reduceBolsa(b.state, b.seats[actorId] ?? "", action, bolsaCtx(s, b, ctx));
+  return state === b.state ? s : { ...s, bolsa: { ...b, state } };
+}
+
 /* ---------- noite no automático ---------- */
 
 /** Noite em andamento (a que já acabou só fica guardada para o lobby mostrar o resultado). */
@@ -921,16 +1043,22 @@ function finishMatch(s: RoomState, ctx: RoomCtx): RoomState {
   return { ...s, night, penalty };
 }
 
-export function reduceRoom(raw: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
+export function reduceRoom(before: RoomState, actorId: string, a: RoomAction, ctx: RoomCtx): RoomState {
+  const raw = withBolsaClock(before, ctx);
+  if (a.type === "bolsa" && a.action.type === "tick") {
+    member(raw, actorId);
+    assertRule(raw !== before, "too-early", "Ainda não é hora.");
+    return raw;
+  }
   let next = withMissions(reduceRoomInner(raw, actorId, a, ctx), ctx.rng);
   const fresh = next.match === raw.match ? [] : momentsBetween(raw.match, next.match, ctx.now);
   if (fresh.length > 0) next = { ...next, moments: addMoments(next.moments ?? [], fresh) };
   // Partida acabou agora: soma as medalhas da noite e sorteia a prenda.
   if (raw.status !== "ended" && next.status === "ended") {
-    const done = finishMatch(next, ctx);
+    const done = withNextBets(raw, finishMatch(next, ctx), ctx.now);
     return done.auto?.stage === "play" ? { ...done, auto: { ...done.auto, stage: "result", nextAt: ctx.now + (done.penalty ? PENALTY_MS : RESULT_MS) } } : done;
   }
-  return next;
+  return withNextBets(raw, next, ctx.now);
 }
 
 function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: RoomCtx): RoomState {
@@ -1120,6 +1248,9 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
     case "missions":
       return applyMissions(s, actorId, a.action, ctx);
 
+    case "bolsa":
+      return a.action.type === "tick" ? s : applyBolsa(s, actorId, a.action, ctx);
+
     case "auto":
       return applyAuto(s, actorId, a.action, ctx, base);
 
@@ -1182,6 +1313,9 @@ export interface RoomView {
   /** Missões secretas do ponto de vista de quem pede: só a própria missão. */
   missions: MissionsView | null;
   missionsResult: MissionsResult | null;
+  /** Bolsa da Resenha do ponto de vista de quem pede: apostas dos outros, só depois que o palpite acaba. */
+  bolsa: (BolsaView & { me: string | null; people: Record<string, string | null>; /** Próximo jogo com placar: dá para apostar em quem ganha. */ next: RoomGame | null }) | null;
+  bolsaResult: RoomBolsaResult | null;
   /** Noite no automático, sem o que ficou guardado do lobby. */
   auto: Omit<AutoNight, "before"> | null;
   name: string | null;
@@ -1232,6 +1366,8 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     customThemes: Object.entries(s.custom ?? {}).map(([id, c]) => ({ id, name: c.name, game: c.game })),
     missions: s.missions ? viewMissions(s.missions, viewerId) : null,
     missionsResult: s.missionsResult ?? null,
+    bolsa: s.bolsa ? { ...viewBolsa(s.bolsa.state, s.bolsa.seats[viewerId] ?? ""), me: s.bolsa.seats[viewerId] ?? null, people: seatOwners(s, s.bolsa), next: nextGame(s) } : null,
+    bolsaResult: s.bolsaResult ?? null,
     auto: s.auto ? (({ before: _b, ...rest }) => rest)(s.auto) : null,
     name: s.name ?? null,
     cap: roomCap(s),

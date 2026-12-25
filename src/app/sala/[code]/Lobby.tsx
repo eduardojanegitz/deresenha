@@ -11,6 +11,7 @@ import { minPlayersFor, type RoomView } from "@/rooms/room";
 import { ErrorNote, Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { AutoOver, AutoSetup, rulesFor } from "./Automatico";
+import { BolsaCard, BolsaInvite } from "./Bolsa";
 import { GamePicker } from "./GamePicker";
 import { GameSettings, rulesSummary, themesSummary, useGameSetup, type GameSetup } from "./GameSettings";
 import { MissionsCard } from "./Missions";
@@ -79,6 +80,7 @@ export function Lobby({ view, room }: { view: RoomView; room: Room }) {
         </div>
 
         <div className="grid gap-4">
+          <BolsaCard view={view} room={room} />
           <NightCard view={view} room={room} gameName={GAME_NAME} />
           {view.missionsResult && <MissionsCard view={view} room={room} />}
           <Extras view={view} room={room} />
@@ -345,7 +347,7 @@ function GameCard({ view, room, setup }: { view: RoomView; room: Room; setup: Ga
 
 function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
-  const [sheet, setSheet] = useState<"tv" | "missoes" | "visual" | "figurinhas" | null>(null);
+  const [sheet, setSheet] = useState<"tv" | "missoes" | "bolsa" | "visual" | "figurinhas" | null>(null);
   const close = useCallback(() => setSheet(null), []);
   const treinar = useAbrirTreino();
   const [host, setHost] = useState("");
@@ -363,6 +365,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         {view.baralho && <Row piece="bolota" title="Figurinhas da turma" hint={resumoBaralho(view.baralho)} onClick={() => setSheet("figurinhas")} />}
         <Row piece="estrela" title="Telão na TV" hint="Código, placar e pódio em tela grande" onClick={() => setSheet("tv")} />
         {amHost && !running && !view.missionsResult && <Row piece="pino" mood="sus" title="Missões secretas" hint="Um jogo escondido, a noite toda" onClick={() => setSheet("missoes")} />}
+        {amHost && !view.bolsa && <Row piece="bolota" mood="wow" title="Bolsa da Resenha" hint="Apostas de mentira sobre a turma" onClick={() => setSheet("bolsa")} />}
         {amHost && (
           <li className="py-3">
             <SwitchRow piece="meialua" mood="sad" title="Prenda para o último" hint="Um mico no fim de cada partida" checked={view.penaltiesOn} onChange={(on) => room.act({ type: "set-penalties", on }, { quiet: true })} />
@@ -389,6 +392,12 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         <SeasonPicker narrow />
         <button className="btn btn-gema" onClick={close}>
           Pronto
+        </button>
+      </Sheet>
+      <Sheet open={sheet === "bolsa"} onClose={close} title="Bolsa da Resenha" piece={<Piece kind="bolota" mood="wow" size={44} />}>
+        <BolsaInvite view={view} room={room} onDone={close} />
+        <button className="btn btn-ghost" onClick={close}>
+          Agora não
         </button>
       </Sheet>
       <Sheet open={sheet === "missoes"} onClose={close} title="Missões secretas" piece={<Piece kind="pino" mood="sus" size={44} />}>

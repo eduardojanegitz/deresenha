@@ -18,6 +18,7 @@ const NIGHT = [
   { piece: "estrela", mood: "happy", title: "A TV vira o telão", text: "Código, placar e pódio em tela grande, para ninguém ficar de fora." },
   { piece: "capsula", mood: "happy", title: "A noite anda sozinha", text: "Diga o clima e o tempo. A sala escolhe os jogos e emenda até a grande final." },
   { piece: "pino", mood: "sus", title: "Missões secretas", text: "Cada um tem algo para aprontar sem ninguém perceber, no meio dos outros jogos." },
+  { piece: "tijolo", mood: "wow", title: "Bolsa da Resenha", text: "Apostas de mentira sobre a noite: “Léo vai chegar atrasado?”. Quem acerta fica rico de resenha." },
   { piece: "bolota", mood: "wow", title: "O filme da noite", text: "No fim, os melhores momentos viram um vídeo para mandar no grupo." },
 ] as const;
 

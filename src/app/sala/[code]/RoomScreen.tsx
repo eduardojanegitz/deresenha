@@ -18,6 +18,7 @@ import { Treino, TreinoProvider, useTreino } from "./TiminhoTreino";
 import { CodeTiles, LeaveSheet } from "./roomParts";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
+import { BolsaClock, BolsaHost } from "./Bolsa";
 import { Missions } from "./Missions";
 import { QuemRoom } from "./QuemRoom";
 import { PenaltyCard, Reactions } from "./RoomExtras";
@@ -72,7 +73,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   const docked = criando || treino.aberto || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
 
   return (
-    // Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase.
+    <BolsaHost view={view} room={room} embed={embed}>
+    {/* Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase. */}
     <div
       className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
       // Com o botão principal preso embaixo, reações e missão sobem para não ficar em cima dele.
@@ -110,8 +112,10 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
       {!embed && !treino.aberto && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
       <Missions view={view} room={room} />
+      <BolsaClock view={view} room={room} />
       {!criando && !treino.aberto && <Reactions view={view} room={room} />}
     </div>
+    </BolsaHost>
   );
 }
 

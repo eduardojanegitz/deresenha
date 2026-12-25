@@ -8,6 +8,7 @@ import { api, saveCreds } from "@/rooms/client";
 import { loadProfile, saveProfile, type Profile } from "@/rooms/profile";
 import { getGame } from "@/games/registry";
 import { ROOM_GAMES, type RoomGame } from "@/rooms/room";
+import { newId } from "@/rooms/id";
 import { CodeEntry } from "../CodeEntry";
 import { BackToRoom } from "../BackToRoom";
 import { PlayerCard } from "./PlayerCard";
@@ -41,7 +42,7 @@ export function SalaHome() {
       return setErr(res.message);
     }
     // Se falhar, a sala abre com o jogo padrão e dá para trocar no lobby.
-    if (game) await api(`/api/rooms/${res.data.code}/actions`, { method: "POST", token: res.data.token, body: JSON.stringify({ id: crypto.randomUUID(), action: { type: "set-game", game } }) });
+    if (game) await api(`/api/rooms/${res.data.code}/actions`, { method: "POST", token: res.data.token, body: JSON.stringify({ id: newId(), action: { type: "set-game", game } }) });
     saveProfile(me);
     saveCreds(res.data.code, { token: res.data.token, playerId: res.data.playerId });
     router.push(`/sala/${res.data.code}`);

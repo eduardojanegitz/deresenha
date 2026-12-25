@@ -28,6 +28,7 @@ export function roomUsage(prev: RoomState, next: RoomState): UsageEvent[] {
   }
   if (prev.status === "playing" && next.status === "ended" && prev.match) out.push({ event: "fim", detail: prev.match.game });
   if (!prev.missions && next.missions) out.push({ event: "recurso", detail: "missoes" });
+  if (!prev.bolsa && next.bolsa) out.push({ event: "recurso", detail: "bolsa" });
   const onAir = (s: RoomState) => !!s.auto && s.auto.stage !== "review" && s.auto.stage !== "over";
   if (!onAir(prev) && onAir(next)) out.push({ event: "recurso", detail: "automatico" });
   return out;

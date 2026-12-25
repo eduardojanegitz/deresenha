@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import QRCode from "qrcode";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Monogram } from "@/brand/Monogram";
 import { Piece } from "@/brand/Piece";
@@ -12,10 +11,11 @@ import { isTvGame, type TvView } from "@/rooms/room";
 import { useTv, useWakeLock } from "@/rooms/tvClient";
 import { useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
+import { BolsaStage, Letreiro, useBolsaScene, type BolsaScene } from "./BolsaTv";
 import { AutoIntroTv, AutoNextTv, AutoOverTv } from "./AutoTv";
 import { MissionTv } from "./MissionTv";
 import { TV_STAGE } from "./TvMore";
-import { TvPiece } from "./tvUi";
+import { JoinBox, TvPiece } from "./tvUi";
 import { useVirada, ViradaPill, ViradaTakeover } from "./ViradaTv";
 
 /**
@@ -28,6 +28,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
   useTone("noite");
   useWakeLock();
   useTvSounds(view);
+  const scene = useBolsaScene(view, serverNow);
 
   return (
     <div data-telao className="fixed inset-0 z-30 overflow-x-hidden overflow-y-auto bg-[var(--bg)] leading-snug text-[var(--fg)]" style={{ fontSize: "clamp(11px, min(1.25vw, 2.2vh), 48px)" }}>
@@ -39,10 +40,11 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
         </div>
       ) : (
         <>
-          <div className="grid min-h-full grid-rows-[auto_1fr] overflow-hidden gap-[1.5em] px-[3em] pt-[1.6em] pb-[2.4em]">
+          {/* Com a Bolsa aberta, o letreiro ganha uma linha e o jogo encolhe um pouco para caber. */}
+          <div className={`grid min-h-full overflow-hidden px-[3em] pt-[1.6em] ${view.bolsa ? "grid-rows-[auto_1fr_auto] gap-[1.1em] pb-[1.2em]" : "grid-rows-[auto_1fr] gap-[1.5em] pb-[2.4em]"}`}>
             <header className="flex items-center gap-[1em]">
               <Monogram className="h-[2.8em] w-auto" />
-              <b className="font-display min-w-0 truncate text-[1.5em] font-extrabold">{view.name ?? (view.auto?.stage === "review" || view.auto?.stage === "over" ? "Noite no automático" : getGame(view.game)?.name)}</b>
+              <b className="font-display min-w-0 truncate text-[1.5em] font-extrabold">{view.name ?? (scene ? "Bolsa da Resenha" : view.auto?.stage === "review" || view.auto?.stage === "over" ? "Noite no automático" : getGame(view.game)?.name)}</b>
               <span className="ml-auto flex shrink-0 items-center gap-[1em]">
                 {offline && (
                   <span className="rounded-full bg-[var(--color-aviso)] px-[1em] py-[.35em] font-bold text-[var(--color-tinta)]" role="status">
@@ -58,7 +60,8 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
                 <StageButton />
               </span>
             </header>
-            <Stage view={view} serverNow={serverNow} />
+            <Stage view={view} serverNow={serverNow} scene={scene} />
+            {view.bolsa && <Letreiro view={view} paused={scene?.kind === "reveal"} />}
           </div>
           <Floating view={view} />
           <MissionTv view={view} />
@@ -70,8 +73,20 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
   );
 }
 
-function Stage({ view, serverNow }: { view: TvView; serverNow: () => number }) {
-  if (view.status === "lobby") return view.auto?.stage === "over" ? <AutoOverTv view={view} /> : view.auto ? <AutoIntroTv view={view} serverNow={serverNow} /> : <LobbyTv view={view} />;
+function Stage({ view, serverNow, scene }: { view: TvView; serverNow: () => number; scene: BolsaScene }) {
+  if (scene)
+    return (
+      <FitScreen className="self-center">
+        <BolsaStage scene={scene} view={view} serverNow={serverNow} />
+      </FitScreen>
+    );
+  if (view.status === "lobby") return view.auto?.stage === "over" ? <AutoOverTv view={view} /> : view.auto ? <AutoIntroTv view={view} serverNow={serverNow} /> : view.bolsa ? (
+      <FitScreen className="self-center">
+        <LobbyTv view={view} />
+      </FitScreen>
+    ) : (
+      <LobbyTv view={view} />
+    );
   // A convocação do Timinho não tem pódio: no fim, o telão vira vitrine das figurinhas.
   if (view.status === "ended" && view.match?.game !== "timinho")
     return view.auto?.stage === "result" ? (
@@ -92,7 +107,7 @@ function Stage({ view, serverNow }: { view: TvView; serverNow: () => number }) {
 }
 
 /** Ninguém rola a tela de uma TV: com turma grande ou texto comprido, a letra diminui até tudo caber. */
-function FitScreen({ children }: { children: React.ReactNode }) {
+function FitScreen({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const fit = useCallback(() => {
     const el = box.current;
@@ -116,7 +131,7 @@ function FitScreen({ children }: { children: React.ReactNode }) {
     };
   }, [fit]);
   return (
-    <div ref={box} className="min-w-0">
+    <div ref={box} className={`min-w-0 ${className}`}>
       {children}
     </div>
   );
@@ -177,39 +192,13 @@ function Over({ message }: { message: string }) {
 
 /* ---------- lobby ---------- */
 
-const TILE = [
-  ["var(--color-gema)", "var(--color-gema-d)"],
-  ["var(--color-chiclete)", "var(--color-chiclete-d)"],
-  ["var(--color-ceu)", "var(--color-ceu-d)"],
-  ["var(--color-menta)", "var(--color-menta-d)"],
-] as const;
-
 function LobbyTv({ view }: { view: TvView }) {
-  const [svg, setSvg] = useState("");
-  const [host, setHost] = useState("");
-  useEffect(() => {
-    setHost(window.location.host);
-    QRCode.toString(`${window.location.origin}/sala/${view.code}`, { type: "svg", margin: 1, color: { dark: "#14241E", light: "#FFFFFF" } }).then(setSvg, () => setSvg(""));
-  }, [view.code]);
   const people = view.players.filter((p) => !p.left);
   const top = Math.max(0, ...Object.values(view.night.scores));
   const hostName = view.players.find((p) => p.id === view.hostId)?.nickname;
   return (
     <div className="grid grid-cols-[auto_1fr] items-center gap-[4em]">
-      <section className="grid justify-items-center gap-[1.3em]" aria-label="Como entrar">
-        <h1 className="!text-[2.6em]">Aponte a câmera e entre</h1>
-        <div className="size-[21em] overflow-hidden rounded-[1.6em] bg-white p-[.6em] [&_svg]:size-full" role="img" aria-label="QR Code para entrar na sala" dangerouslySetInnerHTML={{ __html: svg }} />
-        <p className="text-[1.2em] text-[var(--fg-2)]">
-          ou digite o código em <b className="text-[var(--fg)]">{host}/sala</b>
-        </p>
-        <div className="flex gap-[.7em]" aria-label={`Código ${view.code.split("").join(" ")}`}>
-          {view.code.split("").map((ch, i) => (
-            <span key={i} aria-hidden="true" className="num grid size-[1.5em] place-items-center rounded-[.35em] text-[3.6em] text-[var(--color-tinta)]" style={{ background: TILE[i]![0], boxShadow: `0 .1em 0 ${TILE[i]![1]}` }}>
-              {ch}
-            </span>
-          ))}
-        </div>
-      </section>
+      <JoinBox code={view.code} />
       <section className="grid gap-[2em]" aria-label="Quem está na sala">
         <div>
           <h2 className="!text-[2.2em]">{people.length === 1 ? "1 pessoa na sala" : `${people.length} pessoas na sala`}</h2>

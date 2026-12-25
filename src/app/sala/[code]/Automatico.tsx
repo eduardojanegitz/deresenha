@@ -4,6 +4,7 @@ import { joinNames } from "@/engine/core";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { standings, type PieceKind } from "@/engine/core";
+import { NextBet } from "./BolsaNoJogo";
 import { getGame } from "@/games/registry";
 import { AUTO_MINUTES, type AutoAction, type AutoMood } from "@/rooms/auto";
 import type { RoomView } from "@/rooms/room";
@@ -196,6 +197,7 @@ export function AutoLobby({ view, room, onLeave }: { view: RoomView; room: Room;
           )}
         </div>
       )}
+      <NextBet view={view} room={room} />
       <ErrorNote message={room.actionError} />
 
       {!review && (
@@ -279,6 +281,7 @@ export function AutoNext({ view, room }: { view: RoomView; room: Room }) {
           {left === null ? "Em espera" : `${left} s`}
         </span>
       </div>
+      <NextBet view={view} room={room} className="btn btn-ghost !py-2.5" />
       {amHost && (
         <div className="grid grid-cols-2 gap-2">
           <button className="btn btn-ghost !py-2.5" disabled={room.pending} onClick={() => send(room, { type: "hold", on: a.nextAt !== null })}>

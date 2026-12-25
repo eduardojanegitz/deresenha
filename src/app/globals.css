@@ -333,6 +333,13 @@
   }
 }
 
+/* Em celular estreito, o botão da Bolsa fica no lugar do atalho Jogos. */
+@media (max-width: 440px) {
+  #bolsa-topo:not(:empty) + nav [data-nav="jogos"] {
+    display: none;
+  }
+}
+
 /* Sala aberta dentro da janelinha flutuante: sem a barra do topo. */
 html[data-embed] [data-topbar] {
   display: none;
@@ -473,3 +480,49 @@ html[data-embed] [data-topbar] {
 .rsp-bar:not(:disabled):hover { background-color: var(--color-lilas-d); }
 .rsp-bar:focus-visible { outline: 3px solid var(--color-chiclete); }
 .rsp-bar-on, .rsp-bar-on:not(:disabled):hover { background-color: var(--color-gema); box-shadow: 0 0 0 3px var(--color-tinta); }
+
+/* Bolsa da Resenha. Letreiro: o mesmo desenho da marca (creme, contorno escuro e espessura embaixo). */
+.letreiro {
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: #fff3d6;
+  -webkit-text-stroke: 0.15em var(--color-noite-3);
+  paint-order: stroke fill;
+  text-shadow: 0 0.09em 0 var(--color-noite-3);
+}
+.gangorra-treme { animation: gangorra-treme 0.09s linear infinite; }
+@keyframes gangorra-treme {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-0.12em, 0.06em) rotate(-0.7deg); }
+  75% { transform: translate(0.12em, -0.06em) rotate(0.7deg); }
+}
+.susto { animation: susto 0.42s var(--ease-spring) 2; transform-origin: 50% 100%; }
+@keyframes susto {
+  0%, 100% { transform: none; }
+  45% { transform: translateY(-1.1em) scale(0.86, 1.2); }
+  80% { transform: scale(1.16, 0.84); }
+}
+.plateia { animation: plateia 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes plateia {
+  50% { transform: translateY(-2px); }
+}
+.valor[aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--color-tinta); }
+.valor::before { display: none; }
+.mensageiro { animation: susto 0.34s ease-in-out infinite; }
+/* Pilha alta de moedas: balança mais em cima do que embaixo. */
+.bamba { animation: bamba 1.5s ease-in-out infinite alternate; }
+@keyframes bamba {
+  from { translate: calc(var(--b) * -1) 0; }
+  to { translate: var(--b) 0; }
+}
+.piece .suor { animation: suor 0.9s ease-in infinite; }
+@keyframes suor {
+  0% { transform: translateY(-2px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(9px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece .suor { animation: none; }
+}

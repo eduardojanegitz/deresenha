@@ -422,7 +422,7 @@ export function Podium({ entries, unit = "pts" }: { entries: { id: string; name:
             <b className="font-display max-w-full text-base leading-tight font-extrabold [overflow-wrap:anywhere]">{joinNames(people.map((p) => p.name))}</b>
             <span className="text-sm font-semibold text-[var(--fg-2)]">
               {many ? "empate, " : ""}
-              {people[0]!.score} {unit}
+              {people[0]!.score.toLocaleString("pt-BR")} {unit}
             </span>
             <motion.div
               className="num grid w-full place-items-center rounded-t-[18px] rounded-b-lg text-3xl text-[var(--color-tinta)]"

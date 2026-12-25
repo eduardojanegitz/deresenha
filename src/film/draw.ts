@@ -254,6 +254,16 @@ function paint(g: G, a: FilmAssets, s: FilmScene, t: number, dur: number, skin: 
       if (t > 1) block(g, a, `${s.who.name}, com ${votes(s.votes)}`, 1240, { size: 40, h: 50, color: skin.fg, weight: 800 });
       face(g, a, s.who, mid, 1160, 220, t, pop((t - 0.9) / 0.35));
       return;
+    case "answer":
+      tag(g, a, s.tag, 170, t / 0.35);
+      block(g, a, s.prompt, 310, { size: 52, h: 170, color: skin.fg, weight: 800 });
+      scaled(630, pop((t - 0.5) / 0.4), () => {
+        card(g, 50, 440, 620, 380, 44);
+        block(g, a, s.text, 632, { size: 84, h: 320, w: 540, color: INK });
+      });
+      if (t > 1) block(g, a, `${s.who.name}, ${s.foot}`, 1240, { size: 40, h: 50, color: skin.fg, weight: 800 });
+      face(g, a, s.who, mid, 1160, 220, t, pop((t - 0.9) / 0.35));
+      return;
     case "title":
       block(g, a, s.text, 300, { size: 66, h: 360, color: skin.fg });
       face(g, a, s.who, mid, 960, 330, t, pop((t - 0.9) / 0.4));

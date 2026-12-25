@@ -21,18 +21,21 @@ export const LIMITS = {
   error: { max: 40, windowMs: 60_000 },
   /** Campanha do Timinho: uma chamada por time montado. */
   timinho: { max: 60, windowMs: 60_000 },
+  /** Entrar numa turma (convite, link ou código): por IP, para ninguém sair chutando. */
+  enter: { max: 40, windowMs: 60_000 },
 } as const;
 
 export function clientIp(req: Request) {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
 }
 
-export function rateLimit(req: Request, kind: keyof typeof LIMITS) {
+/** `who`: quem pede, quando a credencial não vem no cabeçalho. Vazio conta só pelo IP. */
+export function rateLimit(req: Request, kind: keyof typeof LIMITS, who?: string) {
   const { max, windowMs } = LIMITS[kind];
   const now = Date.now();
   // Com credencial (quem já está na sala), o limite é por pessoa: numa festa, todo mundo no
   // mesmo Wi-Fi sai pelo mesmo IP, e o limite por IP travaria a turma inteira.
-  const auth = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").slice(0, 24);
+  const auth = who ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").slice(0, 24);
   const key = `${kind}:${clientIp(req)}${auth ? `:${auth}` : ""}`;
   const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
   if (list.length >= max) throw new RoomError(429, "rate-limited", "Muitas tentativas seguidas. Espere um minuto e tente de novo.");
