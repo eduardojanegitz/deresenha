@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 420 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 450 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -29,6 +29,9 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   quando se tira screenshot. Não é bug do app.
 - Inputs controlados pelo React: preencha com o setter nativo
   (`Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i),'value').set.call(i, v)` + evento `input`).
+
+- **O `.env` aponta para o mesmo banco do site** (conferido em 24/12/2026): `npm run db:migrate` e as salas de teste mexem na produção.
+  Migração nova: testar antes num Postgres descartável (Docker) e só aplicar com o ok do Eduardo.
 
 ## Arquitetura (resumo)
 
@@ -88,6 +91,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   Segredos: ninguém sabe quem apostou até o resultado (peças disfarçadas, saldo dos outros parado), o alvo não vê a cotação no celular,
   e nada pode contar o resultado antes da gangorra cair (saldo novo, letreiro no meio de um jogo). O telão só abre a gangorra no lobby e
   nos jogos que ficam nos celulares; nos outros, só o letreiro, em linha própria no pé. Nunca escrever R$, "cota" ou "liquidez" na tela.
+- Bolsa da Turma (em construção, fase 2): a mesma Bolsa entre os encontros, sem sala. Motor `src/engine/turma.ts` por cima do `bolsa.ts`
+  (`BolsaRules`: `NOITE` e `TURMA`): temporada = mês de Brasília, último dia só confirma, mesada de 200 toda segunda, galeria. Não há
+  relógio: `syncTurma` acerta o que venceu quando alguém abre (`due_at` diz se precisa). Servidor em `src/server/turmas.ts`, rotas em
+  `src/app/api/turmas` sempre por `turmaRoute` (cookie `dr_turma` HttpOnly, confere a origem). Uma conta por turma; cookie, link pessoal e
+  código só como hash. Sair apaga tudo (`removeConta` + `drop`): campo novo que guarde nome ou conta precisa entrar ali (o teste cobra).
 - Filme da noite (`src/film/*`): vídeo vertical 720×1280 de cerca de 30 s, gravado no próprio aparelho (canvas +
   `MediaRecorder`, MP4 quando dá; a gravação leva a duração do vídeo). `moments.ts` guarda em `state.moments` poucos
   momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões e `answer`, a resposta de sucesso do Stop e do Dicionário maluco); eles **não**

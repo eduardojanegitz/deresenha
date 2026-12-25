@@ -29,11 +29,27 @@ export const TEXT_MAX = 90;
 export const DEADLINE_MIN_MS = 60_000;
 /** A sala expira 6 horas depois da última ação. */
 export const DEADLINE_MAX_MS = 6 * 60 * 60_000;
+
+/** O que muda entre a noite, com todo mundo junto, e a turma, cada um na sua hora. */
+export interface BolsaRules {
+  voteMs: number;
+  noticeMs: number;
+  judgeMs: number;
+  maxOpen: number;
+  maxOpenEach: number;
+  deadlineMinMs: number;
+  deadlineMaxMs: number;
+  /** Completa "O prazo vai de...". */
+  deadlineText: string;
+}
+export const NOITE: BolsaRules = { voteMs: VOTE_MS, noticeMs: NOTICE_MS, judgeMs: JUDGE_MS, maxOpen: MAX_OPEN, maxOpenEach: MAX_OPEN_EACH, deadlineMinMs: DEADLINE_MIN_MS, deadlineMaxMs: DEADLINE_MAX_MS, deadlineText: "1 minuto a 6 horas" };
+const HOUR = 60 * 60_000;
+export const TURMA: BolsaRules = { voteMs: 24 * HOUR, noticeMs: 24 * HOUR, judgeMs: 48 * HOUR, maxOpen: 12, maxOpenEach: 3, deadlineMinMs: HOUR, deadlineMaxMs: 45 * 24 * HOUR, deadlineText: "1 hora até o penúltimo dia da temporada" };
 const LEDGER_MAX = 600;
 const CLOSED_MAX = 20;
 const FEED_MAX = 40;
 
-export type MoveKind = "inicio" | "aposta" | "venda" | "premio" | "devolucao" | "vale" | "subtotal";
+export type MoveKind = "inicio" | "aposta" | "venda" | "premio" | "devolucao" | "vale" | "mesada" | "subtotal";
 /** Uma linha do extrato. */
 export interface Move {
   n: number;
@@ -123,7 +139,10 @@ export interface BolsaCtx {
   present: readonly string[];
   /** Frases de onde saem os micos. */
   micos: readonly string[];
+  /** Sem dizer nada, valem as regras da noite. */
+  rules?: BolsaRules;
 }
+const rulesOf = (ctx: BolsaCtx) => ctx.rules ?? NOITE;
 
 export type BolsaAction =
   | { type: "create"; text: string; closesAt: number; target: { conta?: string; name?: string } | null }
@@ -199,6 +218,48 @@ export function openConta(s: BolsaState, id: string, name: string, now: number):
     next = setP(next, p.id, { target: { conta: id, name }, pos, trades: p.trades.filter((t) => t.conta !== id), confirms: without(p.confirms), votes: without(p.votes) });
   }
   return next;
+}
+
+/** Resenhas para todo mundo de uma vez. Quem estava só assistindo volta a poder apostar. */
+export function payAll(s: BolsaState, v: number, now: number): BolsaState {
+  const next = Object.keys(s.contas).reduce((acc, conta) => pay(acc, now, conta, v, "mesada"), s);
+  return { ...next, vales: Object.fromEntries(Object.entries(next.vales).filter(([, x]) => x.phase !== "assistindo")) };
+}
+export const payOne = (s: BolsaState, conta: string, v: number, now: number) => pay(s, now, conta, v, "mesada");
+
+/**
+ * Apaga uma conta e tudo que fala dela. Palpites sobre a pessoa somem (as apostas voltam para quem
+ * apostou) e o que ela tinha apostado sai da gangorra. A cotação fica como estava.
+ */
+export function removeConta(s: BolsaState, id: string, now: number): BolsaState {
+  const name = normalizeText(s.contas[id]?.name ?? "");
+  const cites = (text: string) => name.length >= 3 && ` ${normalizeText(text)} `.includes(` ${name} `);
+  const about = s.palpites.filter((p) => isTarget(p, id) || cites(p.text));
+  let next = s;
+  for (const p of about) if (!isClosed(p)) next = annul(next, p, now, true);
+  const gone = new Set(about.map((p) => p.id));
+  const texts = new Set(about.map((p) => p.text));
+  const without = <T>({ [id]: _, ...rest }: Record<string, T>) => rest;
+  const palpites = next.palpites
+    .filter((p) => !gone.has(p.id))
+    .map((p): Palpite => {
+      const confirms = without(p.confirms);
+      // Se o aviso no ar era só dela, as apostas reabrem.
+      const back = p.phase === "aviso" && Object.keys(confirms).length === 0;
+      return { ...p, by: p.by === id ? "" : p.by, pos: without(p.pos), trades: p.trades.filter((t) => t.conta !== id), confirms, votes: without(p.votes), noticed: p.noticed.filter((c) => c !== id), nets: without(p.nets), ...(back ? { phase: "aberto", until: null } : {}) };
+    });
+  const vales = Object.fromEntries(Object.entries(without(next.vales)).map(([c, v]) => [c, v.phase === "voto" ? { ...v, votes: without(v.votes) } : v]));
+  const keep = <T extends { conta: string; text: string }>(x: T | null) => (x && x.conta !== id && !texts.has(x.text) && !cites(x.text) ? x : null);
+  return {
+    ...next,
+    contas: without(next.contas),
+    palpites,
+    ledger: next.ledger.filter((m) => m.conta !== id),
+    feed: next.feed.filter((e) => e.conta !== id && !(e.p !== undefined && gone.has(e.p))),
+    vales,
+    zebra: keep(next.zebra),
+    blunder: keep(next.blunder),
+  };
 }
 
 /* ---------- fim de um palpite ---------- */
@@ -290,13 +351,13 @@ const find = (s: BolsaState, id: number) => {
 const isTarget = (p: Palpite, conta: string) => !!p.target && p.target.conta === conta;
 const judges = (p: Palpite, present: readonly string[]) => present.filter((id) => !isTarget(p, id));
 
-const openVote = (s: BolsaState, p: Palpite, now: number) => say(setP(s, p.id, { phase: "votacao", until: now + VOTE_MS, votes: {} }), now, { kind: "votacao", p: p.id });
+const openVote = (s: BolsaState, p: Palpite, ctx: BolsaCtx) => say(setP(s, p.id, { phase: "votacao", until: ctx.now + rulesOf(ctx).voteMs, votes: {} }), ctx.now, { kind: "votacao", p: p.id });
 
 /** Já dá para saber o resultado? `early`: aviso antes do prazo, que sempre precisa de duas pessoas. */
 function settle(s: BolsaState, p: Palpite, ctx: BolsaCtx, early: boolean): BolsaState {
   const by = (side: Side) => Object.keys(p.confirms).filter((id) => p.confirms[id] === side);
   const [vai, nao] = [by("vai"), by("nao")];
-  if (vai.length > 0 && nao.length > 0) return openVote(s, p, ctx.now);
+  if (vai.length > 0 && nao.length > 0) return openVote(s, p, ctx);
   const side: Side = vai.length > 0 ? "vai" : "nao";
   const who = side === "vai" ? vai : nao;
   const small = !early && ctx.present.length <= BOLSA_MIN && who.some((id) => id !== p.by);
@@ -329,12 +390,12 @@ export function syncBolsa(s: BolsaState, ctx: BolsaCtx): BolsaState {
       continue;
     }
     if ((p.phase === "aberto" || p.phase === "aviso") && ctx.now >= p.closesAt) {
-      next = say(setP(next, id, { phase: "apuracao", until: ctx.now + JUDGE_MS }), ctx.now, { kind: "apuracao", p: id });
+      next = say(setP(next, id, { phase: "apuracao", until: ctx.now + rulesOf(ctx).judgeMs }), ctx.now, { kind: "apuracao", p: id });
       // O aviso que estava no ar já conta como uma confirmação.
       if (Object.keys(p.confirms).length > 0) next = settle(next, next.palpites.find((x) => x.id === id)!, ctx, false);
     } else if (p.phase === "aviso" && ctx.now >= p.until!) {
       next = say(setP(next, id, { phase: "aberto", until: null, confirms: {} }), ctx.now, { kind: "reabriu", p: id });
-    } else if (p.phase === "apuracao" && ctx.now >= p.until!) next = Object.keys(p.confirms).length > 0 ? openVote(next, p, ctx.now) : annul(next, p, ctx.now);
+    } else if (p.phase === "apuracao" && ctx.now >= p.until!) next = Object.keys(p.confirms).length > 0 ? openVote(next, p, ctx) : annul(next, p, ctx.now);
     else if (p.phase === "votacao" && ctx.now >= p.until!) next = countVotes(next, p, ctx.now);
   }
   for (const [conta, v] of Object.entries(s.vales)) if (v.phase === "voto" && ctx.now >= v.until) next = closeValeVote(next, conta, v, ctx.rng);
@@ -361,6 +422,7 @@ export const isBroke = (s: BolsaState, conta: string) => balanceOf(s, conta) < B
 
 export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: BolsaCtx): BolsaState {
   const { now } = ctx;
+  const rules = rulesOf(ctx);
   assertRule(s.contas[me], "conta", "Você ainda não tem conta nesta Bolsa.");
   const notTarget = (p: Palpite) => assertRule(!isTarget(p, me), "target", "Esse palpite é sobre você. Você só pode assistir ou tirar do ar.");
   switch (a.type) {
@@ -368,10 +430,10 @@ export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: Bols
       const text = a.text.trim().replace(/\s+/g, " ");
       assertRule(text.length >= 5 && text.length <= TEXT_MAX, "text", `Escreva um palpite de 5 a ${TEXT_MAX} letras.`);
       assertRule(!/r\s*\$|\bpix\b/i.test(text), "money", "Aqui só valem resenhas, nada de dinheiro de verdade.");
-      assertRule(a.closesAt >= now + DEADLINE_MIN_MS && a.closesAt <= now + DEADLINE_MAX_MS, "deadline", "O prazo vai de 1 minuto a 6 horas.");
+      assertRule(a.closesAt >= now + rules.deadlineMinMs && a.closesAt <= now + rules.deadlineMaxMs, "deadline", `O prazo vai de ${rules.deadlineText}.`);
       const open = s.palpites.filter((p) => !isClosed(p) && p.auto === undefined);
-      assertRule(open.length < MAX_OPEN, "many", `Já tem ${MAX_OPEN} palpites no ar. Espere um acabar.`);
-      assertRule(open.filter((p) => p.by === me).length < MAX_OPEN_EACH, "many", `Você já tem ${MAX_OPEN_EACH} palpites no ar.`);
+      assertRule(open.length < rules.maxOpen, "many", `Já tem ${rules.maxOpen} palpites no ar. Espere um acabar.`);
+      assertRule(open.filter((p) => p.by === me).length < rules.maxOpenEach, "many", `Você já tem ${rules.maxOpenEach} palpites no ar.`);
       assertRule(!open.some((p) => normalizeText(p.text) === normalizeText(text)), "same", "Esse palpite já está no ar.");
       const given = a.target?.conta ? s.contas[a.target.conta] : null;
       assertRule(!a.target?.conta || given, "target", "Essa pessoa não está na Bolsa.");
@@ -440,7 +502,7 @@ export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: Bols
       const patch: Partial<Palpite> = { confirms: { ...p.confirms, [me]: a.result } };
       if (p.phase === "aberto") {
         assertRule(!p.noticed.includes(me), "noticed", "Você já avisou uma vez. Agora é esperar o prazo ou outra pessoa avisar.");
-        const next = setP(s, p.id, { ...patch, phase: "aviso", until: now + NOTICE_MS, noticed: [...p.noticed, me] });
+        const next = setP(s, p.id, { ...patch, phase: "aviso", until: now + rulesOf(ctx).noticeMs, noticed: [...p.noticed, me] });
         return say(next, now, { kind: "aviso", p: p.id, side: a.result });
       }
       if (p.phase === "aviso") assertRule(Object.values(p.confirms).includes(a.result), "claim", "O aviso diz outra coisa. Se não aconteceu, toque em Ainda não.");
@@ -469,7 +531,7 @@ export function reduceBolsa(s: BolsaState, me: string, a: BolsaAction, ctx: Bols
       assertRule(isBroke(s, me), "not-broke", `O Vale-Resenha é para quem tem menos de ${BROKE_UNDER} e nada apostado.`);
       assertRule(!v || v.phase === "assistindo", "asked", "Seu pedido já está com a turma.");
       const options = shuffle(ctx.rng, ctx.micos).slice(0, 3);
-      return say({ ...s, vales: { ...s.vales, [me]: { phase: "voto", options, votes: {}, until: now + VOTE_MS } } }, now, { kind: "vale-pedido", conta: me });
+      return say({ ...s, vales: { ...s.vales, [me]: { phase: "voto", options, votes: {}, until: now + rulesOf(ctx).voteMs } } }, now, { kind: "vale-pedido", conta: me });
     }
 
     case "vale-vote": {

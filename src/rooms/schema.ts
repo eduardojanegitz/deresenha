@@ -86,12 +86,8 @@ const sideSchema = z.enum(["vai", "nao"]);
 /** Chance que estava na tela quando a pessoa tocou. */
 const seenChance = z.number().min(0).max(100);
 const contaId = z.string().min(1).max(64);
-const bolsaAction = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("start") }),
-  z.object({ type: z.literal("stop") }),
-  z.object({ type: z.literal("tick") }),
-  z.object({ type: z.literal("next") }),
-  z.object({ type: z.literal("create"), text: z.string().max(200), closesAt: z.number().int(), target: z.object({ playerId: z.string().uuid().optional(), name: z.string().max(40).optional() }).nullable() }),
+/** Apostar, confirmar e o Vale-Resenha: iguais na sala e na turma. */
+export const bolsaPlaySchemas = [
   z.object({ type: z.literal("bet"), p: palpiteN, side: sideSchema, amount: z.number().int().min(1).max(1_000_000), seen: seenChance }),
   z.object({ type: z.literal("sell"), p: palpiteN, seen: seenChance }),
   z.object({ type: z.literal("withdraw"), p: palpiteN }),
@@ -102,6 +98,14 @@ const bolsaAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("vale-vote"), conta: contaId, i: z.number().int().min(0).max(2) }),
   z.object({ type: z.literal("vale-answer"), ok: z.boolean() }),
   z.object({ type: z.literal("vale-paid"), conta: contaId }),
+] as const;
+const bolsaAction = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("stop") }),
+  z.object({ type: z.literal("tick") }),
+  z.object({ type: z.literal("next") }),
+  z.object({ type: z.literal("create"), text: z.string().max(200), closesAt: z.number().int(), target: z.object({ playerId: z.string().uuid().optional(), name: z.string().max(40).optional() }).nullable() }),
+  ...bolsaPlaySchemas,
 ]);
 
 const autoAction = z.discriminatedUnion("type", [
