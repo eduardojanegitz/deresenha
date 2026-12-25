@@ -296,8 +296,18 @@ export interface TurmaView {
   bolsa: BolsaView;
   last: SeasonResult | null;
   gallery: Champion[];
+  /** Quem usa a coroa nesta temporada: ganhou a passada. */
+  crowned: string[];
+  /** A primeira temporada da turma: ainda não houve virada. */
+  first: boolean;
   log: TurmaEvent[];
 }
+
+/** Mês em branco não coroa ninguém, e o campeão de antes devolve a coroa. */
+const crownedNow = (s: TurmaState) => {
+  const c = s.gallery.at(-1);
+  return c && c.key === s.last?.key ? c.winners.map((w) => w.conta).filter(Boolean) : [];
+};
 
 /** O que esta pessoa pode ver. As apostas dos outros seguem a mesma regra da sala: só no resultado. */
 export function viewTurma(s: TurmaState, me: string, now: number): TurmaView {
@@ -313,6 +323,8 @@ export function viewTurma(s: TurmaState, me: string, now: number): TurmaView {
     bolsa: viewBolsa(s.bolsa, me),
     last: s.last,
     gallery: s.gallery,
+    crowned: crownedNow(s),
+    first: s.season.start === s.createdAt,
     log: s.log,
   };
 }

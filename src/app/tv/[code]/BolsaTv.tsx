@@ -2,12 +2,13 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { flat, mentions, podiumRows } from "@/app/sala/[code]/BolsaExtras";
+import { flat, podiumRows } from "@/app/sala/[code]/BolsaExtras";
 import { whoInRoom } from "@/app/sala/[code]/Bolsa";
 import { useMissionNews } from "@/app/sala/[code]/Missions";
 import { filler, liveHeadline } from "@/content/bolsa";
 import { BOLSA_START, type BolsaEvent, type PalpiteView } from "@/engine/bolsa";
 import { Gangorra } from "@/games/bolsa/Gangorra";
+import { mentions } from "@/games/bolsa/Podio";
 import { Resolucao } from "@/games/bolsa/Resolucao";
 import { ridersOf } from "@/games/bolsa/mesa";
 import { closesText, featured, hottest, onAir, plain, resenhas } from "@/games/bolsa/util";

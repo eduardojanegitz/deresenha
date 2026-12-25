@@ -4,9 +4,10 @@ import type { BolsaMesa, Quem } from "@/games/bolsa/mesa";
 import type { Turma, TurmaScreenView } from "./client";
 import { checkPrazo, dateLimits, dateToPrazo, nextMonthName, prazosDaTurma } from "./prazos";
 
-export const whoInTurma = (view: TurmaScreenView): Quem => (conta) => {
+/** `crown` falso: ainda falta ver o pódio, e a coroa contaria quem ganhou. */
+export const whoInTurma = (view: TurmaScreenView, crown: boolean): Quem => (conta) => {
   const p = view.people.find((x) => x.id === conta);
-  return p && { name: p.nickname, piece: p.piece, accessory: p.accessory };
+  return p && { name: p.nickname, piece: p.piece, accessory: crown && view.crowned.includes(p.id) ? "coroa" : p.accessory };
 };
 export const missingPeople = (view: TurmaScreenView) => Math.max(0, BOLSA_MIN - view.people.length);
 

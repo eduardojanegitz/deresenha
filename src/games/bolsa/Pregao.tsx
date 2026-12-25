@@ -11,7 +11,7 @@ import { markOf, netOf, ridersOf, useNow, type BolsaMesa, type Novidades, type Q
 import { Coin } from "./Moedas";
 import { Resolucao } from "./Resolucao";
 import { Trade } from "./Trade";
-import { countLive, featured, hottest, onAir, plain, resenhas, SIDE_UI } from "./util";
+import { countLive, featured, hottest, mostMoved, onAir, plain, resenhas, SIDE_UI } from "./util";
 import { ValeBar } from "./Vale";
 
 /** Qual palpite mostrar ao abrir: um deles, o grupo da próxima partida ou o mais quente. */
@@ -54,15 +54,18 @@ export function Pregao({ mesa, news, first, onClose, top, playing = false }: { m
   const [revealed, setRevealed] = useState(false);
   const holding = waitingGame || ((shown || nextResult) && !revealed);
   const [notice, setNotice] = useState(false);
-  const { markSeen } = news;
+  const { markSeen, unseen } = news;
+  const away = mesa.slow;
+  const { me } = b;
   useEffect(() => {
     if (shown || !nextResult) return;
     setRevealed(false);
     // Da partida, uma gangorra só: a de quem ganhou. O resto vira uma lista embaixo.
-    const same = nextResult.auto === null ? [nextResult] : settled.filter((p) => p.auto === nextResult.auto && p.phase === "resolvido");
-    setShown({ p: featured(same) ?? nextResult, group: same });
+    // Na turma, o mesmo com tudo que saiu desde a última visita.
+    const same = away ? unseen.filter((p) => p.phase === "resolvido") : nextResult.auto === null ? [nextResult] : settled.filter((p) => p.auto === nextResult.auto && p.phase === "resolvido");
+    setShown({ p: (away ? mostMoved(same, me) : featured(same)) ?? nextResult, group: same });
     markSeen(same.map(markOf));
-  }, [shown, nextResult, settled, markSeen]);
+  }, [shown, nextResult, settled, markSeen, away, unseen, me]);
   useEffect(() => {
     if (!gone) return;
     markSeen([markOf(gone)]);
@@ -103,10 +106,10 @@ export function Pregao({ mesa, news, first, onClose, top, playing = false }: { m
                 result={shown.p.result!}
                 chance={shown.p.chance ?? 50}
                 riders={ridersOf(shown.p, b, who)}
-                net={netOf(shown.group, b.me)}
+                net={netOf(away ? [shown.p] : shown.group, b.me)}
                 actions={
                   <>
-                    <GroupNets group={shown.group} me={b.me} />
+                    {away ? <Others group={shown.group} main={shown.p} me={b.me} /> : <GroupNets group={shown.group} me={b.me} />}
                     <button
                       className="btn btn-gema"
                       onClick={() => {
@@ -218,5 +221,40 @@ function GroupNets({ group, me }: { group: PalpiteView[]; me: string | null }) {
         );
       })}
     </ul>
+  );
+}
+
+const OTHERS_MAX = 5;
+const signed = (v: number) => (v > 0 ? `+${plain(v)}` : v < 0 ? `−${plain(-v)}` : "0");
+/** Os outros resultados que saíram enquanto a pessoa esteve fora: uma linha cada, sem gangorra. */
+function Others({ group, main, me }: { group: PalpiteView[]; main: PalpiteView; me: string | null }) {
+  const list = group.filter((p) => p !== main).sort((a, b) => Number(netOf([b], me) !== null) - Number(netOf([a], me) !== null) || (b.closedAt ?? 0) - (a.closedAt ?? 0));
+  if (list.length === 0) return null;
+  const total = netOf(group, me);
+  const played = group.filter((p) => netOf([p], me) !== null).length;
+  const more = list.length - OTHERS_MAX;
+  return (
+    <section className="mb-2 grid gap-1 text-left" aria-label="Outros resultados">
+      <h2 className="text-[19px]">Também saiu</h2>
+      <ul>
+        {list.slice(0, OTHERS_MAX).map((p) => {
+          const net = netOf([p], me);
+          return (
+            <li key={p.id} className="flex items-center gap-3 border-b-2 border-[var(--line)] py-2.5">
+              <span className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
+                {p.text} <b>{p.result === "vai" ? "Foi!" : "Não foi!"}</b>
+              </span>
+              {net !== null && <b className="num shrink-0 text-[18px]">{signed(net)}</b>}
+            </li>
+          );
+        })}
+      </ul>
+      {more > 0 && <p className="pt-1 text-[15px] text-[var(--fg-2)]">{more === 1 ? "E mais 1 resultado." : `E mais ${more} resultados.`}</p>}
+      {total !== null && played > 1 && (
+        <p className="flex justify-between gap-3 py-2 font-semibold">
+          Somando tudo <b className="num text-[18px]">{signed(total)}</b>
+        </p>
+      )}
+    </section>
   );
 }

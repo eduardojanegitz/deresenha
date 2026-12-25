@@ -393,7 +393,7 @@ export function RestOfPodium({ entries, unit = "" }: { entries: { id: string; na
  * Empatados sobem juntos no mesmo degrau; uma posição pulada pelo empate (1, 1, 3) deixa
  * o degrau vazio. Quem ficou do 4º em diante vai para o placar abaixo (`afterPodium`).
  */
-export function Podium({ entries, unit = "pts" }: { entries: { id: string; name: string; piece: Player["piece"]; score: number }[]; unit?: string }) {
+export function Podium({ entries, unit = "pts" }: { entries: { id: string; name: string; piece: Player["piece"]; score: number; accessory?: Player["accessory"] }[]; unit?: string }) {
   const reduce = useReducedMotion();
   const rows = ranked(entries);
   const at = (pos: number) => rows.filter((r) => r.position === pos).map((r) => r.item);
@@ -416,7 +416,7 @@ export function Podium({ entries, unit = "pts" }: { entries: { id: string; name:
               transition={{ type: "spring", stiffness: 380, damping: 16, delay: 0.25 + (3 - pos) * 0.18 }}
             >
               {people.map((p) => (
-                <Piece key={p.id} kind={p.piece} mood={pos === 1 && p.score > 0 ? "happy" : "neutral"} size={size} alive />
+                <Piece key={p.id} kind={p.piece} accessory={p.accessory} mood={pos === 1 && p.score > 0 ? "happy" : "neutral"} size={size} alive />
               ))}
             </motion.div>
             <b className="font-display max-w-full text-base leading-tight font-extrabold [overflow-wrap:anywhere]">{joinNames(people.map((p) => p.name))}</b>

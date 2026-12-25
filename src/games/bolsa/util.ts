@@ -18,6 +18,16 @@ export function hottest(list: readonly PalpiteView[]): PalpiteView | null {
 export const featured = (group: readonly PalpiteView[]): PalpiteView | null =>
   [...group].sort((a, b) => Number(b.result === "vai") - Number(a.result === "vai") || b.total - a.total)[0] ?? null;
 
+/**
+ * Entre os encontros podem sair vários resultados de uma vez. Só uma gangorra cai: a que mais mexeu
+ * com esta pessoa, e, se ela não apostou em nada, a que tinha mais resenhas.
+ */
+export const mostMoved = (list: readonly PalpiteView[], me: string | null): PalpiteView | null => {
+  const mine = (p: PalpiteView) => (me !== null && me in p.nets ? Math.abs(p.nets[me]!) : -1);
+  const pot = (p: PalpiteView) => p.trades.reduce((t, x) => t + x.amount, 0);
+  return [...list].sort((a, b) => mine(b) - mine(a) || pot(b) - pot(a) || (b.closedAt ?? 0) - (a.closedAt ?? 0))[0] ?? null;
+};
+
 /** Quantos assuntos estão no ar: o grupo da partida conta como um. */
 export const countLive = (list: readonly PalpiteView[]) => new Set(list.filter(onAir).map((p) => (p.auto !== null ? "auto" : p.id))).size;
 

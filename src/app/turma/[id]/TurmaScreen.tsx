@@ -2,7 +2,7 @@
 
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { isClosed, type PalpiteView } from "@/engine/bolsa";
 import type { TurmaEvent } from "@/engine/turma";
@@ -11,13 +11,15 @@ import { Gangorra } from "@/games/bolsa/Gangorra";
 import { ridersOf, useNow, useUnseen, waitsForMe, type BolsaMesa } from "@/games/bolsa/mesa";
 import { Coin } from "@/games/bolsa/Moedas";
 import { Pregao, Wallet, type BolsaPick } from "@/games/bolsa/Pregao";
-import { closesText, hottest, onAir, plain, SIDE_UI } from "@/games/bolsa/util";
+import { closesText, hottest, leftText, onAir, plain, SIDE_UI } from "@/games/bolsa/util";
 import { ValeBar } from "@/games/bolsa/Vale";
 import { inviteText, inviteUrl, useShare, useTurma, type TurmaScreenView } from "@/turma/client";
 import { mesaDaTurma, missingPeople, whoInTurma } from "@/turma/mesa";
-import { seasonText } from "@/turma/prazos";
+import { monthName, nextMonthName, seasonText } from "@/turma/prazos";
+import { newMesadas, useMark } from "@/turma/visita";
 import { useTone } from "@/ui/play";
 import { Barrado, Loading } from "../parts";
+import { Gallery, Mesada, SeasonPodium } from "./Temporada";
 
 /** A página da turma: o que espera você, o palpite mais quente, os outros e o placar da temporada. */
 export function TurmaScreen({ id }: { id: string }) {
@@ -31,22 +33,35 @@ export function TurmaScreen({ id }: { id: string }) {
 
 function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma: ReturnType<typeof useTurma> }) {
   const now = useNow(turma.serverNow);
-  const who = useMemo(() => whoInTurma(view), [view]);
+  const me = view.people.find((p) => p.id === view.me)!;
+  const podium = useMark(`deresenha:turma-podio:${id}`);
+  const { last } = view;
+  // O pódio espera cada um voltar. Quem entrou depois da virada não estava nele.
+  const newPodium = last !== null && podium.ready && podium.mark !== last.key && last.at > me.joinedAt;
+  const crown = podium.ready && !newPodium;
+  const who = useMemo(() => whoInTurma(view, crown), [view, crown]);
   const mesa = mesaDaTurma(view, turma, who);
   const { b } = mesa;
-  const me = view.people.find((p) => p.id === view.me)!;
   const news = useUnseen(`turma:${id}`, b.palpites, me.joinedAt);
   const [open, setOpen] = useState<{ pick: BolsaPick } | null>(null);
   const [creating, setCreating] = useState(false);
   const [, setVale] = useState(false);
   const close = useCallback(() => setOpen(null), []);
   const closeCreate = useCallback(() => setCreating(false), []);
+  const [showPodium, setShowPodium] = useState(false);
+  const { save: savePodium } = podium;
+  const lastKey = last?.key;
+  const closePodium = useCallback(() => {
+    if (lastKey) savePodium(lastKey);
+    setShowPodium(false);
+  }, [lastKey, savePodium]);
 
   const live = b.palpites.filter(onAir);
   const results = news.unseen.filter((p) => p.phase === "resolvido").length;
   // Saldo novo e placar contariam o resultado antes de a gangorra cair.
   const holding = !news.ready || results > 0;
   const waiting = live.filter(waitsForMe);
+  const mesada = useMesada(id, view, me.joinedAt, now, news.ready && podium.ready ? newPodium || results > 0 : null);
   // O que já está na chamada de cima não se repete embaixo.
   const called = results === 0 && waiting.length === 1 ? waiting[0] : null;
   const hot = hottest(live.filter((p) => !waiting.includes(p)));
@@ -75,17 +90,21 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 content-start gap-4">
-          {results > 0 ? (
-            <Call tone="gema" piece="estrela" mood="wow" title={results === 1 ? "Saiu um resultado!" : `Saíram ${results} resultados!`} hint="Toque para ver a gangorra cair" onClick={() => setOpen({ pick: null })} />
+          {/* Um momento por vez: primeiro o pódio, depois os resultados, e só então a mesada. */}
+          {newPodium ? (
+            <Call tone="gema" piece="estrela" mood="happy" title={`Acabou ${monthName(last.key)}!`} hint="Toque para ver quem levou a coroa" onClick={() => setShowPodium(true)} />
+          ) : results > 0 ? (
+            <Call tone="gema" piece="estrela" mood="wow" title={results === 1 ? "Saiu um resultado!" : "Enquanto você esteve fora"} hint={results === 1 ? "Toque para ver a gangorra cair" : `Saíram ${results} resultados. Toque para ver`} onClick={() => setOpen({ pick: null })} />
           ) : waiting.length > 0 ? (
             <Call tone="ceu" piece="pino" mood="sus" title="Aconteceu ou não?" hint={waiting.length === 1 ? waiting[0]!.text : `${waiting.length} palpites esperam a sua resposta`} onClick={() => setOpen({ pick: waiting[0]!.id })} />
           ) : null}
+          {mesada && !holding && !newPodium && <Mesada {...mesada} />}
           {!holding && <ValeBar mesa={mesa} now={now} onSheet={setVale} />}
 
           {hot ? (
-            <Hot p={hot} mesa={mesa} now={now} quiet={results > 0 || waiting.length > 0} still={open !== null} onOpen={() => setOpen({ pick: hot.id })} />
+            <Hot p={hot} mesa={mesa} now={now} quiet={newPodium || results > 0 || waiting.length > 0} still={open !== null} onOpen={() => setOpen({ pick: hot.id })} />
           ) : (
-            <Empty view={view} missing={missing} blocked={mesa.novo.blocked} about={live.some((p) => p.aboutMe)} onCreate={() => setCreating(true)} />
+            <Empty view={view} now={now} quiet={newPodium || results > 0 || waiting.length > 0} waiting={live.filter((p) => p.phase !== "aberto").length} missing={missing} blocked={mesa.novo.blocked} about={live.some((p) => p.aboutMe)} onCreate={() => setCreating(true)} />
           )}
 
           {rest.length > 0 && (
@@ -100,20 +119,48 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
               Criar um palpite
             </button>
           )}
-          {live.length > 0 && missing === 0 && mesa.novo.blocked && <p className="text-center text-[15px] text-[var(--fg-2)]">{mesa.novo.blocked}</p>}
+          {hot && mesa.novo.blocked && (
+            <p className="text-center text-[15px] text-balance text-[var(--fg-2)]">
+              {missing > 0 ? `${missing === 1 ? "Falta 1 pessoa" : `Faltam ${missing} pessoas`} para criar palpite novo. O que já está no ar continua valendo.` : mesa.novo.blocked}
+            </p>
+          )}
+          {hot && missing > 0 && <Chamar view={view} className="btn btn-ghost" />}
         </div>
 
         <div className="grid min-w-0 content-start gap-7">
-          <Placar view={view} holding={holding} />
+          <Placar view={view} holding={holding} crown={crown} />
+          {crown && <Gallery list={view.gallery} podiumKey={last?.key ?? null} onPodium={() => setShowPodium(true)} />}
           <SaveAccess id={id} />
           <Log view={view} />
         </div>
       </div>
 
       <AnimatePresence>{open && <Pregao key="pregao" mesa={mesa} news={news} first={open.pick} onClose={close} />}</AnimatePresence>
+      <AnimatePresence>{showPodium && last && <SeasonPodium key="podio" r={last} view={view} onClose={closePodium} />}</AnimatePresence>
       <CreateSheet mesa={mesa} open={creating} onClose={closeCreate} onDone={closeCreate} />
     </div>
   );
+}
+
+/**
+ * A mesada que chegou desde a última visita. Fica na tela até a pessoa sair, e as moedas só caem se
+ * não houver nada maior para ver. `bigger` nulo: ainda não dá para saber.
+ */
+function useMesada(id: string, view: TurmaScreenView, joinedAt: number, now: number, bigger: boolean | null) {
+  const { mark, ready, save } = useMark(`deresenha:turma-mesada:${id}`);
+  const [shown, setShown] = useState<{ count: number; total: number; rain: boolean } | null>(null);
+  // O que era maior no começo da visita continua valendo depois de visto.
+  const had = useRef(false);
+  if (bigger) had.current = true;
+  const fresh = ready && bigger === false ? newMesadas(view.bolsa.extrato, joinedAt, mark === null ? null : Number(mark), now) : null;
+  const at = fresh?.last;
+  useEffect(() => {
+    if (!fresh) return;
+    setShown({ count: fresh.count, total: fresh.total, rain: !had.current });
+    save(String(fresh.last));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, save]);
+  return shown;
 }
 
 /** O que espera esta pessoa. Só um por vez, o mais importante. */
@@ -165,26 +212,36 @@ function PalpiteRow({ p, now, onOpen }: { p: PalpiteView; now: number; onOpen: (
   );
 }
 
-function Empty({ view, missing, blocked, about, onCreate }: { view: TurmaScreenView; missing: number; blocked: string | null; /** Só tem palpite sobre esta pessoa. */ about: boolean; onCreate: () => void }) {
+function Empty({ view, now, quiet, waiting, missing, blocked, about, onCreate }: { view: TurmaScreenView; now: number; quiet: boolean; /** Palpites sem resposta. */ waiting: number; missing: number; blocked: string | null; /** Só tem palpite sobre esta pessoa. */ about: boolean; onCreate: () => void }) {
+  const ghost = quiet ? "btn btn-ghost" : "btn btn-gema";
+  // Primeiros palpites depois de uma virada.
+  const fresh = !view.first && view.bolsa.palpites.length === 0 && !view.closing;
   return (
     <section className="grid gap-4 pt-3 text-center">
       <div className="mx-auto w-full max-w-[380px]">
         <Gangorra chance={50} riders={[]} label={false} still />
       </div>
       <h2 className="font-display text-[clamp(24px,6.6vw,32px)] leading-[1.12] font-black text-balance">
-        {missing > 0 ? blocked : blocked ? "Pregão fechado" : about ? "A turma só fala de você" : "O que será que vai acontecer esta semana?"}
+        {missing > 0 ? blocked : blocked ? "A temporada está fechando" : about ? "A turma só fala de você" : fresh ? `Começou ${monthName(view.season.key)}!` : "O que será que vai acontecer esta semana?"}
       </h2>
       {missing > 0 ? (
         <>
           <p className="text-balance">Mande o convite no grupo. Quem tocar no link escolhe um boneco e já entra.</p>
-          <Chamar view={view} className="btn btn-gema" />
+          <Chamar view={view} className={ghost} />
         </>
       ) : blocked ? (
-        <p>{blocked}</p>
+        <p className="text-balance">
+          {waiting > 0 ? "O que ficar sem resposta volta para quem apostou. " : ""}
+          {now < view.season.end ? `O campeão sai em ${leftText(view.season.end - now)}. ` : ""}
+          Palpite novo, só em {nextMonthName(view.season.key)}.
+        </p>
       ) : (
-        <button className="btn btn-gema" onClick={onCreate}>
-          Criar um palpite
-        </button>
+        <>
+          {fresh && <p className="text-balance">Todo mundo recomeçou igual, com {plain(view.start)} resenhas. Quem abre o primeiro palpite?</p>}
+          <button className={ghost} onClick={onCreate}>
+            Criar um palpite
+          </button>
+        </>
       )}
     </section>
   );
@@ -205,7 +262,7 @@ export function Chamar({ view, className }: { view: TurmaScreenView; className: 
 }
 export const LinkBox = ({ url }: { url: string }) => <input className="input" readOnly value={url} aria-label="Link" onFocus={(e) => e.currentTarget.select()} />;
 
-function Placar({ view, holding }: { view: TurmaScreenView; holding: boolean }) {
+function Placar({ view, holding, crown }: { view: TurmaScreenView; holding: boolean; crown: boolean }) {
   const rows = view.bolsa.ranking.filter((r) => view.people.some((p) => p.id === r.conta));
   const pos = (v: number) => rows.filter((r) => r.balance > v).length + 1;
   // Com todo mundo igual não há primeiro lugar.
@@ -225,7 +282,7 @@ function Placar({ view, holding }: { view: TurmaScreenView; holding: boolean }) 
               return (
                 <li key={r.conta} className={`flex min-h-[52px] items-center gap-3 rounded-2xl px-3 ${mine ? "bg-[var(--card)]" : ""}`}>
                   {!flat && <span className="num w-5 text-center text-[var(--fg-2)]">{pos(r.balance)}</span>}
-                  <Piece kind={p.piece} accessory={p.accessory} mood={!flat && pos(r.balance) === 1 ? "happy" : "neutral"} size={36} />
+                  <Piece kind={p.piece} accessory={crown && view.crowned.includes(p.id) ? "coroa" : p.accessory} mood={!flat && pos(r.balance) === 1 ? "happy" : "neutral"} size={36} />
                   <b className="min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">{mine ? `${p.nickname} (você)` : p.nickname}</b>
                   <span className="num text-[19px]">{plain(r.balance)}</span>
                 </li>

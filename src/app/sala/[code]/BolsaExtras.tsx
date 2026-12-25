@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import { Piece } from "@/brand/Piece";
 import { BOLSA_START } from "@/engine/bolsa";
 import { FullScreen } from "@/games/bolsa/FullScreen";
+import { mentions, Podio } from "@/games/bolsa/Podio";
 import { countLive, plain } from "@/games/bolsa/util";
 import type { RoomBolsaResult, RoomView } from "@/rooms/room";
-import { ErrorNote, Podium, Sheet } from "@/ui/play";
+import { ErrorNote, Sheet } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import type { Room } from "./RoomScreen";
 
@@ -55,47 +56,9 @@ export function podiumRows(r: RoomBolsaResult, view: RoomView) {
 }
 /** Ninguém ganhou nem perdeu nada: não tem pódio para mostrar. */
 export const flat = (r: RoomBolsaResult) => r.rows.every((x) => x.balance === BOLSA_START);
-/** As duas menções da noite. Servem para o celular e para o telão. */
-export function mentions(r: RoomBolsaResult) {
-  return [
-    r.zebra && { id: "zebra", piece: "capsula" as const, mood: "wow" as const, conta: r.zebra.conta, title: `Maior zebra: ${r.zebra.name}`, text: `Acertou “${r.zebra.text}” quando só ${Math.max(1, Math.round(r.zebra.chance))}% acreditavam.` },
-    r.blunder && { id: "tombo", piece: "tijolo" as const, mood: "broke" as const, conta: r.blunder.conta, title: `Errou com convicção: ${r.blunder.name}`, text: `Perdeu ${plain(r.blunder.lost)} em “${r.blunder.text}”` },
-  ].filter((x) => x !== null);
-}
-
 export function BolsaPodium({ r, view }: { r: RoomBolsaResult; view: RoomView }) {
-  const rows = podiumRows(r, view);
-  const pos = (score: number) => rows.filter((x) => x.score > score).length + 1;
-  const rest = rows.filter((x) => pos(x.score) > 3);
   if (flat(r)) return <p className="py-4 text-center">Todo mundo saiu com o que entrou. Nenhum palpite valeu.</p>;
-  return (
-    <div className="grid gap-5">
-      <Podium entries={rows} unit="resenhas" />
-      {rest.length > 0 && (
-        <ol className="grid gap-1.5">
-          {rest.map((x) => (
-            <li key={x.id} className="flex items-center gap-2.5">
-              <span className="num w-5 text-center text-[var(--fg-2)]">{pos(x.score)}</span>
-              <Piece kind={x.piece} accessory={x.accessory} size={30} />
-              <b className="min-w-0 flex-1 truncate">{x.name}</b>
-              <span className="num">{plain(x.score)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <ul className="grid gap-3">
-        {mentions(r).map((m) => (
-          <li key={m.id} className="flex items-center gap-3">
-            <Piece kind={pieceOf(view, r.people[m.conta])?.piece ?? m.piece} mood={m.mood} size={44} />
-            <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
-              <b className="block">{m.title}</b>
-              <span className="text-[15px] text-[var(--fg-2)]">{m.text}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <Podio rows={podiumRows(r, view)} said={mentions(r)} pieceOf={(conta) => pieceOf(view, r.people[conta])?.piece} />;
 }
 
 const RECENT = 120_000;

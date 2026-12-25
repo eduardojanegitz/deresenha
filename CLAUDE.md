@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 459 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 465 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -99,7 +99,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   Telas: as do pregão servem à sala e à turma e moram em `src/games/bolsa/` (`Pregao`, `Trade`, `Create`, `Vale`); elas só conhecem a `BolsaMesa`
   (`mesa.ts`), que `mesaDaSala` (`Bolsa.tsx`) e `mesaDaTurma` (`src/turma/mesa.ts`) preenchem. Páginas em `src/app/turma`: `/turma`, `/turma/[id]`,
   `/turma/[id]/conta` (Ajustes), `/turma/entrar` (código ou link pessoal, com o segredo depois do `#`) e `/turma/convite/[codigo]`. Prazos em
-  `src/turma/prazos.ts`. A `Sheet` usa `data-tone="claro"`: fica clara mesmo aberta por cima de tela escura. Faltam as partes 3 e 4 do plano.
+  `src/turma/prazos.ts`. A `Sheet` usa `data-tone="claro"`: fica clara mesmo aberta por cima de tela escura.
+  Um momento grande por visita, nesta ordem: pódio do mês, resultados (`mostMoved` escolhe a única gangorra que cai; o resto vira lista) e mesada.
+  O que a pessoa já viu fica no aparelho (`src/turma/visita.ts`), e enquanto falta ver, nada na tela pode contar (saldo, placar, coroa, galeria).
+  `Temporada.tsx` tem mesada, pódio e galeria; `Podio.tsx` serve à sala e à turma. Falta a parte 4 do plano (aviso diário, WhatsApp e entradas).
 - Filme da noite (`src/film/*`): vídeo vertical 720×1280 de cerca de 30 s, gravado no próprio aparelho (canvas +
   `MediaRecorder`, MP4 quando dá; a gravação leva a duração do vídeo). `moments.ts` guarda em `state.moments` poucos
   momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões e `answer`, a resposta de sucesso do Stop e do Dicionário maluco); eles **não**

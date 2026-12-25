@@ -137,6 +137,19 @@ describe("virada da temporada", () => {
     expect(syncTurma(s, ctx(FEB + HOUR))).toBe(s);
   });
 
+  it("o campeão usa a coroa só na temporada seguinte, e mês em branco não coroa ninguém", () => {
+    expect(viewTurma(won(), "a", T + 3 * DAY)).toMatchObject({ crowned: [], first: true });
+    let s = syncTurma(won(), ctx(FEB));
+    expect(viewTurma(s, "a", FEB)).toMatchObject({ crowned: ["c"], first: false });
+    // Saiu da turma: a coroa vai junto.
+    expect(viewTurma(act(s, "c", { type: "leave" }, FEB + HOUR), "a", FEB + HOUR).crowned).toEqual([]);
+    // Fevereiro sem nenhuma aposta: a galeria fica igual e ninguém segue de coroa.
+    const MAR = at("2027-03-01T00:00:00");
+    s = syncTurma(s, ctx(MAR));
+    expect(s.gallery).toHaveLength(1);
+    expect(viewTurma(s, "a", MAR).crowned).toEqual([]);
+  });
+
   it("o que ficou sem resposta é devolvido antes de contar quem ganhou", () => {
     const s = bet(add(turma(), "d", "a", T, at("2027-01-31T00:00:00")), "b", "vai", 300);
     const next = syncTurma(s, ctx(FEB));
