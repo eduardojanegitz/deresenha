@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { newId } from "./id";
 import type { RoomAction, RoomView } from "./room";
 
 /**
@@ -160,7 +161,7 @@ export function useRoom(code: string) {
     async (action: RoomAction, opts: { quiet?: boolean; id?: string; onError?: (e: { code: string; message: string }) => void } = {}) => {
       if (!credsRef.current) return false;
       // O mesmo id em todas as tentativas: se a resposta se perder, reenviar é seguro.
-      const id = opts.id ?? crypto.randomUUID();
+      const id = opts.id ?? newId();
       if (!opts.quiet) setPending(true);
       setActionError(null);
       const token = credsRef.current.token;

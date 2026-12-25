@@ -11,6 +11,7 @@ import { Gangorra, type Rider } from "@/games/bolsa/Gangorra";
 import { Coin, Pilha } from "@/games/bolsa/Moedas";
 import { Resolucao } from "@/games/bolsa/Resolucao";
 import { closesText, countLive, featured, hottest, onAir, plain, resenhas, SIDE_UI } from "@/games/bolsa/util";
+import { newId } from "@/rooms/id";
 import { autoRunning, type BolsaRoomAction, type RoomView } from "@/rooms/room";
 import { FitText } from "@/ui/FitText";
 import { IconX } from "@/ui/Icons";
@@ -367,7 +368,7 @@ function Trade({ p, b, view, room, now, onSheet, onCreate }: { p: PalpiteView; b
   const bet = async (side: Side, v = value) => {
     if (p.d === null || lock.current) return;
     const key = `${side}:${v}`;
-    if (ticket.current?.key !== key) ticket.current = { key, id: crypto.randomUUID() };
+    if (ticket.current?.key !== key) ticket.current = { key, id: newId() };
     play("coin");
     const ok = await send({ type: "bet", p: p.id, side, amount: v, seen: chanceOf(p.d, side) }, ticket.current.id);
     if (ok) ticket.current = null;
@@ -640,7 +641,7 @@ function Create({ view, room, onDone }: { view: RoomView; room: Room; onDone: ()
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ticket = useRef(crypto.randomUUID());
+  const ticket = useRef(newId());
 
   const name = who === ABSENT ? absent.trim() : (people.find((p) => p.id === who)?.nickname ?? "");
   // Os modelos começam em um ponto diferente a cada abertura, para a noite não repetir os mesmos.

@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 419 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 420 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -22,6 +22,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   na mesma pasta `.next`: corrompe o dele.
 - Para testar, use a configuração **`deresenha-claude`** do `.claude/launch.json` (porta 3005,
   `NEXT_DIST_DIR=.next-claude`) com `preview_start`. Apague `.next-claude` no fim.
+- No celular, pelo endereço da rede (http), `crypto.randomUUID` não existe: id de pedido sai de `newId` (`src/rooms/id.ts`).
 - Testar sala com vários jogadores: abra abas em origens diferentes para cada uma ter sua credencial:
   `localhost:3005`, `127.0.0.1:3005` e `amigo.localhost:3005`.
 - Painel do navegador escondido congela `requestAnimationFrame`: trocas de fase e animações só andam
