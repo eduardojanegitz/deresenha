@@ -244,7 +244,8 @@ export const EXTRA_UI: Record<
     min: 1,
     max: 6,
     noThemes: true,
-    summary: (c) => `${c.rounds} ${c.rounds === 1 ? "rodada" : "rodadas"}, ${c.rounds === 1 ? "uma figurinha" : `${c.rounds} figurinhas`} de cada pessoa. Épocas: ${joinNames(String(c.epocas).split("|"))}`,
+    options: [{ key: "modo", label: "O que jogar", values: [{ value: "convocar", label: "Hora da Convocação" }, { value: "copa", label: "Mata-mata" }] }],
+    summary: (c) => c.modo === "copa" ? "mata-mata: cada um monta seu time com as figurinhas da turma, e um enfrenta o outro" : `Hora da Convocação, ${c.rounds} ${c.rounds === 1 ? "rodada" : "rodadas"}, ${c.rounds === 1 ? "uma figurinha" : `${c.rounds} figurinhas`} de cada pessoa. Épocas: ${joinNames(String(c.epocas).split("|"))}`,
   },
 };
 

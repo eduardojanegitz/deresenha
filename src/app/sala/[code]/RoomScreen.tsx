@@ -68,15 +68,16 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
 
   const inLobby = view.status === "lobby" || !view.match;
   const running = view.status === "lobby" && autoRunning(view.auto);
-  // Na convocação do Timinho são 60 segundos com botão preso embaixo: as reações saem da frente.
-  const criando = view.status === "playing" && view.match?.game === "timinho" && (view.match.state as { phase: string }).phase === "criar";
+  // Criando figurinha ou montando o time do Timinho, a tela é toda do jogo: as reações saem da frente.
+  const timinho = view.status === "playing" && view.match?.game === "timinho" ? (view.match.state as { phase: string; modo?: string }) : null;
+  const criando = timinho?.phase === "criar" || timinho?.phase === "montar";
   const docked = criando || treino.aberto || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
 
   return (
     <BolsaHost view={view} room={room} embed={embed}>
     {/* Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase. */}
     <div
-      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
+      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto || timinho?.modo === "copa" ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
       // Com o botão principal preso embaixo, reações e missão sobem para não ficar em cima dele.
       style={docked ? ({ "--dock": "80px" } as React.CSSProperties) : undefined}
     >
@@ -214,7 +215,7 @@ function JoinForm({ code, room }: { code: string; room: Room }) {
 /* ---------- cronômetro controlado pelo servidor ---------- */
 
 /** `folga`: a tela zera esse tanto antes do prazo, para o celular ainda mandar o que estava na mão. */
-export function useDeadline(view: RoomView, room: Room, folga = 0) {
+export function useDeadline(view: RoomView, room: Room, folga = 0, quieto = false) {
   const [left, setLeft] = useState<number | null>(null);
   const sent = useRef<number | null>(null);
   const { play } = useSound();
@@ -230,7 +231,7 @@ export function useDeadline(view: RoomView, room: Room, folga = 0) {
       const ms = deadline - room.serverNow();
       const sec = Math.max(0, Math.ceil((ms - folga) / 1000));
       setLeft(sec);
-      if (sec !== lastSec && sec <= 5 && sec > 0) play("tick");
+      if (!quieto && sec !== lastSec && sec <= 5 && sec > 0) play("tick");
       lastSec = sec;
       // Quando o prazo passa, avisa o servidor. Quem comanda avisa na hora; os outros, um pouco
       // depois, caso quem comanda esteja sem sinal. O servidor confere o horário de verdade.
@@ -241,7 +242,7 @@ export function useDeadline(view: RoomView, room: Room, folga = 0) {
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [view.deadline, view.me, view.hostId, room, play, folga]);
+  }, [view.deadline, view.me, view.hostId, room, play, folga, quieto]);
   return left;
 }
 

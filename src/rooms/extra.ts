@@ -37,6 +37,8 @@ import { RSP_CARDS, RSP_THEMES } from "@/content/respostas";
 import { ACESSORIO_IDS, PODER_IDS, TIMINHO } from "@/content/timinho";
 import { CONV_MIN, createConvocacao, DEFAULT_CONV_CONFIG, EPOCAS_MAX, EPOCAS_MIN, lerEpocas, reduceConvocacao, RODADAS_MAX, viewConvocacaoFor, type ConvState } from "@/engine/timinho-convocacao";
 import type { Baralho } from "@/engine/timinho-baralho";
+import { VAGAS } from "@/engine/timinho";
+import { campeaoDe, createCopa, inventado, JOGADAS_MAX, reduceCopa, viewCopaFor, type CopaState } from "@/engine/timinho-copa";
 
 /**
  * Jogos que só existem no Modo Sala e entram por este registro: cada um diz como começa,
@@ -1130,36 +1132,61 @@ const timinhoAction = z.discriminatedUnion("type", [
     parcial: z.boolean().optional(),
   }),
   z.object({ type: z.literal("avaliar"), voto: z.object({ nota: nota10, chute: nota10, marcacao: nota10, folego: nota10 }) }),
+  z.object({
+    type: z.literal("time"),
+    jogadas: z.array(z.discriminatedUnion("type", [z.object({ type: z.literal("dado") }), z.object({ type: z.literal("trocar") }), z.object({ type: z.literal("escalar"), carta: z.string().max(40), vaga: z.enum(VAGAS) })])).max(JOGADAS_MAX),
+    parcial: z.boolean().optional(),
+  }),
   z.object({ type: z.literal("seguir") }),
 ]);
 const convEnv = (ctx: ExtraCtx) => ({ now: ctx.now, absent: ctx.absent });
-const timinho: ExtraDef<ConvState> = {
+/** Um jogo só, dois momentos: criar as figurinhas (Hora da Convocação) e o mata-mata dos times. */
+export type TiminhoState = ConvState | CopaState;
+export const ehCopa = (s: TiminhoState): s is CopaState => "modo" in s;
+const timinho: ExtraDef<TiminhoState> = {
   min: CONV_MIN,
-  defaults: { ...DEFAULT_CONV_CONFIG },
+  defaults: { ...DEFAULT_CONV_CONFIG, modo: "convocar" },
   config(c) {
     const { rounds } = roundsConfig(1, RODADAS_MAX, "rodadas")(c);
     const epocas = lerEpocas(String(c.epocas ?? ""));
     assertRule(epocas.length >= EPOCAS_MIN && epocas.length <= EPOCAS_MAX, "epocas", `Escolha de ${EPOCAS_MIN} a ${EPOCAS_MAX} épocas.`);
-    return { rounds: rounds!, epocas: epocas.join("|") };
+    const modo = c.modo ?? "convocar";
+    assertRule(modo === "convocar" || modo === "copa", "modo", "Escolha entre a convocação e o mata-mata.");
+    return { rounds: rounds!, epocas: epocas.join("|"), modo };
   },
   themes: [],
-  create: (c, players, ctx) => createConvocacao({ rounds: Number(c.rounds), epocas: lerEpocas(String(c.epocas)) }, players, ctx.baralho ?? null, ctx.rng),
+  create: (c, players, ctx) =>
+    c.modo === "copa" ? createCopa(players, ctx.baralho ?? null, convEnv(ctx), ctx.rng) : createConvocacao({ rounds: Number(c.rounds), epocas: lerEpocas(String(c.epocas)) }, players, ctx.baralho ?? null, ctx.rng),
   act(s, raw, ctx) {
     const a = parse(timinhoAction, raw);
     if (a.type === "seguir") {
       hostOnly(ctx);
-      return reduceConvocacao(s, a, convEnv(ctx), ctx.rng);
+      return ehCopa(s) ? reduceCopa(s, a, convEnv(ctx)) : reduceConvocacao(s, a, convEnv(ctx), ctx.rng);
     }
+    if (a.type === "time") {
+      assertRule(ehCopa(s), "phase", "O mata-mata não está valendo agora.");
+      return reduceCopa(s, { ...a, playerId: ctx.actorId }, convEnv(ctx));
+    }
+    assertRule(!ehCopa(s), "phase", "A convocação não está valendo agora.");
     return reduceConvocacao(s, { ...a, playerId: ctx.actorId }, convEnv(ctx), ctx.rng);
   },
-  auto: (s, ctx) => reduceConvocacao(s, { type: "auto" }, convEnv(ctx), ctx.rng),
-  timeUp: (s, ctx) => reduceConvocacao(s, { type: "time-up" }, convEnv(ctx), ctx.rng),
+  auto: (s, ctx) => (ehCopa(s) ? reduceCopa(s, { type: "auto" }, convEnv(ctx)) : reduceConvocacao(s, { type: "auto" }, convEnv(ctx), ctx.rng)),
+  timeUp: (s, ctx) => (ehCopa(s) ? reduceCopa(s, { type: "time-up" }, convEnv(ctx)) : reduceConvocacao(s, { type: "time-up" }, convEnv(ctx), ctx.rng)),
   deadline: (s) => s.deadline,
-  view: (s, viewer) => viewConvocacaoFor(s, viewer),
+  view: (s, viewer) => (ehCopa(s) ? viewCopaFor(s, viewer) : viewConvocacaoFor(s, viewer)),
   ended: (s) => s.phase === "end",
   // Sem citar figurinha: a retrospectiva guarda a frase, e um veto não alcançaria a cópia.
-  highlight: (s) => (s.baralho.figurinhas.length > 0 ? `A turma já convocou ${s.baralho.figurinhas.length} figurinhas no ${TIMINHO.name}.` : null),
+  highlight(s) {
+    if (!ehCopa(s)) return s.baralho.figurinhas.length > 0 ? `A turma já convocou ${s.baralho.figurinhas.length} figurinhas no ${TIMINHO.name}.` : null;
+    const c = campeaoDe(s);
+    return !c ? null : inventado(c) ? `Um time inventado ganhou o mata-mata do ${TIMINHO.name}.` : `O time de ${nameOf(s, c)} ganhou o mata-mata do ${TIMINHO.name}.`;
+  },
 };
+/** O veto não respeita fase nem vez: vale a qualquer hora, nos dois momentos do jogo. */
+export function vetarNoTiminho(s: TiminhoState, a: { playerId: string; id: string; porAusente?: boolean }, ctx: Pick<ExtraCtx, "now" | "absent" | "rng">): TiminhoState {
+  const env = { now: ctx.now, absent: ctx.absent };
+  return ehCopa(s) ? reduceCopa(s, { type: "vetar", ...a }, env) : reduceConvocacao(s, { type: "vetar", ...a }, env, ctx.rng);
+}
 
 export const EXTRA: Record<ExtraGame, ExtraDef> = {
   respostas: respostas as unknown as ExtraDef,

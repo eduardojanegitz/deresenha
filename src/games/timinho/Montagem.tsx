@@ -1,9 +1,9 @@
 "use client";
 
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
-import { completo, novaCampanha, reduceCampanha, VAGA_NOME, VAGAS, verCampanha, type AcaoCampanha, type Campanha, type CartaVista, type Modo, type Vaga } from "@/engine/timinho";
+import { VAGA_NOME, VAGAS, type AcaoCampanha, type CampanhaVista, type CartaVista, type Modo, type Vaga } from "@/engine/timinho";
 import { type Raridade } from "@/engine/timinho-baralho";
 import { useSound } from "@/ui/sound";
 import { Ampliada } from "./Album";
@@ -40,14 +40,20 @@ export function Escolha<T extends string>({ label, value, onChange, options }: {
 }
 
 /**
- * A montagem do time: dado, pacotinho, três figurinhas e o campinho. Quem usa guarda a campanha,
- * para poder apagar o texto de uma figurinha vetada no meio.
+ * A montagem do time: dado, pacotinho, três figurinhas e o campinho. Só desenha: quem usa guarda o
+ * time, no aparelho (`useMontagem`) ou no servidor (Rodada do Dia).
+ *
+ * `agir` faz a jogada e devolve falso se ela não valeu. Dado e trocar com time completo, ou sem
+ * nenhum, começam outro. `modoFixo` esconde a escolha entre Na raça e No olho.
  */
-export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick<Campanha, "amigos" | "epocas" | "cartas">; campanha: Campanha | null; setCampanha: (c: Campanha) => void; children: (outro: () => void) => React.ReactNode }) {
+export function Montagem({ v, agir, modoFixo = false, children }: { v: CampanhaVista | null; agir: (a: AcaoCampanha, modo: Modo) => Promise<boolean>; modoFixo?: boolean; children?: (outro: () => void) => React.ReactNode }) {
   const reduce = !!useReducedMotion();
   const { play } = useSound();
-  const [modo, setModo] = useState<Modo>(campanha?.modo ?? "raca");
-  const [etapa, setEtapa] = useState<Etapa>("dado");
+  const [modo, setModo] = useState<Modo>(v?.modo ?? "raca");
+  const sorteio = v?.sorteio ?? null;
+  const opcoes = sorteio?.opcoes ?? [];
+  // Voltou no meio de um sorteio: as cartas já estão na mesa.
+  const [etapa, setEtapa] = useState<Etapa>(sorteio ? "escolha" : "dado");
   const [viradas, setViradas] = useState<string[]>([]);
   const [tremendo, setTremendo] = useState<string | null>(null);
   const [marcada, setEscolhida] = useState<string | null>(null);
@@ -60,30 +66,20 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
   const depois = useCallback((ms: number, f: () => void) => void relogios.current.push(window.setTimeout(f, ms)), []);
   useEffect(() => () => relogios.current.forEach((t) => window.clearTimeout(t)), []);
 
-  const fim = !!campanha && completo(campanha);
-  const v = useMemo(() => campanha && verCampanha(campanha, fim), [campanha, fim]);
-  const sorteio = v?.sorteio ?? null;
-  const opcoes = sorteio?.opcoes ?? [];
+  const fim = !!v?.completo;
+  const ocupada = (vaga: Vaga) => !!v?.time.find((x) => x.vaga === vaga)?.carta;
+  const cheias = v?.time.filter((x) => x.carta).length ?? 0;
   // Toque atrasado na janela da carta anterior não vale: só conta carta que está na mesa.
   const escolhida = opcoes.some((o) => o.id === marcada) ? marcada : null;
 
-  const faz = (c: Campanha, a: AcaoCampanha) => {
-    setCampanha(reduceCampanha(c, a));
-    setViradas([]);
-    setEscolhida(null);
-  };
-
-  const rola = (a: "dado" | "trocar") => {
+  const rola = async (a: "dado" | "trocar") => {
     if (etapa !== "dado" && etapa !== "escolha") return;
-    const c = campanha && !completo(campanha) ? campanha : novaCampanha(foto, Math.floor(Math.random() * 2 ** 32), modo);
     play(SONS.dado);
     setEtapa("rolando");
     setEscolhida(null);
-    if (c !== campanha) setCampanha(c);
-    depois(reduce ? 0 : 620, () => {
-      faz(c, { type: a });
-      setEtapa("pacote");
-    });
+    const [ok] = await Promise.all([agir({ type: a }, modo), new Promise((r) => depois(reduce ? 0 : 620, () => r(null)))]);
+    setViradas([]);
+    setEtapa(ok ? "pacote" : a === "trocar" ? "escolha" : "dado");
   };
 
   /** Vira uma por vez, da mais comum para a mais rara: o melhor fica para o fim. */
@@ -112,18 +108,21 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
   };
 
   const escala = (carta: CartaVista, vaga: Vaga) => {
-    if (etapa !== "escolha" || !campanha || campanha.time[vaga]) return;
+    if (etapa !== "escolha" || ocupada(vaga)) return;
     const de = cartas.current.get(carta.id)?.getBoundingClientRect();
     const para = vagas.current.get(vaga)?.getBoundingClientRect();
     setVendo(null);
-    if (reduce || !de || !para) return pousa(campanha, carta, vaga);
+    if (reduce || !de || !para) return pousa(carta, vaga);
     setVoo({ carta, vaga, de, para });
     setEtapa("voando");
     play("tap");
   };
 
-  const pousa = (c: Campanha, carta: CartaVista, vaga: Vaga) => {
-    faz(c, { type: "escalar", carta: carta.id, vaga });
+  const pousa = (carta: CartaVista, vaga: Vaga) => {
+    const ultima = cheias === 4;
+    void agir({ type: "escalar", carta: carta.id, vaga }, modo).then((ok) => !ok && setEtapa("escolha"));
+    setViradas([]);
+    setEscolhida(null);
     setVoo(null);
     setEtapa("dado");
     play(SONS.cai);
@@ -134,7 +133,7 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
     depois(reduce ? 0 : 760, () => {
       setReacao(gostou);
       if (gostou === "poxa") play(SONS.poxa);
-      else if (VAGAS.filter((x) => c.time[x]).length === 4) play("win");
+      else if (ultima) play("win");
     });
     depois(2300, () => setReacao(null));
   };
@@ -144,7 +143,7 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
     if (carta) escala(carta, vaga);
   };
   const soltou = (carta: CartaVista, x: number, y: number) => {
-    const perto = VAGAS.filter((k) => !campanha?.time[k])
+    const perto = VAGAS.filter((k) => !ocupada(k))
       .map((k) => {
         const r = vagas.current.get(k)!.getBoundingClientRect();
         return { k, d: Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height * 0.7)), max: r.width * 1.1 };
@@ -161,7 +160,7 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
       <AnimatePresence>
         {/* Um pacote por sorteio: se o de antes ainda está saindo, este nasce novo e fechado. */}
         {etapa === "pacote" && sorteio && (
-          <motion.div key={`${VAGAS.filter((x) => campanha!.time[x]).length}-${campanha!.troca}`} className="pointer-events-none fixed inset-0 z-40 grid place-content-center justify-items-center gap-7 text-white" exit={{ opacity: 1, transition: { duration: 0.32 } }}>
+          <motion.div key={`${cheias}-${v!.troca}`} className="pointer-events-none fixed inset-0 z-40 grid place-content-center justify-items-center gap-7 text-white" exit={{ opacity: 1, transition: { duration: 0.32 } }}>
             <motion.p className="font-display text-center text-[clamp(20px,5.6vw,30px)] leading-tight font-extrabold" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.25 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               Passe o dedo para rasgar
             </motion.p>
@@ -180,13 +179,13 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
         <p className={`relative grid min-h-[44px] place-content-center text-center text-[17px] leading-tight font-semibold min-[1600px]:text-[24px] ${palco ? "z-40 text-white" : ""}`} aria-live="polite">
           {etapa === "virando" && sorteio?.aviso && <span>{sorteio.aviso}</span>}
           {etapa === "escolha" && (escolhida ? "Agora toque na vaga" : (sorteio?.aviso ?? "Arraste para uma vaga ou toque para ver"))}
-          {(etapa === "dado" || etapa === "rolando") && (fim ? "Time fechado. Agora é com eles." : campanha ? `Faltam ${VAGAS.length - Object.keys(campanha.time).length} vagas` : "Sorteie uma época e abra o pacotinho")}
+          {(etapa === "dado" || etapa === "rolando") && (fim ? "Time fechado. Agora é com eles." : v ? (cheias === 4 ? "Falta uma vaga" : `Faltam ${VAGAS.length - cheias} vagas`) : "Sorteie uma época e abra o pacotinho")}
         </p>
 
         {(etapa === "dado" || etapa === "rolando") && (
           <div className="mx-auto grid w-full max-w-[420px] justify-items-center gap-3">
             {fim && etapa === "dado" ? (
-              children(() => rola("dado"))
+              children?.(() => rola("dado"))
             ) : (
               <>
                 <Dado rolando={etapa === "rolando"} />
@@ -195,7 +194,7 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
                 </button>
               </>
             )}
-            {!campanha && <Escolha label="Modo" value={modo} onChange={setModo} options={{ raca: "Na raça", olho: "No olho" }} />}
+            {!v && !modoFixo && <Escolha label="Modo" value={modo} onChange={setModo} options={{ raca: "Na raça", olho: "No olho" }} />}
           </div>
         )}
 
@@ -206,10 +205,10 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
             {etapa !== "pacote" &&
               opcoes.map((c, i) => (
                 <CartaNaMao
-                  key={`${campanha!.troca}-${c.id}`}
+                  key={`${v!.troca}-${c.id}`}
                   carta={c}
                   lugar={i - 1}
-                  virada={viradas.includes(c.id)}
+                  virada={etapa !== "virando" || viradas.includes(c.id)}
                   treme={tremendo === c.id}
                   ligada={etapa === "escolha"}
                   escolhida={escolhida === c.id}
@@ -230,7 +229,7 @@ export function Montagem({ foto, campanha, setCampanha, children }: { foto: Pick
         )}
       </div>
 
-      {voo && <Voando voo={voo} onFim={() => campanha && pousa(campanha, voo.carta, voo.vaga)} />}
+      {voo && <Voando voo={voo} onFim={() => pousa(voo.carta, voo.vaga)} />}
       <Ampliada carta={vendo} onFechar={() => setVendo(null)} fechar="Voltar">
         <button
           className="btn btn-gema"

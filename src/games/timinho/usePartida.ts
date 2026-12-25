@@ -25,7 +25,7 @@ export interface Placar {
 const INICIO: Placar = { nos: 0, eles: 0, min: 0, texto: null, gol: null, cobradas: 0, fase: "jogo" };
 
 /** Toca o roteiro de uma partida: anda o relógio, encena, e conta para a tela só o que mudou. */
-export function usePartida({ jogo, roteiro, time, semente, veloz, onFim }: { jogo: Jogo; roteiro: Roteiro; time: readonly CartaVista[]; semente: number; veloz: number; onFim: () => void }) {
+export function usePartida({ jogo, roteiro, time, duelo = false, semente, veloz, onFim }: { jogo: Jogo; roteiro: Roteiro; duelo?: boolean; time: readonly CartaVista[]; semente: number; veloz: number; onFim: () => void }) {
   const reduce = !!useReducedMotion();
   const { play } = useSound();
   const fisica = useMemo(() => new Fisica(FORMACAO), []);
@@ -69,7 +69,7 @@ export function usePartida({ jogo, roteiro, time, semente, veloz, onFim }: { jog
       if (feito) return;
       feito = true;
       if (c) {
-        setPlacar((a) => ({ ...a, nos: c.nos, eles: c.eles, min: c.min, texto: c.texto ?? a.texto, gol: c.nos > a.nos ? "nos" : c.eles > a.eles ? "eles" : null }));
+        setPlacar((a) => ({ ...a, nos: c.nos, eles: c.eles, min: c.min, texto: c.texto ?? (c.nos + c.eles > a.nos + a.eles ? `Gol! Agora está ${c.nos} a ${c.eles}.` : a.texto), gol: c.nos > a.nos ? "nos" : c.eles > a.eles ? "eles" : null }));
         if (c.tipo === "gol" || c.tipo === "penalti-gol") navigator.vibrate?.([20, 40, 50]);
       } else setPlacar((a) => ({ ...a, fase: "penaltis", cobradas: penal + 1, texto: k!.texto ?? a.texto, gol: null }));
     };
@@ -91,7 +91,7 @@ export function usePartida({ jogo, roteiro, time, semente, veloz, onFim }: { jog
       if (golaco) palco.som(nosso ? "gol" : "golDeles");
       return revela();
     }
-    if (c) encenar(fisica, palco, c, jogo, semente * 31 + p.cena);
+    if (c) encenar(fisica, palco, c, jogo, semente * 31 + p.cena, duelo);
     else {
       if (penal === 0) {
         prepararPenaltis(fisica, jogo);
@@ -99,7 +99,7 @@ export function usePartida({ jogo, roteiro, time, semente, veloz, onFim }: { jog
       }
       cobrar(fisica, palco, k!, penal, semente * 37 + penal);
     }
-  }, [fisica, jogo, semente, termina]);
+  }, [fisica, jogo, semente, duelo, termina]);
 
   useEffect(() => {
     fisica.aoBater = (f) => {
@@ -136,13 +136,17 @@ export function usePartida({ jogo, roteiro, time, semente, veloz, onFim }: { jog
   const dormindo = useMemo(() => dormindoEm(jogo, placar.min), [jogo, placar.min]);
   const humor = (i: number): Mood => {
     const nosso = i < 5;
-    if (nosso && dormindo.has(i) && clima.lado !== "nos") return "sleep";
+    if (dormindo.has(i) && clima.lado !== (nosso ? "nos" : "eles")) return "sleep";
     if (destaque.i === i && destaque.balao === "zzz") return "sleep";
     if (!clima.lado) return "neutral";
     if ((clima.lado === "nos") === nosso) return "happy";
     return clima.quem === i || i % 5 === 0 ? "sad" : "wow";
   };
   // Mãos na cabeça: quem errou, ou o goleiro que tomou.
-  const maos = (i: number) => i < 5 && clima.lado === "eles" && placar.fase !== "fim" && (clima.quem === i || (clima.quem !== null && clima.quem > 4 && i < 2));
+  const maos = (i: number) => {
+    const nosso = i < 5;
+    if ((!nosso && !duelo) || clima.lado !== (nosso ? "eles" : "nos") || placar.fase === "fim" || clima.quem === null) return false;
+    return clima.quem === i || (clima.quem < 5 !== nosso && i % 5 < 2);
+  };
   return { fisica, campo, placar, pular, roupa: { humor, maos, destaque: destaque.i, balao: destaque.balao }, time };
 }

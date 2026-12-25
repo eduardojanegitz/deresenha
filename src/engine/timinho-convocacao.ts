@@ -18,7 +18,7 @@ export const EPOCAS_MIN = 3;
 export const EPOCAS_MAX = 5;
 export const EPOCA_MAX = 28;
 /** Limite do baralho, para a sala não ficar pesada. */
-export const BARALHO_MAX = 72;
+export const BARALHO_MAX = 120;
 export const CRIAR_MS = 60_000;
 export const AVALIAR_MS = 40_000;
 /** O relógio da tela zera antes do servidor: dá tempo de o celular mandar o que já foi escrito. */
@@ -97,7 +97,7 @@ export function lerEpocas(raw: string): string[] {
 /* ---------- a turma no baralho ---------- */
 
 /** Forma da pessoa e, se outra já usa a mesma forma e cor, uma cor emprestada. */
-function vestir(amigos: Amigo[]): Amigo[] {
+export function vestir(amigos: Amigo[]): Amigo[] {
   const usados = new Set<string>();
   return amigos.map(({ cor, ...a }) => {
     const quer = cor ?? a.piece;

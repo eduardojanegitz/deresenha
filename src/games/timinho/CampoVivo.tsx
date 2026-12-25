@@ -54,6 +54,17 @@ export function BotaoRival({ time, kind, mood = "neutral", capitao = false, clas
   );
 }
 
+/** O aro no chão diz de que time é a peça. O segundo time é tracejado: não depende só da cor. */
+export function Aro({ lado, className = "" }: { lado: "a" | "b"; className?: string }) {
+  const cor = lado === "a" ? "#fff" : "var(--color-gema)";
+  return (
+    <svg className={`overflow-visible ${className}`} viewBox="0 0 116 48" aria-hidden="true">
+      <ellipse cx={58} cy={24} rx={55} ry={19} fill={cor} opacity={lado === "a" ? 0.22 : 0.3} />
+      <ellipse cx={58} cy={24} rx={55} ry={19} fill="none" stroke={cor} strokeWidth={lado === "a" ? 4.5 : 6} strokeDasharray={lado === "a" ? undefined : "15 8"} />
+    </svg>
+  );
+}
+
 /* ---------- balões ---------- */
 
 function BalaoDe({ tipo }: { tipo: Balao }) {
@@ -129,7 +140,7 @@ export interface CampoRef {
   desenha: () => void;
 }
 
-export const CampoVivo = forwardRef<CampoRef, { fisica: Fisica; time: readonly CartaVista[]; adversario: Adversario | null; roupa: Vestiario; children?: React.ReactNode }>(function CampoVivo({ fisica, time, adversario, roupa, children }, ref) {
+export const CampoVivo = forwardRef<CampoRef, { fisica: Fisica; time: readonly CartaVista[]; adversario: Adversario | null; rival?: readonly CartaVista[] | null; roupa: Vestiario; children?: React.ReactNode }>(function CampoVivo({ fisica, time, adversario, rival, roupa, children }, ref) {
   const reduce = !!useReducedMotion();
   const caixa = useRef<HTMLDivElement>(null);
   const camera = useRef<HTMLDivElement>(null);
@@ -210,7 +221,8 @@ export const CampoVivo = forwardRef<CampoRef, { fisica: Fisica; time: readonly C
   useEffect(desenha);
 
   const lado = 47 * k;
-  const rivais = adversario ? elenco(adversario) : [];
+  const rivais = rival ?? (adversario ? elenco(adversario) : []);
+  const nomes = rival ? [...time, ...rival] : time;
   const quem = roupa.destaque;
   return (
     <div ref={caixa} className="relative mx-auto w-full" style={{ aspectRatio: `${L} / ${ALTO}` }} aria-hidden="true">
@@ -221,12 +233,8 @@ export const CampoVivo = forwardRef<CampoRef, { fisica: Fisica; time: readonly C
         {[...time, ...rivais].map((x, i) => (
           <div key={i} ref={(el) => void (pecas.current[i] = el)} className="absolute top-0 left-0 origin-bottom will-change-transform" style={{ width: lado, height: lado, marginLeft: -lado / 2, marginTop: -lado * 0.86 }}>
             {/* O nosso time tem um aro claro no chão: a cor da peça é da pessoa, e pode repetir a do adversário. */}
-            {i < 5 && adversario && (
-              <svg className="absolute inset-x-[-24%] bottom-[-26%] w-[148%] overflow-visible" viewBox="0 0 116 48">
-                <ellipse cx={58} cy={24} rx={55} ry={19} fill="#fff" opacity={0.22} />
-                <ellipse cx={58} cy={24} rx={55} ry={19} fill="none" stroke="#fff" strokeWidth={4.500} />
-              </svg>
-            )}
+            {i < 5 && (adversario || rival) && <Aro lado="a" className="absolute inset-x-[-24%] bottom-[-26%] w-[148%]" />}
+            {i >= 5 && rival && <Aro lado="b" className="absolute inset-x-[-24%] bottom-[-26%] w-[148%]" />}
             {typeof x === "string" ? (
               <BotaoRival time={adversario!} kind={x} mood={roupa.humor(i)} capitao={i === 9} />
             ) : x.piece ? (
@@ -246,14 +254,14 @@ export const CampoVivo = forwardRef<CampoRef, { fisica: Fisica; time: readonly C
           </svg>
         </div>
         <TraveViva i={1} refRede={(el) => void (redes.current[1] = el)} />
-        {quem !== null && quem < 5 && (
+        {quem !== null && quem < nomes.length && (
           <div ref={etiqueta} className="absolute top-0 left-1/2 z-[950] w-0">
             {roupa.balao && (
               <span key={`${quem}${roupa.balao}`} className="tim-balao absolute bottom-[calc(var(--l)*0.98)] left-0 -translate-x-1/2" style={{ "--l": `${lado}px` } as React.CSSProperties}>
                 <BalaoDe tipo={roupa.balao} />
               </span>
             )}
-            <span className="font-display absolute top-[10px] left-0 max-w-[104px] -translate-x-1/2 truncate rounded-full bg-[var(--color-tinta)] px-2 py-0.5 text-[13px] leading-tight font-extrabold whitespace-nowrap text-white">{time[quem]!.vetada ? "Reserva" : time[quem]!.nome}</span>
+            <span className="tim-etiqueta font-display absolute top-[10px] left-0 max-w-[104px] -translate-x-1/2 truncate rounded-full bg-[var(--color-tinta)] px-2 py-0.5 text-[13px] leading-tight font-extrabold whitespace-nowrap text-white">{nomes[quem]!.vetada ? "Reserva" : nomes[quem]!.nome}</span>
           </div>
         )}
         {children}

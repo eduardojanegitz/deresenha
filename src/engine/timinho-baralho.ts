@@ -141,3 +141,22 @@ export function vetar(b: Baralho, id: string, amigo: string): Baralho {
  */
 export const apagarTexto = (cartas: readonly Carta[], id: string): Carta[] =>
   cartas.map((c) => (c.id === id ? { ...c, apelido: "", frase: "", acessorios: [], vetada: true } : c));
+
+/* ---------- jogo em andamento, sem segunda cópia do texto ---------- */
+
+/** Os números de uma figurinha como estavam no começo do jogo. O texto fica só no baralho. */
+export interface Fixa extends Pick<Figurinha, "id" | "amigo" | "epoca" | "poder"> {
+  raridade: Raridade;
+  atributos: Atributos;
+}
+export const fixar = (b: Baralho): Fixa[] => cartasDe(b.figurinhas).map(({ id, amigo, epoca, poder, raridade, atributos }) => ({ id, amigo, epoca, poder, raridade, atributos }));
+
+/** Junta de novo os números com o texto. Figurinha que saiu do baralho volta como vetada, sem texto. */
+export function soltar(fixas: readonly Fixa[], b: Baralho): Carta[] {
+  const vivas = new Map(b.figurinhas.map((f) => [f.id, f]));
+  return fixas.map((x) => {
+    const f = vivas.get(x.id);
+    const base = { ...x, nota: 0, controles: x.atributos };
+    return f ? { ...base, apelido: f.apelido, frase: f.frase, acessorios: f.acessorios } : { ...base, apelido: "", frase: "", acessorios: [], vetada: true };
+  });
+}

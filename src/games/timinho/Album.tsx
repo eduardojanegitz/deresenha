@@ -10,17 +10,18 @@ import { Figurinha, RARIDADE_NOME } from "./Figurinha";
 export function Album({ cartas, minhas = [], abrir, estreito = false }: { cartas: readonly CartaVista[]; minhas?: readonly string[]; abrir: (c: CartaVista) => void; estreito?: boolean }) {
   return (
     <div className="grid gap-7 pt-2">
-      {RARIDADES.map((r) => {
+      {/* No olho, os números ficam escondidos enquanto a pessoa monta: um grupo só. */}
+      {[...RARIDADES, null].map((r) => {
         const grupo = cartas.filter((c) => c.raridade === r);
         if (grupo.length === 0) return null;
         return (
-          <section key={r}>
+          <section key={r ?? "todas"}>
             <h2 className="mb-3">
-              {RARIDADE_NOME[r]} <span className="text-[var(--fg-2)]">({grupo.length})</span>
+              {r ? RARIDADE_NOME[r] : "Figurinhas"} <span className="text-[var(--fg-2)]">({grupo.length})</span>
             </h2>
             <div className={`grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 ${estreito ? "lg:grid-cols-4" : "lg:grid-cols-5 min-[1600px]:grid-cols-6"}`}>
               {grupo.map((c) => (
-                <motion.button key={c.id} layout="position" className="relative rounded-2xl text-left" whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 500, damping: 20 }} onClick={() => abrir(c)} aria-label={`Ver ${c.nome} ${c.apelido}, ${RARIDADE_NOME[r]}${minhas.includes(c.id) ? ", sua figurinha" : ""}`}>
+                <motion.button key={c.id} layout="position" className="relative rounded-2xl text-left" whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 500, damping: 20 }} onClick={() => abrir(c)} aria-label={`Ver ${c.nome} ${c.apelido}${r ? `, ${RARIDADE_NOME[r]}` : ""}${minhas.includes(c.id) ? ", sua figurinha" : ""}`}>
                   <Figurinha carta={c} mini inclina />
                   {minhas.includes(c.id) && <span className="absolute -top-2 -left-1.5 z-10 -rotate-6 rounded-full bg-[var(--color-chiclete)] px-2.5 py-1 font-display text-[13px] leading-none font-extrabold text-[var(--color-tinta)] shadow-[0_2px_0_var(--color-chiclete-d)]">Você</span>}
                 </motion.button>

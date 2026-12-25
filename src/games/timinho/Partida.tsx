@@ -7,7 +7,7 @@ import type { CartaVista } from "@/engine/timinho";
 import type { CobrancaCena, Roteiro } from "@/engine/timinho-narracao";
 import type { Fase, Jogo } from "@/engine/timinho-partida";
 import { useSound } from "@/ui/sound";
-import { CampoVivo } from "./CampoVivo";
+import { Aro, CampoVivo } from "./CampoVivo";
 import { SONS } from "./sons";
 import { usePartida, type Placar } from "./usePartida";
 import "./partida.css";
@@ -43,24 +43,31 @@ function Placa({ n, rosa = false }: { n: number; rosa?: boolean }) {
   );
 }
 
-function Letreiro({ jogo, p, cobrancas }: { jogo: Jogo; p: Placar; cobrancas: readonly CobrancaCena[] }) {
-  const adv = adversarioDe(jogo);
+/** `lados`: os nomes de um jogo do mata-mata. Sem eles, é o nosso time contra o adversário da campanha. */
+export function Letreiro({ jogo, p, cobrancas, lados }: { jogo: Jogo; p: Placar; cobrancas: readonly CobrancaCena[]; lados?: { a: string; b: string; aro: boolean } }) {
+  const [a, b] = lados ? [lados.a, lados.b] : [TIMINHO.name, adversarioDe(jogo).name];
   const penal = p.cobradas > 0 || p.fase === "penaltis";
   return (
     <div className="tim-letreiro">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <b className="tim-lado text-right">{TIMINHO.name}</b>
+        <b className="tim-lado text-right">
+          {a}
+          {lados?.aro && <Aro lado="a" className="mt-1 ml-auto block w-[2em]" />}
+        </b>
         <span className="flex items-center gap-2" aria-hidden="true">
           <Placa n={p.nos} />
-          <span className="font-display text-[20px] font-black text-[var(--color-noite-fg-2)]">×</span>
+          <span className="font-display text-[1.25em] font-black text-[var(--color-noite-fg-2)]">×</span>
           <Placa n={p.eles} rosa />
         </span>
-        <b className="tim-lado">{adv.name}</b>
+        <b className="tim-lado">
+          {b}
+          {lados?.aro && <Aro lado="b" className="mt-1 block w-[2em]" />}
+        </b>
       </div>
       <span className="sr-only" role="status">
-        {TIMINHO.name} {p.nos}, {adv.name} {p.eles}
+        {a} {p.nos}, {b} {p.eles}
       </span>
-      <div className="mt-1.5 flex min-h-[26px] items-center justify-center gap-3 text-[14px] font-semibold text-[var(--color-noite-fg-2)]">
+      <div className="tim-info mt-1.5 flex min-h-[26px] items-center justify-center gap-3 text-[14px] font-semibold text-[var(--color-noite-fg-2)]">
         {penal ? (
           <Marcas cobrancas={cobrancas.slice(0, p.cobradas)} />
         ) : (
@@ -124,9 +131,45 @@ export function Narrador({ texto, forte }: { texto: string | null; forte?: boole
   );
 }
 
+function Golaco({ quando }: { quando: string | null }) {
+  const reduce = !!useReducedMotion();
+  return (
+    <AnimatePresence>
+      {quando && (
+        <motion.div key={quando} className="tim-gol" initial={reduce ? { opacity: 0 } : { scale: 0.2, rotate: -16, opacity: 0 }} animate={{ scale: 1, rotate: -5, opacity: 1 }} exit={{ opacity: 0, scale: 1.15, transition: { duration: 0.16 } }} transition={{ type: "spring", stiffness: 480, damping: 15 }} aria-hidden="true">
+          <span className="fig-nome">GOL!</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Um jogo do mata-mata, igual no telão e nos celulares. Quem manda no tempo é o servidor: aqui não há
+ * botões, e quem abre no meio vê o jogo mais rápido, para acabar junto com os outros.
+ */
+export function Confronto({ jogo, roteiro, casa, fora, semente, veloz, resta }: { jogo: Jogo; roteiro: Roteiro; casa: { nome: string; time: readonly CartaVista[] }; fora: { nome: string; time: readonly CartaVista[] } | null; semente: number; veloz: number; resta: number }) {
+  const [v] = useState(() => {
+    const total = [...roteiro.cenas, ...roteiro.cobrancas].reduce((t, c) => t + c.dur, 0);
+    return Math.min(4, Math.max(veloz, total / Math.max(1, resta / 1000 - 3.5)));
+  });
+  const { fisica, campo, placar, roupa } = usePartida({ jogo, roteiro, time: casa.time, duelo: !!fora, semente, veloz: v, onFim: nada });
+  const adversario = fora ? null : adversarioDe(jogo);
+  return (
+    <div className="tim-partida tim-confronto">
+      <Letreiro jogo={jogo} p={placar} cobrancas={roteiro.cobrancas} lados={{ a: casa.nome, b: fora?.nome ?? adversario!.name, aro: !!fora }} />
+      <div className="tim-campo">
+        <CampoVivo ref={campo} fisica={fisica} time={casa.time} adversario={adversario} rival={fora?.time} roupa={roupa} />
+        <Golaco quando={placar.gol && (fora || placar.gol === "nos") ? `${placar.nos}-${placar.eles}` : null} />
+      </div>
+      <Narrador texto={placar.texto} forte={!!placar.gol && (!!fora || placar.gol === "nos")} />
+    </div>
+  );
+}
+const nada = () => {};
+
 /** Uma partida inteira. No fim, os botões dão lugar ao "Seguir". */
 export function Partida({ jogo, roteiro, time, semente, veloz, setVeloz, seguir, onSeguir }: { jogo: Jogo; roteiro: Roteiro; time: readonly CartaVista[]; semente: number; veloz: number; setVeloz: (v: number) => void; seguir: string; onSeguir: () => void }) {
-  const reduce = !!useReducedMotion();
   const [fim, setFim] = useState(false);
   const { fisica, campo, placar, pular, roupa } = usePartida({ jogo, roteiro, time, semente, veloz, onFim: () => setFim(true) });
   const botao = useRef<HTMLButtonElement>(null);
@@ -138,13 +181,7 @@ export function Partida({ jogo, roteiro, time, semente, veloz, setVeloz, seguir,
       <Letreiro jogo={jogo} p={placar} cobrancas={roteiro.cobrancas} />
       <div className="tim-campo">
         <CampoVivo ref={campo} fisica={fisica} time={time} adversario={adversarioDe(jogo)} roupa={roupa} />
-        <AnimatePresence>
-          {placar.gol === "nos" && (
-            <motion.div key={`${placar.nos}`} className="tim-gol" initial={reduce ? { opacity: 0 } : { scale: 0.2, rotate: -16, opacity: 0 }} animate={{ scale: 1, rotate: -5, opacity: 1 }} exit={{ opacity: 0, scale: 1.15, transition: { duration: 0.16 } }} transition={{ type: "spring", stiffness: 480, damping: 15 }} aria-hidden="true">
-              <span className="fig-nome">GOL!</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <Golaco quando={placar.gol === "nos" ? `${placar.nos}` : null} />
       </div>
       <Narrador texto={placar.texto} forte={placar.gol === "nos"} />
       <div className="tim-botoes">

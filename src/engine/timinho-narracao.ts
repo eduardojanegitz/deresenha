@@ -1,8 +1,8 @@
 import { ADVERSARIOS, TIMINHO, limpaFrase } from "@/content/timinho";
-import { MANCHETES, NARRACAO, type Assunto } from "@/content/timinho-narracao";
+import { MANCHETES, NARRACAO, NARRACAO_DUELO, type Assunto } from "@/content/timinho-narracao";
 import { pick, seeded, shuffle, type Rng } from "./core";
 import { semente, type CartaVista } from "./timinho";
-import type { Fase, Jogo, LanceTipo, Resultado } from "./timinho-partida";
+import { LADO_B, passou, type Fase, type Jogo, type LanceTipo, type Resultado } from "./timinho-partida";
 
 /**
  * Timinho, o roteiro das partidas: escolhe os lances que aparecem, quanto cada um dura e o que o
@@ -47,11 +47,11 @@ export const placarDe = (a: number, b: number) => `${Math.max(a, b)} a ${Math.mi
 
 interface Contexto {
   carta: CartaVista;
-  jogo: Jogo;
+  /** Contra quem joga a pessoa da frase, e quem manda lá. */
+  adv: { name: string; cap: string };
   placar: string;
 }
-function preencher(modelo: string, { carta, jogo, placar }: Contexto): string {
-  const adv = ADVERSARIOS.find((a) => a.id === jogo.adversario)!;
+function preencher(modelo: string, { carta, adv, placar }: Contexto): string {
   const nome = carta.vetada ? "Reserva" : carta.nome;
   const valores: Record<string, string> = {
     nome,
@@ -59,7 +59,7 @@ function preencher(modelo: string, { carta, jogo, placar }: Contexto): string {
     frase: carta.vetada ? "a CBF não liberou" : limpaFrase(carta.frase),
     epoca: carta.epoca || "sei lá quando",
     adv: adv.name,
-    cap: adv.capitao.name,
+    cap: adv.cap,
     placar,
   };
   // Um passe só: chaves escritas pela turma ("{nome}") saem como texto.
@@ -67,11 +67,11 @@ function preencher(modelo: string, { carta, jogo, placar }: Contexto): string {
 }
 
 /** Cada frase sai uma vez. Acabaram as do assunto, tenta o próximo; acabaram todas, fica sem. */
-function narrador(rng: Rng) {
+function narrador(rng: Rng, frases: (a: Assunto) => readonly string[] = (a) => NARRACAO[a]) {
   const pilhas = new Map<Assunto, string[]>();
   return (...assuntos: Assunto[]): string | null => {
     for (const a of assuntos) {
-      if (!pilhas.has(a)) pilhas.set(a, shuffle(rng, NARRACAO[a]));
+      if (!pilhas.has(a)) pilhas.set(a, shuffle(rng, frases(a)));
       const frase = pilhas.get(a)!.pop();
       if (frase) return frase;
     }
@@ -86,7 +86,7 @@ const VEZ: Partial<Record<LanceTipo, number>> = { "penalti-perdido": 0, expulso:
 
 type Rascunho = Omit<Cena, "dur" | "texto"> & { rapido?: boolean; assuntos: Assunto[] };
 
-function escolher(jogo: Jogo, rng: Rng, fixo: number): Rascunho[] {
+function escolher(jogo: Jogo, rng: Rng, fixo: number, duelo: boolean): Rascunho[] {
   const { min, max } = DURACAO[jogo.fase === "final" ? "final" : "jogo"];
   let [nos, eles] = [0, 0];
   let [perdeu, ganhou] = [false, false];
@@ -103,6 +103,13 @@ function escolher(jogo: Jogo, rng: Rng, fixo: number): Rascunho[] {
       else if (empatado && perdeu) assuntos.push("virada");
       else if (nos - eles >= 3) assuntos.push("goleada");
       assuntos.push("gol");
+    } else if (duelo) {
+      // Entre dois times da turma, o narrador vibra com os dois.
+      if (l.penalti) assuntos.push("penaltiGol");
+      if (nos === eles) assuntos.push("empate");
+      else if (empatado && ganhou) assuntos.push("virada");
+      else if (eles - nos >= 3) assuntos.push("goleada");
+      assuntos.push("gol");
     } else {
       if (empatado && ganhou) assuntos.push("viradaDeles");
       else if (eles - nos >= 3) assuntos.push("goleadaDeles");
@@ -117,7 +124,7 @@ function escolher(jogo: Jogo, rng: Rng, fixo: number): Rascunho[] {
 
   // Todo gol aparece. Com gol demais, alguns viram lance rápido: primeiro os deles.
   const tempo = () => fixo + gols.reduce((t, g) => t + (g.rapido ? RAPIDO : 3.2), 0);
-  const fila = [...gols].sort((a, b) => a.assuntos.length - b.assuntos.length || Number(a.tipo !== "gol-sofrido") - Number(b.tipo !== "gol-sofrido") || b.min - a.min);
+  const fila = [...gols].sort((a, b) => a.assuntos.length - b.assuntos.length || (duelo ? 0 : Number(a.tipo !== "gol-sofrido") - Number(b.tipo !== "gol-sofrido")) || b.min - a.min);
   for (const g of fila) if (tempo() > max) g.rapido = true;
 
   const usados = new Set<Rascunho>(gols);
@@ -138,7 +145,7 @@ function escolher(jogo: Jogo, rng: Rng, fixo: number): Rascunho[] {
     const m = 5 + Math.floor(rng() * 82);
     const i = cenas.findIndex((c) => c.min > m);
     const antes = i === 0 ? null : cenas[(i < 0 ? cenas.length : i) - 1];
-    cenas.splice(i < 0 ? cenas.length : i, 0, { tipo: "meio", min: m, quem: 1 + Math.floor(rng() * 4), nos: antes?.nos ?? 0, eles: antes?.eles ?? 0, assuntos: ["meio"] });
+    cenas.splice(i < 0 ? cenas.length : i, 0, { tipo: "meio", min: m, quem: 1 + Math.floor(rng() * 4) + (duelo && rng() < 0.5 ? LADO_B : 0), nos: antes?.nos ?? 0, eles: antes?.eles ?? 0, assuntos: ["meio"] });
     total += 2.8;
   }
   return cenas;
@@ -146,35 +153,40 @@ function escolher(jogo: Jogo, rng: Rng, fixo: number): Rascunho[] {
 
 const arredonda = (v: number) => Math.round(v * 100) / 100;
 
-function roteiroDe(jogo: Jogo, g: number, time: readonly CartaVista[], rng: Rng, frase: ReturnType<typeof narrador>): Roteiro {
+/** `rivais`: contra quem joga cada lado. O segundo só existe entre dois times da turma. */
+function roteiroDe(jogo: Jogo, final: boolean, time: readonly CartaVista[], rivais: readonly Contexto["adv"][], rng: Rng, frase: ReturnType<typeof narrador>): Roteiro {
+  const duelo = rivais.length > 1;
   const { min, max } = DURACAO[jogo.fase === "final" ? "final" : "jogo"];
   const alguem = () => Math.floor(rng() * time.length);
-  const fala = (modelo: string | null, quem: number, placar: string) => modelo && preencher(modelo, { carta: time[quem]!, jogo, placar });
+  const fala = (modelo: string | null, quem: number, placar: string) => modelo && preencher(modelo, { carta: time[quem]!, adv: rivais[quem < LADO_B ? 0 : 1]!, placar });
   const dura = (t: string | null) => (t === null ? RAPIDO : Math.min(3.9, Math.max(2.3, 1.2 + t.length / 38)));
+
+  /** Alguém de quem ganhou o jogo: o fim de um duelo é contado por esse lado. */
+  const doVencedor = () => (passou(jogo) ? 0 : LADO_B) + Math.floor(rng() * LADO_B);
 
   const cenas: Cena[] = [];
   const poe = (c: Omit<Cena, "dur" | "texto">, assuntos: Assunto[]) => {
     // Gol sofrido não tem autor: a conta vai para o goleiro ou para a zaga.
-    const citado = c.quem ?? (c.tipo === "gol-sofrido" ? Math.floor(rng() * 2) : alguem());
+    const citado = c.quem ?? (c.tipo === "gol-sofrido" ? (duelo ? LADO_B : 0) + Math.floor(rng() * 2) : c.tipo === "apito" && duelo ? doVencedor() : alguem());
     const texto = assuntos.length === 0 ? null : fala(frase(...assuntos), citado, placarDe(c.nos, c.eles));
     cenas.push({ ...c, texto, dur: dura(texto) + (ehGol(c.tipo) && texto ? 0.5 : 0) });
   };
 
   poe({ tipo: "inicio", min: 0, quem: null, nos: 0, eles: 0 }, ["abertura"]);
-  for (const c of escolher(jogo, rng, 5.8)) {
+  for (const c of escolher(jogo, rng, 5.8, duelo)) {
     let { quem } = c;
     let assuntos = c.rapido ? [] : c.assuntos;
     if (c.tipo === "meio" && rng() < 0.45) {
       // O poder de alguém também rende assunto.
       const com = (p: CartaVista["poder"]) => time.findIndex((x) => x.poder === p);
-      const [dono, a] = g === 6 && com("final") >= 0 ? [com("final"), "aparece" as const] : com("caixa") >= 0 ? [com("caixa"), "caixa" as const] : [com("fominha"), "fominha" as const];
+      const [dono, a] = final && com("final") >= 0 ? [com("final"), "aparece" as const] : com("caixa") >= 0 ? [com("caixa"), "caixa" as const] : [com("fominha"), "fominha" as const];
       if (dono >= 0) [quem, assuntos] = [dono, [a, "meio"]];
     }
     const { rapido: _r, assuntos: _a, ...cena } = c;
     poe({ ...cena, quem }, assuntos);
   }
   const dif = jogo.nos - jogo.eles;
-  const fim: Assunto[] = jogo.penaltis ? ["paraPenaltis", "empateFinal"] : dif === 0 ? ["empateFinal"] : dif >= 3 ? ["vitoriaGorda", "vitoria"] : dif > 0 ? ["vitoria"] : dif <= -3 ? ["derrotaFeia", "derrota"] : ["derrota", "derrotaFeia"];
+  const fim: Assunto[] = jogo.penaltis ? ["paraPenaltis", "empateFinal"] : dif === 0 ? ["empateFinal"] : dif >= 3 || (duelo && dif <= -3) ? ["vitoriaGorda", "vitoria"] : dif > 0 || duelo ? ["vitoria"] : dif <= -3 ? ["derrotaFeia", "derrota"] : ["derrota", "derrotaFeia"];
   poe({ tipo: "apito", min: 90, quem: null, nos: jogo.nos, eles: jogo.eles }, fim);
 
   // Acerta a soma: dentro do tempo do jogo, sem mexer na ordem.
@@ -186,18 +198,35 @@ function roteiroDe(jogo: Jogo, g: number, time: readonly CartaVista[], rng: Rng,
   let [nos, eles] = [0, 0];
   for (const c of jogo.penaltis?.cobrancas ?? []) {
     if (c.entrou) c.nosso ? nos++ : eles++;
-    const assunto: Assunto = c.nosso ? (c.entrou ? "cobrou" : "perdeu") : c.entrou ? "cobrouDeles" : "perdeuDeles";
+    const assunto: Assunto = c.nosso || duelo ? (c.entrou ? "cobrou" : "perdeu") : c.entrou ? "cobrouDeles" : "perdeuDeles";
     cobrancas.push({ ...c, nos, eles, dur: COBRANCA, texto: fala(frase(assunto), c.quem ?? 0, "") });
   }
   const p = jogo.penaltis;
-  return { cenas, cobrancas, veredito: p ? fala(frase(p.nos > p.eles ? "passou" : "caiuPenaltis"), alguem(), placarDe(p.nos, p.eles)) : null };
+  return { cenas, cobrancas, veredito: p ? fala(frase(p.nos > p.eles || duelo ? "passou" : "caiuPenaltis"), duelo ? doVencedor() : alguem(), placarDe(p.nos, p.eles)) : null };
 }
 
 /** O roteiro dos jogos da campanha. `time` na ordem das vagas, com tudo aberto. */
 export function narrar(seed: number, time: readonly CartaVista[], r: Resultado): Roteiro[] {
   const frase = narrador(seeded(semente(seed, "frases")));
-  return r.jogos.map((j, g) => roteiroDe(j, g, time, seeded(semente(seed, "roteiro", g)), frase));
+  return r.jogos.map((j, g) => roteiroDe(j, g === 6, time, [rivalDe(j)], seeded(semente(seed, "roteiro", g)), frase));
 }
+const rivalDe = (j: Jogo) => {
+  const adv = ADVERSARIOS.find((a) => a.id === j.adversario)!;
+  return { name: adv.name, cap: adv.capitao.name };
+};
+
+/** Uma partida do mata-mata. Sem `rival`, o adversário é um time inventado. */
+export function narrarConfronto(seed: number, jogo: Jogo, casa: { nome: string; time: readonly CartaVista[] }, rival: { nome: string; time: readonly CartaVista[] } | null): Roteiro {
+  const rng = seeded(semente(seed, "roteiro", 0));
+  const final = jogo.fase === "final";
+  if (!rival) return roteiroDe(jogo, final, casa.time, [rivalDe(jogo)], rng, narrador(seeded(semente(seed, "frases"))));
+  const chefe = (t: readonly CartaVista[]) => (t[4]!.vetada ? "o atacante" : t[4]!.nome);
+  const rivais = [{ name: rival.nome, cap: chefe(rival.time) }, { name: casa.nome, cap: chefe(casa.time) }];
+  return roteiroDe(jogo, final, [...casa.time, ...rival.time], rivais, rng, narrador(seeded(semente(seed, "frases")), frasesDuelo));
+}
+/** Entre dois times da turma não existe "o nosso": saem as frases que torcem só para um lado. */
+const TORCE = /\bnoss[oa]s?\b|\ba gente\b|\bganhamos\b|\beles\b/i;
+const frasesDuelo = (a: Assunto): readonly string[] => NARRACAO_DUELO[a] ?? NARRACAO[a].filter((f) => !TORCE.test(f));
 
 /* ---------- jornal ---------- */
 

@@ -51,6 +51,8 @@ export interface Lance {
   min: number;
   tipo: LanceTipo;
   quem: number | null;
+  /** Gol sofrido de pênalti: só muda o que o narrador diz. */
+  penalti?: boolean;
 }
 
 export interface Penaltis {
@@ -111,14 +113,14 @@ export function golsPor(u: number, media: number): number {
 /* ---------- pênaltis ---------- */
 
 /** Cinco para cada lado, alternadas; acaba quando não dá mais para alcançar. Depois, uma a uma. */
-export function baterPenaltis(rng: Rng, batedores: readonly number[]): Penaltis {
+export function baterPenaltis(rng: Rng, batedores: readonly number[], deles: readonly number[] = []): Penaltis {
   const placar = [0, 0];
   const cobrancas: Penaltis["cobrancas"] = [];
   for (let rodada = 0; ; rodada++) {
     for (const lado of [0, 1] as const) {
       const entrou = rng() < AJUSTE.penalti;
       if (entrou) placar[lado]!++;
-      cobrancas.push({ nosso: lado === 0, quem: lado === 0 ? (batedores[rodada % batedores.length] ?? null) : null, entrou });
+      cobrancas.push({ nosso: lado === 0, quem: (lado === 0 ? batedores[rodada % batedores.length] : deles[rodada % Math.max(1, deles.length)]) ?? null, entrou });
       const restam = [Math.max(0, 4 - rodada), Math.max(0, 5 - rodada - lado)];
       const decidido = placar[0]! > placar[1]! + restam[1]! || placar[1]! > placar[0]! + restam[0]!;
       // Na morte súbita, os dois batem antes de decidir.
@@ -134,31 +136,23 @@ export interface Opcoes {
   poderes?: boolean;
 }
 
-function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean): Jogo {
-  const adv = ADVERSARIOS[g]!;
-  const fase = FASES[g]!;
-  const sorte = seeded(semente(seed, "jogo", g));
-  const enfeite = seeded(semente(seed, "enfeite", g));
-  // Quantidade fixa de sorteios, aconteça o que acontecer com o time.
-  const uNos = Array.from({ length: PEDACOS }, sorte);
-  const uEles = Array.from({ length: PEDACOS }, sorte);
-  const uJogador = time.map(() => ({ poder: sorte(), quando: Math.floor(sorte() * PEDACOS), cobra: sorte(), imprevisto: sorte(), hora: Math.floor(sorte() * PEDACOS) }));
+/** A sorte de uma pessoa num jogo, sorteada antes de olhar quem ela é. */
+const sorteDe = (sorte: Rng) => ({ poder: sorte(), quando: Math.floor(sorte() * PEDACOS), cobra: sorte(), imprevisto: sorte(), hora: Math.floor(sorte() * PEDACOS) });
 
-  const minuto = (pedaco: number) => pedaco * 15 + 1 + Math.floor(enfeite() * 15);
+/** Um time em campo: os lances dos poderes e a força em cada pedaço do jogo. */
+function emCampo(time: readonly Carta[], u: readonly ReturnType<typeof sorteDe>[], { poderes, final, minuto }: { poderes: boolean; final: boolean; minuto: (pedaco: number) => number }) {
   const lances: Lance[] = [];
   const tem = (i: number, p: Carta["poder"]) => poderes && time[i]!.poder === p;
-
   /** Pedaço a partir do qual a pessoa está expulsa. */
   const expulso = time.map(() => PEDACOS);
   const vermelhos = new Set<number>();
   const fora = time.map(() => new Set<number>());
   let moralDesde = PEDACOS;
-  let nos = 0;
-  let eles = 0;
+  let gols = 0;
 
   if (poderes) {
     time.forEach((_, i) => {
-      const u = uJogador[i]!;
+      const s = u[i]!;
       if (tem(i, "atrasado")) {
         fora[i]!.add(0);
         lances.push({ min: 15, tipo: "chegou", quem: i });
@@ -166,44 +160,44 @@ function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean
       if (tem(i, "some")) lances.push({ min: 46, tipo: "sumiu", quem: i });
       const expulsa = () => {
         // Só passa a valer no pedaço seguinte ao do cartão.
-        expulso[i] = u.quando + 1;
+        expulso[i] = s.quando + 1;
         vermelhos.add(i);
         // O cartão sai no último minuto do pedaço: até ali a pessoa ainda joga, e pode até fazer gol.
-        lances.push({ min: (u.quando + 1) * 15, tipo: "expulso", quem: i });
+        lances.push({ min: (s.quando + 1) * 15, tipo: "expulso", quem: i });
       };
       if (tem(i, "area")) {
-        if (u.poder < AJUSTE.areaPenalti) {
-          const gol = u.cobra < AJUSTE.penalti;
-          if (gol) nos++;
+        if (s.poder < AJUSTE.areaPenalti) {
+          const gol = s.cobra < AJUSTE.penalti;
+          if (gol) gols++;
           // Quem ainda não chegou não cava pênalti; "Cai na área" nunca é quem chega atrasado.
-          lances.push({ min: minuto(u.quando), tipo: gol ? "penalti-gol" : "penalti-perdido", quem: i });
-        } else if (u.poder > 1 - AJUSTE.areaExpulso) expulsa();
+          lances.push({ min: minuto(s.quando), tipo: gol ? "penalti-gol" : "penalti-perdido", quem: i });
+        } else if (s.poder > 1 - AJUSTE.areaExpulso) expulsa();
       }
       if (tem(i, "juiz")) {
-        if (u.poder < AJUSTE.juizMoral) {
-          moralDesde = Math.min(moralDesde, u.quando);
-          lances.push({ min: minuto(u.quando), tipo: "moral", quem: i });
-        } else if (u.poder > 1 - AJUSTE.juizExpulso) expulsa();
+        if (s.poder < AJUSTE.juizMoral) {
+          moralDesde = Math.min(moralDesde, s.quando);
+          lances.push({ min: minuto(s.quando), tipo: "moral", quem: i });
+        } else if (s.poder > 1 - AJUSTE.juizExpulso) expulsa();
       }
-      if (u.imprevisto < AJUSTE.imprevisto && !tem(i, "nunca") && u.hora < expulso[i]! && !fora[i]!.has(u.hora)) {
-        const volta = Math.min(PEDACOS, u.hora + AJUSTE.imprevistoPedacos);
-        for (let b = u.hora; b < volta; b++) fora[i]!.add(b);
-        lances.push({ min: u.hora * 15 + 1, tipo: "imprevisto", quem: i });
+      if (s.imprevisto < AJUSTE.imprevisto && !tem(i, "nunca") && s.hora < expulso[i]! && !fora[i]!.has(s.hora)) {
+        const volta = Math.min(PEDACOS, s.hora + AJUSTE.imprevistoPedacos);
+        for (let b = s.hora; b < volta; b++) fora[i]!.add(b);
+        lances.push({ min: s.hora * 15 + 1, tipo: "imprevisto", quem: i });
         if (volta < Math.min(PEDACOS, expulso[i]!)) lances.push({ min: volta * 15 + 1, tipo: "volta", quem: i });
       }
     });
   }
 
-  for (let b = 0; b < PEDACOS; b++) {
-    const emCampo = time.map((_, i) => b < expulso[i]! && !fora[i]!.has(b));
+  const noPedaco = (b: number) => {
+    const presente = time.map((_, i) => b < expulso[i]! && !fora[i]!.has(b));
     const agora = time.map((c, i) => {
-      if (!emCampo[i]) return vezes(c.atributos, 0);
+      if (!presente[i]) return vezes(c.atributos, 0);
       let a = c.atributos;
-      if (tem(i, "final") && g === 6) a = mais(a, AJUSTE.finalBonus);
+      if (tem(i, "final") && final) a = mais(a, AJUSTE.finalBonus);
       if (tem(i, "fominha")) a = { ...a, chute: a.chute + AJUSTE.fominhaChute };
       if (poderes) {
         time.forEach((_, j) => {
-          if (j === i || !emCampo[j]) return;
+          if (j === i || !presente[j]) return;
           if (tem(j, "caixa")) a = mais(a, AJUSTE.caixaBonus);
           if (tem(j, "fominha") && !tem(i, "nunca")) a = { ...a, chute: Math.max(0, a.chute - AJUSTE.fominhaColegas) };
         });
@@ -211,36 +205,112 @@ function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean
       }
       return tem(i, "some") && b >= PEDACOS / 2 ? vezes(a, AJUSTE.someFator) : a;
     });
-    const f = forcas(agora);
-    const pro = golsPor(uNos[b]!, (AJUSTE.gols * Math.exp((f.ataque - adv.forca) / AJUSTE.escala)) / PEDACOS);
-    const contra = golsPor(uEles[b]!, (AJUSTE.gols * Math.exp((adv.forca - f.defesa) / AJUSTE.escala)) / PEDACOS);
-    nos += pro;
-    eles += contra;
-
     // Quem fez: pesa quem ataca mais. Zagueiro e goleiro fazem gol de vez em quando.
     const pesos = agora.map((a, i) => a.chute * (i === ATAQUE ? 0.55 : i === GOL ? 0.01 : i === ZAGA ? 0.06 : 0.19));
     const total = pesos.reduce((t, p) => t + p, 0);
-    const autor = () => {
+    const autor = (enfeite: Rng) => {
       let r = enfeite() * total;
       const i = pesos.findIndex((p) => (r -= p) < 0);
       return i < 0 ? null : i;
     };
-    for (let k = 0; k < pro; k++) lances.push({ min: minuto(b), tipo: "gol", quem: autor() });
-    for (let k = 0; k < contra; k++) lances.push({ min: minuto(b), tipo: "gol-sofrido", quem: null });
+    return { presente, forca: forcas(agora), autor };
+  };
+  return { lances, gols, vermelhos, noPedaco };
+}
+
+const media = (ataque: number, defesa: number) => (AJUSTE.gols * Math.exp((ataque - defesa) / AJUSTE.escala)) / PEDACOS;
+const ordenar = (lances: Lance[]) => lances.sort((a, b) => a.min - b.min || Number(a.tipo === "expulso") - Number(b.tipo === "expulso"));
+const quemBate = (vermelhos: ReadonlySet<number>) => [ATAQUE, MEIO2, MEIO1, ZAGA, GOL].filter((i) => !vermelhos.has(i));
+const placarFinal = (nos: number, eles: number): Jogo["resultado"] => (nos > eles ? "vitoria" : nos === eles ? "empate" : "derrota");
+
+function jogar(seed: number, g: number, time: readonly Carta[], poderes: boolean): Jogo {
+  return contra(seed, g, time, ADVERSARIOS[g]!, FASES[g]!, poderes);
+}
+
+/** Um time da turma contra um time inventado, que só tem força. `g` separa a sorte de cada jogo. */
+export function contra(seed: number, g: number, time: readonly Carta[], adv: { id: string; forca: number }, fase: Fase, poderes = true): Jogo {
+  const sorte = seeded(semente(seed, "jogo", g));
+  const enfeite = seeded(semente(seed, "enfeite", g));
+  // Quantidade fixa de sorteios, aconteça o que acontecer com o time.
+  const uNos = Array.from({ length: PEDACOS }, sorte);
+  const uEles = Array.from({ length: PEDACOS }, sorte);
+  const uJogador = time.map(() => sorteDe(sorte));
+  const minuto = (pedaco: number) => pedaco * 15 + 1 + Math.floor(enfeite() * 15);
+  const meu = emCampo(time, uJogador, { poderes, final: fase === "final", minuto });
+  const { lances } = meu;
+  let nos = meu.gols;
+  let eles = 0;
+
+  for (let b = 0; b < PEDACOS; b++) {
+    const { presente, forca: f, autor } = meu.noPedaco(b);
+    const pro = golsPor(uNos[b]!, media(f.ataque, adv.forca));
+    const sofridos = golsPor(uEles[b]!, media(adv.forca, f.defesa));
+    nos += pro;
+    eles += sofridos;
+    for (let k = 0; k < pro; k++) lances.push({ min: minuto(b), tipo: "gol", quem: autor(enfeite) });
+    for (let k = 0; k < sofridos; k++) lances.push({ min: minuto(b), tipo: "gol-sofrido", quem: null });
     // Lances sem gol, para a narração ter do que falar.
-    if (enfeite() < 0.2 && emCampo[GOL]) lances.push({ min: minuto(b), tipo: "defesa", quem: GOL });
+    if (enfeite() < 0.2 && presente[GOL]) lances.push({ min: minuto(b), tipo: "defesa", quem: GOL });
     if (enfeite() < 0.2) {
-      const quem = autor();
+      const quem = autor(enfeite);
       if (quem !== null) lances.push({ min: minuto(b), tipo: "erro", quem });
     }
   }
 
-  lances.sort((a, b) => a.min - b.min || Number(a.tipo === "expulso") - Number(b.tipo === "expulso"));
-  const mataMata = fase !== "grupo";
-  const batedores = [ATAQUE, MEIO2, MEIO1, ZAGA, GOL].filter((i) => !vermelhos.has(i));
-  const penaltis = mataMata && nos === eles ? baterPenaltis(seeded(semente(seed, "penaltis", g)), batedores) : null;
-  return { adversario: adv.id, fase, nos, eles, lances, penaltis, resultado: nos > eles ? "vitoria" : nos === eles ? "empate" : "derrota" };
+  ordenar(lances);
+  const penaltis = fase !== "grupo" && nos === eles ? baterPenaltis(seeded(semente(seed, "penaltis", g)), quemBate(meu.vermelhos)) : null;
+  return { adversario: adv.id, fase, nos, eles, lances, penaltis, resultado: placarFinal(nos, eles) };
 }
+
+/** Posição de quem joga do outro lado: as peças 5 a 9. */
+export const LADO_B = 5;
+
+/**
+ * Dois times da turma, um contra o outro: os dois têm poderes, e a conta é a mesma para os dois
+ * lados. Nos lances, `quem` de 0 a 4 é do primeiro time, e de 5 a 9, do segundo.
+ */
+export function duelo(seed: number, g: number, a: readonly Carta[], b: readonly Carta[], fase: Fase): Jogo {
+  const sorte = seeded(semente(seed, "jogo", g));
+  const enfeite = seeded(semente(seed, "enfeite", g));
+  const uA = Array.from({ length: PEDACOS }, sorte);
+  const uB = Array.from({ length: PEDACOS }, sorte);
+  const minuto = (pedaco: number) => pedaco * 15 + 1 + Math.floor(enfeite() * 15);
+  const opcoes = { poderes: true, final: fase === "final", minuto };
+  const meu = emCampo(a, a.map(() => sorteDe(sorte)), opcoes);
+  const outro = emCampo(b, b.map(() => sorteDe(sorte)), opcoes);
+  let nos = meu.gols;
+  let eles = outro.gols;
+  const lances: Lance[] = [
+    ...meu.lances,
+    // Pênalti do outro lado: ou é gol sofrido, ou é defesa do nosso goleiro.
+    ...outro.lances.map((l): Lance => (l.tipo === "penalti-gol" ? { ...l, tipo: "gol-sofrido", quem: l.quem! + LADO_B, penalti: true } : l.tipo === "penalti-perdido" ? { ...l, tipo: "defesa", quem: GOL } : { ...l, quem: l.quem! + LADO_B })),
+  ];
+  for (let t = 0; t < PEDACOS; t++) {
+    const [x, y] = [meu.noPedaco(t), outro.noPedaco(t)];
+    const pro = golsPor(uA[t]!, media(x.forca.ataque, y.forca.defesa));
+    const sofridos = golsPor(uB[t]!, media(y.forca.ataque, x.forca.defesa));
+    nos += pro;
+    eles += sofridos;
+    for (let k = 0; k < pro; k++) lances.push({ min: minuto(t), tipo: "gol", quem: x.autor(enfeite) });
+    for (let k = 0; k < sofridos; k++) {
+      const quem = y.autor(enfeite);
+      lances.push({ min: minuto(t), tipo: "gol-sofrido", quem: quem === null ? null : quem + LADO_B });
+    }
+    for (const [lado, mais] of [[x, 0], [y, LADO_B]] as const) {
+      if (enfeite() < 0.12 && lado.presente[GOL]) lances.push({ min: minuto(t), tipo: "defesa", quem: GOL + mais });
+      if (enfeite() < 0.12) {
+        const quem = lado.autor(enfeite);
+        if (quem !== null) lances.push({ min: minuto(t), tipo: "erro", quem: quem + mais });
+      }
+    }
+  }
+  ordenar(lances);
+  const penaltis = nos === eles ? baterPenaltis(seeded(semente(seed, "penaltis", g)), quemBate(meu.vermelhos), quemBate(outro.vermelhos).map((i) => i + LADO_B)) : null;
+  return { adversario: "", fase, nos, eles, lances, penaltis, resultado: placarFinal(nos, eles) };
+}
+
+/** O primeiro time passou? */
+export const passou = (j: Pick<Jogo, "resultado" | "penaltis">) => j.resultado === "vitoria" || (!!j.penaltis && j.penaltis.nos > j.penaltis.eles);
 
 /** A campanha inteira. O resultado só fala de posições: nenhum nome fica guardado nele. */
 export function simular(seed: number, time: readonly Carta[], { poderes = true }: Opcoes = {}): Resultado {

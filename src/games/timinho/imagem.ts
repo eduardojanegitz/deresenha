@@ -20,6 +20,8 @@ export interface Capa {
   /** Sete casas: nulo quando a campanha acabou antes. */
   jogos: { rotulo: string; adversario: Adversario; placar: string | null; penaltis: string | null; resultado: "vitoria" | "empate" | "derrota" | null }[];
   data: string;
+  /** Endereço do convite da turma. Só vem se a pessoa escolher pôr. */
+  link?: string;
 }
 type G = CanvasRenderingContext2D;
 
@@ -166,6 +168,10 @@ export async function desenharCapa(c: Capa): Promise<HTMLCanvasElement> {
   g.font = `700 26px ${ui}`;
   g.textAlign = "center";
   g.fillStyle = "#6b5a35";
-  g.fillText(`${TIMINHO.name}, no DeResenha`, IMG_W / 2, 1890);
+  if (c.link) {
+    g.font = `700 30px ${ui}`;
+    g.fillStyle = TINTA;
+    g.fillText(`Entre na turma: ${c.link}`, IMG_W / 2, 1888, IMG_W - 2 * M);
+  } else g.fillText(`${TIMINHO.name}, no DeResenha`, IMG_W / 2, 1890);
   return tela;
 }

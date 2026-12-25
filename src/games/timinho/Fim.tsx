@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VAGAS, VAGA_NOME, type CartaVista } from "@/engine/timinho";
 import type { Jornal } from "@/engine/timinho-narracao";
 import { FASES, type Resultado } from "@/engine/timinho-partida";
+import { Toggle } from "@/ui/play";
 import { shareCanvas } from "@/ui/shareResult";
 import { TIMINHO } from "@/content/timinho";
 import { Ampliada } from "./Album";
@@ -19,7 +20,7 @@ import { adversarioDe } from "./Partida";
 
 const ROTULO = ["1º jogo", "2º jogo", "3º jogo", "Oitavas", "Quartas", "Semi", "Final"];
 
-export function Fim({ r, time, jornal, olho, onDeNovo, sair }: { r: Resultado; time: readonly CartaVista[]; jornal: Jornal; olho: boolean; onDeNovo: () => void; sair?: () => void }) {
+export function Fim({ r, time, jornal, olho, convite, children }: { r: Resultado; time: readonly CartaVista[]; jornal: Jornal; olho: boolean; convite?: string; children: React.ReactNode }) {
   const reduce = !!useReducedMotion();
   const [vendo, setVendo] = useState<string | null>(null);
   const fechar = useCallback(() => setVendo(null), []);
@@ -39,17 +40,8 @@ export function Fim({ r, time, jornal, olho, onDeNovo, sair }: { r: Resultado; t
           </p>
         </motion.div>
         <Trilha jogos={r.jogos} agora={-1} />
-        <Capa r={r} time={time} jornal={jornal} olho={olho} />
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <button className="btn btn-ghost" onClick={onDeNovo}>
-            Montar outro time
-          </button>
-          {sair && (
-            <button className="btn btn-ghost" onClick={sair}>
-              Voltar para a sala
-            </button>
-          )}
-        </div>
+        <Capa r={r} time={time} jornal={jornal} olho={olho} convite={convite} />
+        <div className="grid gap-2.5 sm:grid-cols-2">{children}</div>
         <section>
           <h2 className="mb-3">{olho ? "Agora com os números" : "O time"}</h2>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-5">
@@ -70,7 +62,10 @@ export function Fim({ r, time, jornal, olho, onDeNovo, sair }: { r: Resultado; t
 }
 
 /** A capa do jornal: fica pronta sozinha, para o botão responder na hora (o iPhone exige). */
-function Capa({ r, time, jornal, olho }: { r: Resultado; time: readonly CartaVista[]; jornal: Jornal; olho: boolean }) {
+function Capa({ r, time, jornal, olho, convite }: { r: Resultado; time: readonly CartaVista[]; jornal: Jornal; olho: boolean; convite?: string }) {
+  // O link da turma nunca entra sozinho: quem recebe a imagem poderia entrar.
+  const [comLink, setComLink] = useState(false);
+  const link = comLink ? convite : undefined;
   const estudio = useRef<HTMLDivElement>(null);
   const tela = useRef<HTMLCanvasElement | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -87,6 +82,7 @@ function Capa({ r, time, jornal, olho }: { r: Resultado; time: readonly CartaVis
           manchete: jornal.manchete,
           pior: jornal.pior,
           olho,
+          link: link?.replace(/^https?:\/\//, ""),
           data: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }),
           gramado: casa.querySelector<SVGSVGElement>("[data-gramado] svg")!,
           time: time.map((c, i) => ({ nome: c.vetada ? "Reserva" : c.nome, u: LUGAR[VAGAS[i]!][0], v: LUGAR[VAGAS[i]!][1], el: casa.querySelector<HTMLElement>(`[data-peca="${i}"]`)! })),
@@ -111,7 +107,7 @@ function Capa({ r, time, jornal, olho }: { r: Resultado; time: readonly CartaVis
       tela.current = null;
       setUrl(null);
     };
-  }, [r, time, jornal, olho]);
+  }, [r, time, jornal, olho, link]);
 
   const enviar = async () => {
     if (!tela.current) return;
@@ -131,6 +127,11 @@ function Capa({ r, time, jornal, olho }: { r: Resultado; time: readonly CartaVis
       <div className="grid content-center gap-3">
         <h2>Saiu no jornal</h2>
         <p className="text-[15px] text-[var(--fg-2)]">A imagem mostra os nomes do time. Confira antes de mandar para fora da turma.</p>
+        {convite && (
+          <Toggle checked={comLink} onChange={setComLink}>
+            Pôr o link da turma na imagem. Quem receber vai poder entrar.
+          </Toggle>
+        )}
         <button className="btn btn-gema" disabled={!url} onClick={enviar}>
           Compartilhar
         </button>

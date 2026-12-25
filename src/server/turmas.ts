@@ -6,6 +6,7 @@ import { CODE_ALPHABET } from "@/rooms/schema";
 import { DEVICE_CODE_LENGTH, INVITE_LENGTH } from "@/turma/schema";
 import { db } from "./db";
 import { RoomError } from "./rooms";
+import { esquecerNoTiminho, esquecerTudoNoTiminho } from "./timinho";
 
 /**
  * Serviço da Bolsa da Turma. Mesmo modelo das salas (./rooms): lê o estado, aplica a regra pura
@@ -184,12 +185,22 @@ export async function actTurma(id: string, token: string | null, actionId: strin
       where id = ${id} and exists (select 1 from ins)
       returning version`) as { version: number }[];
     if (rows[0]) {
+      // As figurinhas de quem saiu somem já. Se falhar, a próxima visita ao Timinho termina o serviço.
+      if (gone) await esquecerNoTiminho(id, gone).catch(() => {});
       if (next.people.length === 0) await db()`delete from turmas where id = ${id} and version = ${rows[0].version}`;
       return action.type === "leave" ? { version: rows[0].version, view: null } : reply(rows[0].version, row.invite, next, me, now);
     }
     await wait(attempt);
   }
   throw busy();
+}
+
+/** Apaga a turma inteira, com tudo que é dela em todos os jogos. Só quem cuida da turma. */
+export async function dropTurma(id: string, token: string | null) {
+  const { row, me } = await load(id, token);
+  if (row.state!.owner !== me) throw new RoomError(403, "forbidden", "Só quem cuida da turma pode fazer isso.");
+  await esquecerTudoNoTiminho(id);
+  await db()`delete from turmas where id = ${id}::uuid`;
 }
 
 export async function myTurmas(token: string | null) {

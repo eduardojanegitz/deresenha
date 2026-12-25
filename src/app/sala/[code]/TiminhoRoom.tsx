@@ -1,10 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PIECES } from "@/brand/Piece";
 import { ACESSORIO_IDS, ACESSORIO_NOME, APELIDO_MAX, FRASE_MAX, MAX_ACESSORIOS, PODER_IDS, PODERES, TIMINHO, type AcessorioId, type PoderId } from "@/content/timinho";
 import { APELIDOS_SUGERIDOS, EPOCAS_SUGERIDAS, FRASES_SUGERIDAS } from "@/content/timinho-convocacao";
+import type { CopaView } from "@/engine/timinho-copa";
 import { AVISO_VETO, type CartaVista } from "@/engine/timinho";
 import { FIGURINHAS_MIN } from "@/engine/timinho-baralho";
 import { AVALIAR_MS, CRIAR_MS, EPOCA_MAX, EPOCAS_MAX, EPOCAS_MIN, FOLGA_MS, lerEpocas, limparTexto, type BaralhoVista, type ConvView, type Voto } from "@/engine/timinho-convocacao";
@@ -20,6 +22,9 @@ import { useSound } from "@/ui/sound";
 import { Shell, Status, useCommon, type Common } from "./ExtraRooms";
 import { useDeadline, type Room } from "./RoomScreen";
 import { useAbrirTreino } from "./TiminhoTreino";
+
+// Montagem, campo e chave só baixam quando o mata-mata começa.
+const CopaRoom = dynamic(() => import("./CopaRoom").then((m) => m.CopaRoom));
 
 /* Hora da Convocação: a turma cria as figurinhas do Timinho (motor em src/engine/timinho-convocacao.ts). */
 
@@ -38,6 +43,10 @@ export const resumoBaralho = (b: BaralhoVista) => `${plural(b.cartas.length, "fi
 const useVeto = (room: Room) => useCallback((id: string) => room.act({ type: "baralho", op: "apagar", id }), [room]);
 
 export function TiminhoRoom({ view, room }: Common) {
+  return "modo" in (view.match!.state as ConvView | CopaView) ? <CopaRoom view={view} room={room} /> : <Convocacao view={view} room={room} />;
+}
+
+function Convocacao({ view, room }: Common) {
   const s = view.match!.state as ConvView;
   const naMesa = s.phase === "mostrar" || s.phase === "nota";
   useTone(naMesa ? "noite" : null);
@@ -487,7 +496,7 @@ function Trilho({ rotulo, valor, cor, grande = false, onChange }: { rotulo: stri
 
 /* ---------- fim e baralho guardado ---------- */
 
-function useBaralho({ b, view, room }: { b: BaralhoVista; view: RoomView; room: Room }) {
+export function useBaralho({ b, view, room }: { b: BaralhoVista; view: RoomView; room: Room }) {
   const [vendo, setVendo] = useState<string | null>(null);
   const fechar = useCallback(() => setVendo(null), []);
   const apagar = useVeto(room);
@@ -518,6 +527,10 @@ function Fim({ view, room, s }: Tela) {
     if (s.falta.pronto) play("win");
   }, [s.falta.pronto, play]);
   const treinar = useAbrirTreino();
+  const copa = async () => {
+    if (!(await room.act({ type: "back-to-lobby" }))) return;
+    if (await room.act({ type: "configure", extra: { modo: "copa" } })) await room.act({ type: "start" });
+  };
   const { album, ampliada } = useBaralho({ b: s.baralho!, view, room });
   return (
     <>
@@ -534,6 +547,11 @@ function Fim({ view, room, s }: Tela) {
         )}
         {amHost ? (
           <div className="grid gap-2.5 sm:grid-cols-2">
+            {s.falta.pronto && (
+              <button className="btn btn-ceu sm:col-span-2" disabled={room.pending} onClick={copa}>
+                Mata-mata com todo mundo
+              </button>
+            )}
             <button className={`btn ${treinar ? "btn-ghost" : "btn-gema"}`} disabled={room.pending} onClick={() => room.act({ type: "rematch" })}>
               Convocar mais
             </button>

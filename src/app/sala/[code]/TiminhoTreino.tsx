@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { fotoDaSala } from "@/games/timinho/fotoDaSala";
 import type { BaralhoVista, ConvView } from "@/engine/timinho-convocacao";
+import type { CopaView } from "@/engine/timinho-copa";
 import { autoRunning, type RoomView } from "@/rooms/room";
 
 // Só baixa quando alguém abre: a sala não fica mais pesada para quem está em outro jogo.
@@ -19,7 +20,7 @@ export const useAbrirTreino = () => useContext(Abrir);
 
 export function baralhoAberto(view: RoomView): BaralhoVista | null {
   if (view.status === "lobby") return view.baralho;
-  if (view.status === "ended" && view.match?.game === "timinho") return (view.match.state as ConvView).baralho;
+  if (view.status === "ended" && view.match?.game === "timinho") return (view.match.state as ConvView | CopaView).baralho;
   return null;
 }
 

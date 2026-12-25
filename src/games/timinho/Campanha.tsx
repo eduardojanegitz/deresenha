@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ADVERSARIOS, type Adversario } from "@/content/timinho";
-import { completo, timeDe, vetarNaCampanha, verCarta, type Campanha as Estado } from "@/engine/timinho";
+import type { Campanha as Estado, CartaVista } from "@/engine/timinho";
 import { jornalDe, narrar, placarDe } from "@/engine/timinho-narracao";
 import { FASES, PONTOS_PARA_PASSAR, type Jogo, type Resultado } from "@/engine/timinho-partida";
 import type { RespostaTreino } from "@/engine/timinho-time";
@@ -14,52 +14,17 @@ import { Fim } from "./Fim";
 import { Montagem } from "./Montagem";
 import { FASE_NOME, Partida } from "./Partida";
 import { jogarTreino } from "./treino";
+import { useMontagem } from "./useMontagem";
 import "./partida.css";
 
-/**
- * A campanha inteira: montar o time, os sete jogos e a capa do jornal.
- *
- * É o Treino: a montagem roda no aparelho, e o servidor sorteia e joga as partidas. `foto` é o
- * baralho. Se uma figurinha sumir dele no meio (alguém apagou a sua), o texto dela some daqui na
- * hora, e a campanha continua com os mesmos números.
- */
-export function Campanha({ foto, onCampo, onFim, sair }: { foto: Pick<Estado, "amigos" | "epocas" | "cartas">; onCampo?: (emCampo: boolean) => void; onFim?: () => void; sair?: () => void }) {
-  const [guardada, setCampanha] = useState<Estado | null>(null);
+type Foto = Pick<Estado, "amigos" | "epocas" | "cartas">;
+
+/** O Treino: monta no aparelho, e o servidor sorteia e joga as partidas. `foto` é o baralho. */
+export function Campanha({ foto, onCampo, onFim, sair }: { foto: Foto; onCampo?: (emCampo: boolean) => void; onFim?: () => void; sair?: () => void }) {
+  const { v, agir, time, zera } = useMontagem(foto);
   const [jogada, setJogada] = useState<RespostaTreino | null>(null);
-  const [etapa, setEtapa] = useState<"montar" | "caminho" | "partida" | "fim">("montar");
-  const [g, setG] = useState(0);
-  const [veloz, setVeloz] = useState(1);
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const avisaFim = useRef(onFim);
-  avisaFim.current = onFim;
-  useEffect(() => {
-    if (etapa === "fim") avisaFim.current?.();
-  }, [etapa]);
-  const topo = useRef<HTMLDivElement>(null);
-
-  const campanha = useMemo(() => {
-    if (!guardada) return null;
-    const vivas = new Set(foto.cartas.filter((c) => !c.vetada).map((c) => c.id));
-    return guardada.cartas.filter((c) => !c.vetada && !vivas.has(c.id)).reduce((c, x) => vetarNaCampanha(c, x.id), guardada);
-  }, [guardada, foto]);
-  // Tira o texto também do que ficou guardado: não pode sobrar cópia.
-  useEffect(() => {
-    if (campanha && campanha !== guardada) setCampanha(campanha);
-  }, [campanha, guardada]);
-
-  const time = useMemo(() => (campanha && completo(campanha) ? timeDe(campanha).map((c) => verCarta(campanha, c, true)) : null), [campanha]);
-  const roteiros = useMemo(() => (time && jogada ? narrar(jogada.semente, time, jogada.resultado) : null), [time, jogada]);
-  const jornal = useMemo(() => (time && jogada && roteiros ? jornalDe(jogada.semente, time, jogada.resultado, roteiros) : null), [time, jogada, roteiros]);
-
-  useTone(etapa === "montar" ? null : "noite");
-  useEffect(() => {
-    onCampo?.(etapa !== "montar");
-    window.scrollTo({ top: 0 });
-  }, [etapa, onCampo]);
-  useEffect(() => {
-    if (etapa === "caminho") topo.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-  }, [etapa, g]);
 
   const entrar = async () => {
     if (!time || buscando) return;
@@ -69,19 +34,16 @@ export function Campanha({ foto, onCampo, onFim, sair }: { foto: Pick<Estado, "a
     setBuscando(false);
     if (!r.ok) return setErro(r.message);
     setJogada(r.data);
-    setG(0);
-    setEtapa("caminho");
   };
   const denovo = () => {
     setJogada(null);
-    setCampanha(null);
+    zera();
     setErro(null);
-    setEtapa("montar");
   };
 
-  if (etapa === "montar" || !campanha || !time || !jogada || !roteiros || !jornal) {
+  if (!v || !time || !jogada) {
     return (
-      <Montagem foto={foto} campanha={campanha} setCampanha={setCampanha}>
+      <Montagem v={v} agir={agir}>
         {(outro) => (
           <>
             <button className="btn btn-gema" disabled={buscando} onClick={entrar}>
@@ -96,9 +58,44 @@ export function Campanha({ foto, onCampo, onFim, sair }: { foto: Pick<Estado, "a
       </Montagem>
     );
   }
+  return (
+    <Jogos time={time} jogada={jogada} olho={v.modo === "olho"} onCampo={onCampo} onFim={onFim}>
+      <button className="btn btn-ghost" onClick={denovo}>
+        Montar outro time
+      </button>
+      {sair && (
+        <button className="btn btn-ghost" onClick={sair}>
+          Voltar para a sala
+        </button>
+      )}
+    </Jogos>
+  );
+}
+
+/** Os sete jogos e a capa do jornal. `children`: os botões do fim. */
+export function Jogos({ time, jogada, olho, onCampo, onFim, convite, children }: { time: readonly CartaVista[]; jogada: RespostaTreino; olho: boolean; onCampo?: (emCampo: boolean) => void; onFim?: () => void; convite?: string; children: React.ReactNode }) {
+  const [etapa, setEtapa] = useState<"caminho" | "partida" | "fim">("caminho");
+  const [g, setG] = useState(0);
+  const [veloz, setVeloz] = useState(1);
+  const avisa = useRef({ onFim, onCampo });
+  avisa.current = { onFim, onCampo };
+  useEffect(() => {
+    if (etapa === "fim") avisa.current.onFim?.();
+    window.scrollTo({ top: 0 });
+  }, [etapa]);
+  useEffect(() => {
+    avisa.current.onCampo?.(true);
+    return () => avisa.current.onCampo?.(false);
+  }, []);
+  const topo = useRef<HTMLDivElement>(null);
+  useTone("noite");
+  useEffect(() => {
+    if (etapa === "caminho") topo.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+  }, [etapa, g]);
 
   const { resultado: r, semente } = jogada;
-  const jogo = r.jogos[g]!;
+  const roteiros = useMemo(() => narrar(semente, time, r), [semente, time, r]);
+  const jornal = useMemo(() => jornalDe(semente, time, r, roteiros), [semente, time, r, roteiros]);
   const ultimo = g === r.jogos.length - 1;
   return (
     <div ref={topo} className="pt-4 pb-2">
@@ -106,7 +103,7 @@ export function Campanha({ foto, onCampo, onFim, sair }: { foto: Pick<Estado, "a
       {etapa === "partida" && (
         <Partida
           key={g}
-          jogo={jogo}
+          jogo={r.jogos[g]!}
           roteiro={roteiros[g]!}
           time={time}
           semente={semente + g}
@@ -120,7 +117,11 @@ export function Campanha({ foto, onCampo, onFim, sair }: { foto: Pick<Estado, "a
           }}
         />
       )}
-      {etapa === "fim" && <Fim r={r} time={time} jornal={jornal} olho={campanha.modo === "olho"} onDeNovo={denovo} sair={sair} />}
+      {etapa === "fim" && (
+        <Fim r={r} time={time} jornal={jornal} olho={olho} convite={convite}>
+          {children}
+        </Fim>
+      )}
     </div>
   );
 }

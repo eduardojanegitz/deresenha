@@ -92,6 +92,18 @@ export function themesSummary(setup: GameSetup): string {
 export function GameSettings({ view, room, setup }: { view: RoomView; room: Room; setup: GameSetup }) {
   const { allThemes, gameThemes, current, selected, mySets, customName } = setup;
   const { nota: nc, infiltrado: ic, quiz: qc, prefere: pc, limite: lc, mentira: mc, quem: qsc } = view.config;
+  const copa = view.game === "timinho" && view.config.extra?.timinho?.modo === "copa";
+  const opcoes = isExtraGame(view.game)
+    ? EXTRA_UI[view.game].options?.map((o) => (
+        <ChipGroup
+          key={o.key}
+          label={o.label}
+          options={o.values}
+          value={[String(view.config.extra?.[view.game as "truco"]?.[o.key] ?? o.values[0]!.value)]}
+          onToggle={(v) => room.act({ type: "configure", extra: { [o.key]: v } }, { quiet: true })}
+        />
+      ))
+    : null;
   return (
     <div className="grid gap-6">
       {view.game === "nota" && (
@@ -185,7 +197,9 @@ export function GameSettings({ view, room, setup }: { view: RoomView; room: Room
               </div>
             </div>
           )}
-          {EXTRA_UI[view.game].max > 0 && (
+          {view.game === "timinho" && opcoes}
+          {copa && !view.baralho?.falta.pronto && <p className="text-[15px]">O mata-mata usa as figurinhas da turma: são pelo menos 15, de 5 amigos. Jogue a Hora da Convocação antes.</p>}
+          {EXTRA_UI[view.game].max > 0 && !copa && (
             <Stepper
               label={EXTRA_UI[view.game].roundsLabel}
               value={Number(view.config.extra?.[view.game]?.rounds ?? EXTRA_UI[view.game].min)}
@@ -195,16 +209,8 @@ export function GameSettings({ view, room, setup }: { view: RoomView; room: Room
             />
           )}
           {view.game === "stop" && <StopFields view={view} room={room} />}
-          {view.game === "timinho" && <EpocasFields view={view} room={room} />}
-          {EXTRA_UI[view.game].options?.map((o) => (
-            <ChipGroup
-              key={o.key}
-              label={o.label}
-              options={o.values}
-              value={[String(view.config.extra?.[view.game as "truco"]?.[o.key] ?? o.values[0]!.value)]}
-              onToggle={(v) => room.act({ type: "configure", extra: { [o.key]: v } }, { quiet: true })}
-            />
-          ))}
+          {view.game === "timinho" && !copa && <EpocasFields view={view} room={room} />}
+          {view.game !== "timinho" && opcoes}
           {EXTRA_UI[view.game].seconds && (
             <ChipGroup
               label={EXTRA_UI[view.game].secondsLabel ?? "Tempo"}

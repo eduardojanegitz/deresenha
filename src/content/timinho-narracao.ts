@@ -296,6 +296,40 @@ export const NARRACAO = {
 export type Assunto = keyof typeof NARRACAO;
 
 /** O jornal do dia seguinte. {culpado} é quem fez a pior jogada; {craque}, quem mais marcou; {fase}, "nas quartas". */
+/**
+ * Mata-mata da sala: dois times da turma, e o narrador não torce para nenhum. Aqui, {nome} é de quem
+ * ganhou, {adv} é o time que perdeu e {cap}, o atacante dele.
+ */
+export const NARRACAO_DUELO: Partial<Record<Assunto, readonly string[]>> = {
+  abertura: [
+    "Bola rolando! Amizade fica do lado de fora, junto com os casacos.",
+    "Começou! Alguém aqui vai ouvir sobre este jogo até o ano que vem.",
+    "Tá valendo! Metade da sala torce, a outra metade finge que não liga.",
+    "Vai começar, minha gente! Já tem técnico levantando do sofá.",
+    "Rola a bola! {nome} e {cap} se cumprimentam como quem deve dinheiro.",
+    "Começa o clássico! Clássico desde hoje, mas clássico.",
+    "Bola no centro! Se alguém gritar, foi emoção. Se chorar, foi alergia.",
+    "Apita o juiz! Ele não conhece ninguém aqui, e prefere assim.",
+  ],
+  vitoria: [
+    "ACABOU! {placar}! {nome} comemora como se tivesse treinado!",
+    "Fim de jogo! {adv} pede revisão, pede calma e pede uma pizza!",
+    "Terminou! {placar}! {cap} já está culpando o gramado!",
+    "Apito final! {nome} passa de fase e fica insuportável!",
+    "Fim! {placar}! {adv} vai assistir ao resto do campeonato em pé!",
+    "ACABOU! Quem montou esse time vai falar disso a noite inteira!",
+    "Terminou! {cap} abraça {nome} e promete vingança no ouvido!",
+  ],
+  vitoriaGorda: [
+    "ACABOU! {placar}! Alguém confere se {adv} estava com a bola certa!",
+    "Fim do passeio! {placar}! {cap} saiu pela porta da cozinha!",
+    "Apito final! {placar}! Já pode apagar a foto de {adv}? Não pode!",
+    "Terminou! {placar}! {nome} pede desculpas, mas rindo!",
+  ],
+  empateFinal: ["Tudo igual no fim! O juiz também queria ir embora.", "Empatou, minha gente! Ninguém merecia, e ninguém levou!"],
+  paraPenaltis: ["Acabou empatado. É PÊNALTI, minha gente! Segura o controle remoto!", "Tudo igual! Vai para os pênaltis, e a sala vai ficando sem unha!", "Empate! Agora é um contra um, e a turma inteira olhando!"],
+  passou: ["{placar} nos pênaltis! {nome} corre sem saber para onde!", "Passou! {cap} ainda está olhando para a trave!", "Decidido! {placar}! {adv} perdeu nos pênaltis e vai contar que ganhou!", "Acabou! {nome} ajoelha, e o joelho reclama!"],
+};
 export const MANCHETES = {
   grupo: [
     "{timinho} cai no grupo; {culpado} culpa o gramado",

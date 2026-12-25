@@ -52,8 +52,10 @@ export function novaCampanha(foto: Pick<Campanha, "amigos" | "epocas" | "cartas"
   const f = falta(foto.cartas.filter((c) => !c.vetada));
   assertRule(f.pronto, "deck", "O baralho ainda está pequeno: são pelo menos 15 figurinhas de 5 amigos.");
   assertRule(foto.epocas.length > 0, "deck", "O baralho precisa de pelo menos uma época.");
-  return { ...foto, seed, modo, time: {}, trocas: TROCAS, troca: 0, rolou: false };
+  return comecarCampanha(foto, seed, modo);
 }
+/** Sem conferir o tamanho: no mata-mata, um veto no meio da montagem não pode tirar o time de ninguém. */
+export const comecarCampanha = (foto: Pick<Campanha, "amigos" | "epocas" | "cartas">, seed: number, modo: Modo): Campanha => ({ ...foto, seed, modo, time: {}, trocas: TROCAS, troca: 0, rolou: false });
 
 const escalados = (c: Campanha) => VAGAS.filter((v) => c.time[v]).length;
 export const completo = (c: Campanha) => escalados(c) === VAGAS.length;
@@ -113,6 +115,16 @@ export function reduceCampanha(c: Campanha, a: AcaoCampanha): Campanha {
   }
 }
 
+/** Tempo esgotado: o que falta sai do próprio sorteio, sempre a primeira opção na primeira vaga. */
+export function completar(c: Campanha): Campanha {
+  let next = c;
+  while (!completo(next)) {
+    if (!next.rolou) next = reduceCampanha(next, { type: "dado" });
+    next = reduceCampanha(next, { type: "escalar", carta: sorteioDe(next)!.opcoes[0]!.id, vaga: VAGAS.find((v) => !next.time[v])! });
+  }
+  return next;
+}
+
 /** Veto depois que a campanha começou: o texto some já, e o time escalado fica como estava. */
 export const vetarNaCampanha = (c: Campanha, id: string): Campanha => ({ ...c, cartas: apagarTexto(c.cartas, id) });
 
@@ -166,6 +178,8 @@ export function verCampanha(c: Campanha, acabou = false) {
     modo: c.modo,
     estrela: c.modo === "olho",
     trocas: c.trocas,
+    /** Trocas já feitas na vaga de agora: cada sorteio novo tem o seu número. */
+    troca: c.troca,
     completo: completo(c),
     time: VAGAS.map((vaga) => ({ vaga, carta: c.time[vaga] ? verCarta(c, cartaDe(c, c.time[vaga])!, aberta) : null })),
     sorteio: s && { epoca: s.epoca.label, opcoes: s.opcoes.map((x) => verCarta(c, x, aberta)), aviso: s.completou ? AVISO_COMPLETOU : null },

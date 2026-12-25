@@ -38,9 +38,9 @@ import { BOLSA_MIN, BOLSA_START, createBolsa, finishBolsa, lockNext, nextIsOpen,
 import { PENALTIES } from "@/content/sala";
 import { AUTO_CATALOG, INTRO_MS, PENALTY_MS, pickGame, planNight, refit, RESULT_MS, roundsPatch, STALE_MS, themesForMood, type AutoAction, type AutoNight, type AutoStep } from "./auto";
 import { addMoments, missionMoments, momentsBetween, type FilmMoment } from "@/film/moments";
-import { apagar, reduceConvocacao, verBaralho, type BaralhoVista, type ConvState } from "@/engine/timinho-convocacao";
+import { apagar, verBaralho, type BaralhoVista } from "@/engine/timinho-convocacao";
 import type { Baralho } from "@/engine/timinho-baralho";
-import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState } from "./extra";
+import { EXTRA, EXTRA_DEFAULT_CONFIG, EXTRA_DEFAULT_THEMES, EXTRA_GAMES, isExtraGame, type ExtraAction, type ExtraConfig, type ExtraCtx, type ExtraGame, type ExtraState, type TiminhoState, vetarNoTiminho } from "./extra";
 import { createMentira, DEFAULT_MENTIRA_CONFIG, MENTIRA_MIN, reduceMentira, viewMentiraFor, votersOf, type MentiraConfig, type MentiraState, type MentiraView, type MentiraVote } from "@/engine/mentira";
 import { createNota, DEFAULT_NOTA_CONFIG, guessersOf, MIN_PLAYERS, reduceNota, viewNotaFor, type NotaConfig, type NotaState } from "@/engine/nota";
 import { createPrefere, DEFAULT_PREFERE_CONFIG, PREFERE_MIN, reducePrefere, viewPrefereFor, type PrefereConfig, type PrefereState, type PrefereView } from "@/engine/prefere";
@@ -110,6 +110,8 @@ export interface RoomState {
   auto?: AutoNight | null;
   /** Figurinhas do Timinho criadas nesta sala. Durante a convocação elas ficam só na partida: uma cópia escaparia do veto. */
   baralho?: Baralho | null;
+  /** Turma permanente em que o baralho está guardado (src/server/timinho.ts). */
+  turma?: SalaTurma | null;
   /** Nome que quem comanda deu à sala (opcional). */
   name?: string;
 }
@@ -744,23 +746,49 @@ function afterLeave(s: RoomState, ctx: RoomCtx): RoomState {
 
 /* ---------- figurinhas do Timinho ---------- */
 
-const convocacaoDe = (s: RoomState) => (s.match?.game === "timinho" ? (s.match.state as ConvState) : null);
+const timinhoDe = (s: RoomState) => (s.match?.game === "timinho" ? (s.match.state as TiminhoState) : null);
+
+/** Ligação da sala com uma turma permanente: qual é, quem é quem e o que já foi guardado lá. */
+export interface SalaTurma {
+  id: string;
+  nome: string;
+  /** Participante da sala → pessoa da turma. */
+  pessoas: Record<string, string>;
+  guardadas: string[];
+}
+/** O baralho mora num lugar só: na partida do Timinho, enquanto ela roda, ou na sala. */
+export const baralhoDaSala = (s: RoomState): Baralho | null => timinhoDe(s)?.baralho ?? s.baralho ?? null;
+export const comBaralho = (s: RoomState, baralho: Baralho): RoomState =>
+  timinhoDe(s) ? { ...s, match: { ...s.match!, state: { ...timinhoDe(s)!, baralho } } as unknown as RoomState["match"] } : { ...s, baralho };
+/** Apagada na turma, some também daqui, seja qual for a fase. */
+export function esquecerFigurinhas(s: RoomState, ids: readonly string[], ctx: Pick<RoomCtx, "now" | "rng">): RoomState {
+  const b = baralhoDaSala(s);
+  const vivas = b?.figurinhas.filter((f) => ids.includes(f.id)) ?? [];
+  if (!b || vivas.length === 0) return s;
+  const partida = timinhoDe(s);
+  if (!partida) return { ...s, baralho: { ...b, figurinhas: b.figurinhas.filter((f) => !ids.includes(f.id)) } };
+  const state = vivas.reduce((x, f) => vetarNoTiminho(x, { playerId: f.amigo, id: f.id }, { ...ctx, absent: absentIds(s) }), partida);
+  return { ...s, match: { ...s.match!, state } as RoomState["match"], deadline: state.deadline ?? null };
+}
 
 function applyBaralho(s: RoomState, actorId: string, a: Extract<RoomAction, { type: "baralho" }>, ctx: RoomCtx): RoomState {
-  const partida = convocacaoDe(s);
+  const partida = timinhoDe(s);
   if (a.op === "zerar") {
     requireHost(s, actorId);
     assertRule(s.status === "lobby", "phase", "Dá para começar outro baralho só no lobby.");
-    return { ...s, baralho: null };
+    // Na turma, as figurinhas continuam guardadas.
+    return { ...s, baralho: null, turma: null };
   }
   const baralho = partida?.baralho ?? s.baralho;
   assertRule(baralho, "gone", "Essa figurinha não está mais no baralho.");
   // Quem já saiu da sala não consegue apagar: pede para quem comanda.
   const dono = baralho.figurinhas.find((f) => f.id === a.id)?.amigo;
-  const porAusente = isHost(s, actorId) && !!dono && !activePlayers(s).some((p) => p.id === dono);
+  // Com a turma permanente, quem nunca esteve nesta sala apaga as suas pela página da turma.
+  const passouAqui = !s.turma || s.players.some((p) => p.id === dono);
+  const porAusente = isHost(s, actorId) && !!dono && passouAqui && !activePlayers(s).some((p) => p.id === dono);
   if (!partida) return { ...s, baralho: apagar(baralho, { id: a.id, playerId: actorId, porAusente }) };
   const c = extraCtx(s, actorId, ctx);
-  return extraAuto(s, "timinho", reduceConvocacao(partida, { type: "vetar", playerId: actorId, id: a.id, porAusente }, { now: ctx.now, absent: c.absent }, ctx.rng), c);
+  return extraAuto(s, "timinho", vetarNoTiminho(partida, { playerId: actorId, id: a.id, porAusente }, c), c);
 }
 
 /* ---------- missões secretas ---------- */
@@ -821,6 +849,7 @@ function hasScore(s: RoomState, game: RoomGame): boolean {
   // No automático, o Jogo da Nota é sempre o modo com pontos.
   if (game === "nota") return autoRunning(s.auto) || s.config.nota.mode === "secreta" || s.config.nota.scoreAvaliacao;
   if (game === "voce-prefere") return s.config.prefere.scoreMajority;
+  if (game === "timinho") return s.config.extra?.timinho?.modo === "copa";
   if (game === "dj") return (s.config.extra?.dj as { mode?: string } | undefined)?.mode !== "festa";
   return true;
 }
@@ -886,7 +915,7 @@ function applyBolsa(s: RoomState, actorId: string, a: Exclude<BolsaRoomAction, {
 /** Noite em andamento (a que já acabou só fica guardada para o lobby mostrar o resultado). */
 export const autoRunning = <A extends Pick<AutoNight, "stage">>(a: A | null | undefined): a is A => !!a && a.stage !== "over";
 
-const toLobby = (s: RoomState): RoomState => ({ ...s, status: "lobby", match: null, deadline: null, seen: rememberSeen(s), baralho: convocacaoDe(s)?.baralho ?? s.baralho, players: s.players.filter((p) => !p.left).map((p) => ({ ...p, ready: p.id === s.hostId })) });
+const toLobby = (s: RoomState): RoomState => ({ ...s, status: "lobby", match: null, deadline: null, seen: rememberSeen(s), baralho: baralhoDaSala(s), players: s.players.filter((p) => !p.left).map((p) => ({ ...p, ready: p.id === s.hostId })) });
 
 /** Deixa a sala pronta para um jogo da sequência: jogo, rodadas e temas do clima escolhido. */
 function setStep(s: RoomState, x: AutoStep, ctx: RoomCtx): RoomState {
@@ -1323,6 +1352,8 @@ export interface RoomView {
   cap: number;
   /** Figurinhas do Timinho guardadas na sala. Só no lobby; na partida elas vêm com o jogo. */
   baralho: BaralhoVista | null;
+  /** Turma em que o baralho está guardado; `eu`: este participante já foi reconhecido lá. */
+  turma: { id: string; nome: string; eu: boolean; novas: number } | null;
 }
 
 export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Record<string, number>>, now: number): RoomView {
@@ -1371,6 +1402,7 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
     auto: s.auto ? (({ before: _b, ...rest }) => rest)(s.auto) : null,
     name: s.name ?? null,
     cap: roomCap(s),
+    turma: s.turma ? { id: s.turma.id, nome: s.turma.nome, eu: !!s.turma.pessoas[viewerId], novas: baralhoDaSala(s)?.figurinhas.filter((f) => !s.turma!.guardadas.includes(f.id)).length ?? 0 } : null,
     baralho: s.status === "lobby" && s.baralho?.figurinhas.length ? verBaralho(s.baralho, viewerId) : null,
   };
 }
@@ -1404,6 +1436,7 @@ export function viewRoomForTv(raw: RoomState, presence: Readonly<Record<string, 
     deadline: raw.match?.game === "bomba" ? null : v.deadline,
     customThemes: [],
     baralho: null,
+    turma: null,
     final: raw.status === "ended" ? matchScores(raw) : null,
   };
 }

@@ -56,7 +56,7 @@ function entra(m: Fisica, i: number) {
 
 /** Põe e tira peças conforme o minuto. Quem é assunto da cena sai ou entra dentro dela. */
 function presenca(m: Fisica, ausentes: Set<number>, menos: number | null) {
-  for (let i = 0; i < ELES; i++) {
+  for (let i = 0; i < 2 * ELES; i++) {
     if (i === menos) continue;
     const d = m.discos[i]!;
     if (ausentes.has(i) && !d.fora) sai(m, i, 0.5);
@@ -79,7 +79,7 @@ function empilha(m: Fisica, autor: number, de: number, u: number, v: number, s: 
     });
 }
 
-function gol(m: Fisica, p: Palco, autor: number, dur: number, rng: Rng) {
+function gol(m: Fisica, p: Palco, autor: number, dur: number, rng: Rng, duelo: boolean) {
   const nosso = autor < ELES;
   const s = dur / 3.6;
   const v = (x: number) => (nosso ? x : 1 - x);
@@ -113,7 +113,7 @@ function gol(m: Fisica, p: Palco, autor: number, dur: number, rng: Rng) {
   const voo = rapido ? 0.26 : 0.72 * s;
   m.em(bate, () => {
     p.som("chute");
-    p.destaca(nosso ? autor : null);
+    p.destaca(nosso || duelo ? autor : null);
     m.peteleco(autor, chute.x, chute.y + (nosso ? -6 : 6));
     if (!rapido) {
       m.lento = 0.22;
@@ -129,14 +129,14 @@ function gol(m: Fisica, p: Palco, autor: number, dur: number, rng: Rng) {
     m.estica(nosso ? 0 : 1, canto);
     m.chuta(px(canto, v(-0.02)).x, px(0, v(-0.02)).y, 0.3, { arco: 5 });
     p.som("rede");
-    p.som(nosso ? "gol" : "golDeles");
+    p.som(nosso || duelo ? "gol" : "golDeles");
     p.revela();
     p.clima(nosso ? "nos" : "eles", autor);
     if (rapido) return vivos(m, de).forEach((i, k) => m.em(k * 0.05, () => m.pulinho(i)));
     m.em(0.34 * s, () => {
-      if (nosso) {
-        m.olha(1.13, 0.5, 0.3);
-        empilha(m, autor, de, canto < 0.5 ? 0.28 : 0.72, 0.27, s);
+      if (nosso || duelo) {
+        m.olha(1.13, 0.5, v(0.3));
+        empilha(m, autor, de, canto < 0.5 ? 0.28 : 0.72, v(0.27), s);
       } else {
         // O maior momento da tela é o nosso: o deles é só um pulinho.
         m.olha(1);
@@ -196,7 +196,7 @@ function penalti(m: Fisica, p: Palco, quem: number, entrou: boolean, dur: number
 }
 
 /** Encena uma cena do jogo. `seed` só muda o enfeite. */
-export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) {
+export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number, duelo = false) {
   const rng = seeded(seed);
   const s = c.dur / 2.8;
   m.limpa();
@@ -211,6 +211,10 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
   const q = c.quem ?? 4;
   const eu = m.discos[q]!;
   const centro = px(0.5, 0.5);
+  // Entre dois times da turma, defesa e erro também acontecem do outro lado: o campo espelha.
+  const daqui = q < ELES;
+  const v = (x: number) => (daqui ? x : 1 - x);
+  const frente = daqui ? 1 : -1;
 
   switch (c.tipo) {
     case "inicio": {
@@ -235,25 +239,26 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
       return;
     }
     case "gol":
-      return gol(m, p, q, c.dur, rng);
+      return gol(m, p, q, c.dur, rng, duelo);
     case "gol-sofrido":
-      return gol(m, p, 9 - (rng() < 0.35 ? 1 + Math.floor(rng() * 2) : 0), c.dur, rng);
+      return gol(m, p, c.quem ?? 9 - (rng() < 0.35 ? 1 + Math.floor(rng() * 2) : 0), c.dur, rng, duelo);
     case "penalti-gol":
     case "penalti-perdido":
       return penalti(m, p, q, c.tipo === "penalti-gol", c.dur, rng);
     case "defesa": {
       const canto = rng() < 0.5 ? 0.4 : 0.6;
-      const de = px(0.5 + (rng() - 0.5) * 0.3, 0.68);
+      const rival = daqui ? 9 : 4;
+      const de = px(0.5 + (rng() - 0.5) * 0.3, v(0.68));
       p.som("toque");
       m.chuta(de.x, de.y, 0.4 * s, { arco: 8 });
-      m.peteleco(9, de.x, de.y - 34);
+      m.peteleco(rival, de.x, de.y - 34 * frente);
       m.em(0.62 * s, () => {
         p.som("chute");
         m.lento = 0.3;
-        m.olha(1.15, 0.5, 0.94);
-        m.peteleco(9, de.x, de.y);
-        m.peteleco(q, canto * LARGO, 0.93 * COMPRIDO);
-        m.chuta(canto * LARGO, 0.95 * COMPRIDO - 10, 0.5 * s, {
+        m.olha(1.15, 0.5, v(0.94));
+        m.peteleco(rival, de.x, de.y);
+        m.peteleco(q, canto * LARGO, v(0.93) * COMPRIDO);
+        m.chuta(canto * LARGO, v(0.95) * COMPRIDO - 10 * frente, 0.5 * s, {
           arco: 14,
           z: 10,
           fim: () => {
@@ -261,9 +266,9 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
             p.som("defesa");
             p.destaca(q);
             p.revela();
-            p.clima("nos", q);
+            p.clima(daqui ? "nos" : "eles", q);
             m.pulinho(q, 26);
-            m.chuta(canto < 0.5 ? 10 : LARGO - 10, 0.72 * COMPRIDO, 0.55 * s, { arco: 30 });
+            m.chuta(canto < 0.5 ? 10 : LARGO - 10, v(0.72) * COMPRIDO, 0.55 * s, { arco: 30 });
             m.em(0.3, () => m.olha(1));
           },
         });
@@ -271,22 +276,22 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
       return;
     }
     case "erro": {
-      const de = px(0.36 + rng() * 0.28, 0.3);
+      const de = px(0.36 + rng() * 0.28, v(0.3));
       m.chuta(de.x, de.y, 0.42 * s, { arco: 10 });
-      m.peteleco(q, de.x + 6, de.y + 44);
+      m.peteleco(q, de.x + 6, de.y + 44 * frente);
       m.em(0.66 * s, () => {
         p.som("chute");
         p.destaca(q);
-        m.peteleco(q, de.x, de.y - 2);
+        m.peteleco(q, de.x, de.y - 2 * frente);
         const x = rng() < 0.5 ? 0.1 : 0.9;
         const furou = rng() < 0.3;
-        m.chuta(furou ? de.x + 22 : x * LARGO, furou ? de.y + 26 : -0.09 * COMPRIDO, 0.5 * s, {
+        m.chuta(furou ? de.x + 22 : x * LARGO, furou ? de.y + 26 * frente : v(-0.09) * COMPRIDO, 0.5 * s, {
           arco: furou ? 4 : 52,
           z: furou ? 0 : 40,
           fim: () => {
             p.som("poxa");
             p.revela();
-            p.clima("eles", q);
+            p.clima(daqui ? "eles" : "nos", q);
             eu.torto = rng() < 0.5 ? -9 : 9;
           },
         });
@@ -298,7 +303,7 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
         p.som("cartao");
         p.destaca(q, "cartao");
         p.revela();
-        p.clima("eles", q);
+        p.clima(daqui ? "eles" : "nos", q);
         m.pulinho(q, 20);
       });
       m.em(1.2 * s, () => {
@@ -337,8 +342,8 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
         p.som("recado");
         p.destaca(q, "exclama");
         p.revela();
-        p.clima("nos", q);
-        vivos(m, 0).forEach((i, k) => m.em(0.35 + k * 0.08, () => m.pulinho(i, 24)));
+        p.clima(daqui ? "nos" : "eles", q);
+        vivos(m, daqui ? 0 : ELES).forEach((i, k) => m.em(0.35 + k * 0.08, () => m.pulinho(i, 24)));
       });
       return;
     case "apito": {
@@ -354,7 +359,7 @@ export function encenar(m: Fisica, p: Palco, c: Cena, jogo: Jogo, seed: number) 
     case "meio":
     default: {
       // Bate-rebate no meio: dois petelecos que se encontram e uma bola perdida.
-      const rival = 7 + Math.floor(rng() * 3);
+      const rival = (daqui ? 7 : 2) + Math.floor(rng() * 3);
       const ponto = px(0.38 + rng() * 0.24, 0.46 + rng() * 0.1);
       p.som("toque");
       m.chuta(ponto.x, ponto.y, 0.4 * s, { arco: 16 });
@@ -396,8 +401,8 @@ export function cobrar(m: Fisica, p: Palco, c: CobrancaCena, vez: number, seed: 
   p.clima(null);
   const rng = seeded(seed);
   const goleiro = c.nosso ? ELES : 0;
-  const quem = c.nosso ? c.quem! : ELES + 4 - (Math.floor(vez / 2) % 4);
-  p.destaca(c.nosso ? quem : 0);
+  const quem = c.quem ?? ELES + 4 - (Math.floor(vez / 2) % 4);
+  p.destaca(c.nosso || c.quem !== null ? quem : 0);
   m.arruma(m.discos.map((_, i) => i).filter((i) => i !== goleiro && i !== quem));
   const g = m.discos[goleiro]!;
   const casa = g.casa;

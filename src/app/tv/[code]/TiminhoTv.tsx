@@ -4,15 +4,21 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { AVISO_VETO, type CartaVista } from "@/engine/timinho";
 import { AVALIAR_MS, CRIAR_MS, FOLGA_MS, type ConvView } from "@/engine/timinho-convocacao";
+import type { CopaView } from "@/engine/timinho-copa";
 import { Figurinha, RARIDADE_NOME } from "@/games/timinho/Figurinha";
 import { SOM_RARIDADE, SONS } from "@/games/timinho/sons";
 import "@/games/timinho/convocacao.css";
 import type { TvView } from "@/rooms/room";
 import { useSound } from "@/ui/sound";
+import { CopaTv } from "./CopaTv";
 import { TvClock, TvPiece } from "./tvUi";
 
+export function TiminhoTv({ s, view, serverNow }: { s: ConvView | CopaView; view: TvView; serverNow: () => number }) {
+  return "modo" in s ? <CopaTv s={s} view={view} serverNow={serverNow} /> : <ConvocacaoTv s={s} view={view} serverNow={serverNow} />;
+}
+
 /** Hora da Convocação no telão: quem falta criar, a figurinha da vez em tamanho de cartaz e a nota da turma. */
-export function TiminhoTv({ s, view, serverNow }: { s: ConvView; view: TvView; serverNow: () => number }) {
+function ConvocacaoTv({ s, view, serverNow }: { s: ConvView; view: TvView; serverNow: () => number }) {
   const relogio = (total: number) => view.deadline && <TvClock end={view.deadline - FOLGA_MS} total={total / 1000} serverNow={serverNow} />;
   if (s.phase === "mostrar" || s.phase === "nota") return <Cartaz key={`${s.round}-${s.vez}`} s={s} relogio={s.phase === "mostrar" ? relogio(AVALIAR_MS) : null} />;
   if (s.phase === "end") return <Vitrine s={s} />;
