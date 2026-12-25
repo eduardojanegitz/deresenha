@@ -53,5 +53,6 @@ export function summarize(rows: UsageRow[], today: string, days: number) {
     devices: split("aparelho"),
     groups: split("turma"),
     features: split("recurso"),
+    turmas: split("bolsa-turma"),
   };
 }

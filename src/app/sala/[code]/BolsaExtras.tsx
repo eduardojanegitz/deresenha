@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Piece } from "@/brand/Piece";
@@ -90,6 +91,12 @@ export function BolsaResultCard({ view, room }: { view: RoomView; room: Room }) 
             Abrir a Bolsa de novo
           </button>
         )}
+        <div className="grid gap-2 border-t-2 border-[var(--line)] pt-4">
+          <p className="text-[15px] text-[var(--fg-2)]">As apostas podem continuar nos dias sem rolê. Uma pessoa cria a turma e manda o convite no grupo.</p>
+          <Link href="/turma" className="btn btn-ghost">
+            Continuar com a turma
+          </Link>
+        </div>
       </section>
       {open && (
         <FullScreen label="Pódio da Bolsa" onClose={close}>

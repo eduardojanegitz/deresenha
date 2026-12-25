@@ -48,7 +48,6 @@ export function useStartAlert(view: RoomView | null, play: (s: Sfx) => void) {
 /* ---------- notificação push ---------- */
 
 const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-const flagKey = (code: string) => `deresenha:aviso:${code}`;
 
 /**
  * - `hidden`: o servidor não tem avisos configurados (o cartão nem aparece).
@@ -75,7 +74,21 @@ export async function subscribeDevice() {
   return (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }));
 }
 
-export function usePush(code: string, token: string | null) {
+/** O endereço de aviso deste aparelho, se ele tem um. */
+export async function deviceEndpoint(): Promise<string | undefined> {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+    return (await reg?.pushManager.getSubscription())?.endpoint;
+  } catch {
+    return undefined;
+  }
+}
+
+/** O aviso da partida numa sala. Sem credencial ainda não dá para ligar. */
+export const usePush = (code: string, token: string | null) => usePushAt({ path: `/api/rooms/${code}/push`, flag: `deresenha:aviso:${code}`, token: token ?? undefined, blocked: !token });
+
+/** Liga e desliga um aviso neste aparelho. `renew`: confirma a inscrição a cada visita. */
+export function usePushAt({ path, flag, token, blocked = false, renew = false }: { path: string; flag: string; token?: string; blocked?: boolean; renew?: boolean }) {
   const [state, setState] = useState<PushState>("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -86,19 +99,23 @@ export function usePush(code: string, token: string | null) {
     if (Notification.permission === "denied") return setState("denied");
     let on = false;
     try {
-      on = localStorage.getItem(flagKey(code)) === "1";
+      on = localStorage.getItem(flag) === "1";
     } catch {}
     if (!on) return setState("off");
     // Confere se a inscrição do navegador ainda existe.
     navigator.serviceWorker
       .getRegistration("/sw.js")
       .then((r) => r?.pushManager.getSubscription())
-      .then((s) => setState(s && Notification.permission === "granted" ? "on" : "off"))
+      .then((s) => {
+        const ok = !!s && Notification.permission === "granted";
+        setState(ok ? "on" : "off");
+        if (ok && renew) void api(path, { method: "POST", token, body: JSON.stringify(s.toJSON()) });
+      })
       .catch(() => setState("off"));
-  }, [code]);
+  }, [path, flag, token, renew]);
 
   const enable = useCallback(async () => {
-    if (!token) return;
+    if (blocked) return;
     setError(null);
     setState("busy");
     try {
@@ -107,31 +124,31 @@ export function usePush(code: string, token: string | null) {
         setState(Notification.permission === "denied" ? "denied" : "off");
         return;
       }
-      const res = await api(`/api/rooms/${code}/push`, { method: "POST", token, body: JSON.stringify(sub.toJSON()) });
+      const res = await api(path, { method: "POST", token, body: JSON.stringify(sub.toJSON()) });
       if (!res.ok) throw new Error(res.message);
       try {
-        localStorage.setItem(flagKey(code), "1");
+        localStorage.setItem(flag, "1");
       } catch {}
       setState("on");
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "Não deu para ativar o aviso neste aparelho.");
       setState("off");
     }
-  }, [code, token]);
+  }, [path, flag, token, blocked]);
 
   const disable = useCallback(async () => {
-    if (!token) return;
+    if (blocked) return;
     setState("busy");
     try {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
       const sub = await reg?.pushManager.getSubscription();
-      if (sub) await api(`/api/rooms/${code}/push`, { method: "DELETE", token, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      if (sub) await api(path, { method: "DELETE", token, body: JSON.stringify({ endpoint: sub.endpoint }) });
     } catch {}
     try {
-      localStorage.removeItem(flagKey(code));
+      localStorage.removeItem(flag);
     } catch {}
     setState("off");
-  }, [code, token]);
+  }, [path, flag, token, blocked]);
 
   return { state, error, enable, disable };
 }

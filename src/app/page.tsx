@@ -8,6 +8,8 @@ import { BackToRoom } from "./BackToRoom";
 import { CodeEntry } from "./CodeEntry";
 import { GamePieceTable } from "./GamePieceTable";
 import { InstallApp } from "./InstallApp";
+import { BackToTurma } from "./turma/BackToTurma";
+import { TurmaBand } from "./TurmaBand";
 
 /** Vitrine da página inicial: um jogo de cada jeito, para a pessoa achar o dela rápido. */
 const SHOWCASE = ["quiz", "infiltrado", "desenha", "bomba", "mimica", "respostas", "truco", "dj"].flatMap((id) => getGame(id) ?? []);
@@ -49,6 +51,7 @@ export default function Home() {
           </p>
           <div className="grid max-w-[520px] gap-2.5">
             <BackToRoom />
+            <BackToTurma />
             <Link href="/sala#criar" className="btn btn-gema">
               Criar uma sala
             </Link>
@@ -111,6 +114,8 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
+      <TurmaBand />
 
       <section id="visual" className="grid min-w-0 scroll-mt-20 gap-5" aria-labelledby="visual-titulo">
         <div className="grid gap-1">

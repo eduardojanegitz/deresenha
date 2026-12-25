@@ -5,6 +5,7 @@ import type { TurmaAction, TurmaView } from "@/engine/turma";
 import { api } from "@/rooms/client";
 import { newId } from "@/rooms/id";
 import type { MesaErro, MesaOpts } from "@/games/bolsa/mesa";
+import { clearAtalho, saveAtalho } from "./atalho";
 
 /**
  * Cliente da turma. Quem é a pessoa vem do cookie, que o JavaScript não enxerga: aqui não há
@@ -32,14 +33,17 @@ export function useTurma(id: string) {
     // As respostas podem chegar fora de ordem: nunca volta para trás.
     if (version.current !== null && r.version < version.current) return;
     version.current = r.version;
-    if (r.view) setView(r.view);
-  }, []);
+    if (!r.view) return;
+    setView(r.view);
+    saveAtalho({ id, name: r.view.name });
+  }, [id]);
   /** Fora da turma, ou a turma ainda não existe por aqui: não adianta insistir. */
   const over = useCallback((e: { status: number } & MesaErro) => {
     const stop = e.status === 401 || e.status === 400 || e.code === "not-ready";
     if (stop) setFatal({ code: e.code, message: e.message });
+    if (e.status === 401) clearAtalho(id);
     return stop;
-  }, []);
+  }, [id]);
 
   useEffect(() => {
     if (fatal) return;

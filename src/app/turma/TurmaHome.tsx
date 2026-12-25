@@ -8,6 +8,7 @@ import { Gangorra } from "@/games/bolsa/Gangorra";
 import type { MesaErro } from "@/games/bolsa/mesa";
 import { api } from "@/rooms/client";
 import { loadProfile, saveProfile, type Profile } from "@/rooms/profile";
+import { clearAtalho } from "@/turma/atalho";
 import { ErrorNote } from "@/ui/play";
 import { Barrado, Loading } from "./parts";
 
@@ -24,7 +25,11 @@ export function TurmaHome() {
   const [fatal, setFatal] = useState<MesaErro | null>(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
-    void api<{ turmas: MinhaTurma[] }>("/api/turmas").then((r) => (r.ok ? setTurmas(r.data.turmas) : setFatal(r)));
+    void api<{ turmas: MinhaTurma[] }>("/api/turmas").then((r) => {
+      if (!r.ok) return setFatal(r);
+      setTurmas(r.data.turmas);
+      if (r.data.turmas.length === 0) clearAtalho();
+    });
   }, []);
 
   if (fatal?.code === "not-ready") return <Barrado error={fatal} />;

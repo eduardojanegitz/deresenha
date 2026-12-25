@@ -14,6 +14,8 @@ export const clientEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("visita"), detail: z.enum(["primeira", "voltou"]) }),
   z.object({ event: z.literal("abriu-solo"), detail: z.enum(gameIds) }),
   z.object({ event: z.literal("fim-solo"), detail: z.enum(gameIds) }),
+  /** Mandou o resumo da turma no grupo. O resto da Bolsa da Turma o servidor conta. */
+  z.object({ event: z.literal("bolsa-turma"), detail: z.literal("resumo") }),
 ]);
 export type ClientEvent = z.infer<typeof clientEventSchema>;
 export type UsageEvent = { event: string; detail: string };

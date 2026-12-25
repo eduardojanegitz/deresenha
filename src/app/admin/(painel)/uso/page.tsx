@@ -9,6 +9,7 @@ import { ErrorAlerts } from "./ErrorAlerts";
 
 const PERIODS = [7, 30, 90];
 const FEATURE: Record<string, string> = { tv: "Telão aberto", missoes: "Missões secretas", bolsa: "Bolsa da Resenha", automatico: "Noite no automático", filme: "Filme da noite aberto" };
+const TURMA: Record<string, string> = { criou: "Turmas criadas", entrou: "Entraram por convite", palpite: "Palpites criados", aposta: "Apostas", "aviso-enviado": "Avisos enviados", resumo: "Resumos para o grupo" };
 const DEVICE: Record<string, string> = { celular: "Celular", tablet: "Tablet", computador: "Computador" };
 const when = (d: string) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const num = (n: number) => n.toLocaleString("pt-BR");
@@ -100,10 +101,11 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
         )}
       </section>
 
-      <div className="grid gap-8 md:grid-cols-3">
+      <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
         <Split title="Tamanho da turma" unit={["partida", "partidas"]} rows={s.groups.map((r) => ({ ...r, name: r.name === "1" ? "1 pessoa" : `${r.name} pessoas` }))} />
         <Split title="Aparelhos" unit={["visita", "visitas"]} rows={s.devices.map((r) => ({ ...r, name: DEVICE[r.name] ?? r.name }))} />
         <Split title="Recursos da sala" unit={["vez", "vezes"]} rows={s.features.map((r) => ({ ...r, name: FEATURE[r.name] ?? r.name }))} />
+        <Split title="Bolsa da Turma" unit={["vez", "vezes"]} rows={s.turmas.map((r) => ({ ...r, name: TURMA[r.name] ?? r.name }))} />
       </div>
       <p className="muted text-[14px]">São só totais por dia, sem apelido, código de sala ou identificação de aparelho. Quem pede ao navegador para não ser rastreado não entra nas visitas nem nos jogos num celular só.</p>
     </div>

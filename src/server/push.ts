@@ -29,6 +29,7 @@ export const subscriptionSchema = z.object({
   endpoint: z.string().url().max(1000).refine((u) => u.startsWith("https://"), "Endereço de aviso inválido."),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
 });
+export const endpointSchema = z.object({ endpoint: z.string().max(1000) });
 export type PushSubscriptionInput = z.infer<typeof subscriptionSchema>;
 
 export async function saveSubscription(roomId: string, playerId: string, s: PushSubscriptionInput) {
@@ -42,21 +43,22 @@ export async function removeSubscription(roomId: string, endpoint: string) {
   await db()`delete from room_push_subscriptions where room_id = ${roomId} and endpoint = ${endpoint}`;
 }
 
-interface Payload {
+export interface Payload {
   title: string;
   body: string;
   url: string;
   tag: string;
 }
-type SubRow = { key: string; endpoint: string; p256dh: string; auth: string };
+export type SubRow = { key: string; endpoint: string; p256dh: string; auth: string };
 
 /** Manda para cada aparelho e devolve os que cancelaram o aviso. */
-async function sendAll(subs: SubRow[], payload: Payload) {
+export async function sendAll(subs: SubRow[], payload: Payload, opts: { TTL: number; urgency: "normal" | "high" } = { TTL: 600, urgency: "high" }) {
+  if (!setup()) return [];
   const gone: string[] = [];
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 600, urgency: "high", topic: payload.tag.slice(0, 32) });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { ...opts, topic: payload.tag.slice(0, 32) });
       } catch (e) {
         // 404/410: o aparelho cancelou o aviso. Qualquer outro erro: tenta de novo na próxima.
         const status = (e as { statusCode?: number }).statusCode;

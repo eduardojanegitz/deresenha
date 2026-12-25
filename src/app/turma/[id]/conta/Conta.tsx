@@ -6,11 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { PlayerCard } from "@/app/sala/PlayerCard";
 import { Piece } from "@/brand/Piece";
 import { leftText } from "@/games/bolsa/util";
+import { deviceEndpoint } from "@/rooms/alerts";
 import { api } from "@/rooms/client";
+import { clearAtalho } from "@/turma/atalho";
 import { saveProfile, type Profile } from "@/rooms/profile";
 import { useShare, useTurma, type Turma, type TurmaScreenView } from "@/turma/client";
 import { ErrorNote, Sheet } from "@/ui/play";
 import { Barrado, Loading } from "../../parts";
+import { AvisoDiario, useAvisoDaTurma } from "../Aviso";
 import { ApagarTurma } from "./ApagarTurma";
 import { LinkBox, markSaved } from "../TurmaScreen";
 
@@ -32,10 +35,11 @@ export function Conta({ id }: { id: string }) {
         </Link>
       </div>
       <Eu view={view} turma={turma} />
+      <Avisos id={id} />
       <MeuLink id={id} />
       <OutroAparelho id={id} />
       {view.owner === view.me && <Cuidar id={id} view={view} turma={turma} />}
-      <Sair view={view} turma={turma} />
+      <Sair id={id} view={view} turma={turma} />
     </div>
   );
 }
@@ -73,6 +77,16 @@ function Eu({ view, turma }: { view: TurmaScreenView; turma: Turma }) {
         </button>
       </Sheet>
     </div>
+  );
+}
+
+function Avisos({ id }: { id: string }) {
+  const push = useAvisoDaTurma(id);
+  if (push.state === "hidden" || push.state === "loading") return null;
+  return (
+    <Section title="Aviso no celular">
+      <AvisoDiario id={id} push={push} />
+    </Section>
   );
 }
 
@@ -148,14 +162,15 @@ function OutroAparelho({ id }: { id: string }) {
     });
   const drop = () =>
     run(async () => {
-      const r = await post(`/${id}/desconectar`);
+      // Os avisos dos outros aparelhos param junto; o deste continua.
+      const r = await post(`/${id}/desconectar`, { endpoint: await deviceEndpoint() });
       if (!r.ok) return r.message;
       setCode(null);
       setMsg("Pronto. Só este aparelho continua na sua conta.");
       return null;
     });
   return (
-    <Section title="Outro aparelho ou o app">
+    <Section title="Outro aparelho ou o app" id="aparelho">
       <p>
         Gere um código aqui. No outro aparelho, abra <b>{typeof window === "undefined" ? "" : window.location.host.replace(/^www\./, "")}/turma/entrar</b> e digite.
       </p>
@@ -303,7 +318,7 @@ function Cuidar({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
   );
 }
 
-function Sair({ view, turma }: { view: TurmaScreenView; turma: Turma }) {
+function Sair({ id, view, turma }: { id: string; view: TurmaScreenView; turma: Turma }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -311,7 +326,10 @@ function Sair({ view, turma }: { view: TurmaScreenView; turma: Turma }) {
   const alone = view.people.length === 1;
   const leave = async () => {
     setErr(null);
-    if (await turma.act({ type: "leave" }, { onError: (e) => setErr(e.message) })) router.replace("/turma");
+    if (await turma.act({ type: "leave" }, { onError: (e) => setErr(e.message) })) {
+      clearAtalho(id);
+      router.replace("/turma");
+    }
   };
   return (
     <Section title="Sair da turma">

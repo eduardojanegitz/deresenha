@@ -7,26 +7,44 @@ import { usePush } from "@/rooms/alerts";
 
 /** Cartão do lobby: pedir para ser avisado no celular quando a partida começar. */
 export function PushRow({ code, token, amHost }: { code: string; token: string | null; amHost: boolean }) {
-  const { state, error, enable, disable } = usePush(code, token);
+  const push = usePush(code, token);
+  if (push.state === "hidden" || push.state === "loading") return null;
+  return (
+    <li className="py-3">
+      <PushToggle
+        push={push}
+        title="Avisar quando começar"
+        off={amHost ? "O celular toca quando precisarem de você" : "O celular toca mesmo se você sair do site"}
+        on="Ligado, mesmo com o DeResenha fechado"
+        unsupported="Este navegador não recebe avisos. O alerta toca só com a sala aberta na tela."
+        ios="No iPhone, primeiro instale o DeResenha: botão Compartilhar, depois Adicionar à Tela de Início."
+      />
+    </li>
+  );
+}
+
+/** Chave de ligar o aviso, ou por que ela não aparece neste aparelho. */
+export function PushToggle({ push, title, off, on, unsupported, ios }: { push: ReturnType<typeof usePush>; title: string; off: string; on: string; unsupported: string; ios: string }) {
+  const { state, error, enable, disable } = push;
   if (state === "hidden" || state === "loading") return null;
   const text: Record<string, string> = {
-    unsupported: "Este navegador não recebe avisos. O alerta toca só com a sala aberta na tela.",
-    "ios-install": "No iPhone, primeiro instale o DeResenha: botão Compartilhar, depois Adicionar à Tela de Início.",
+    unsupported,
+    "ios-install": ios,
     denied: "Os avisos deste site estão bloqueados. Libere nas configurações do navegador.",
-    off: amHost ? "O celular toca quando precisarem de você" : "O celular toca mesmo se você sair do site",
+    off,
     busy: "Ativando…",
-    on: "Ligado, mesmo com o DeResenha fechado",
+    on,
   };
   const canToggle = state === "off" || state === "on" || state === "busy";
   return (
-    <li className="py-3">
+    <div>
       {canToggle ? (
-        <SwitchRow piece="capsula" mood={state === "on" ? "happy" : "wow"} title="Avisar quando começar" hint={text[state]!} checked={state !== "off"} onChange={(on) => state !== "busy" && void (on ? enable() : disable())} />
+        <SwitchRow piece="capsula" mood={state === "on" ? "happy" : "wow"} title={title} hint={text[state]!} checked={state !== "off"} onChange={(next) => state !== "busy" && void (next ? enable() : disable())} />
       ) : (
         <div className="flex items-center gap-3">
           <Piece kind="capsula" mood="sleep" size={40} />
           <p>
-            <b className="block leading-tight">Avisar quando começar</b>
+            <b className="block leading-tight">{title}</b>
             <span className="muted block text-[14px] leading-snug">{text[state]}</span>
           </p>
         </div>
@@ -36,7 +54,7 @@ export function PushRow({ code, token, amHost }: { code: string; token: string |
           {error}
         </p>
       )}
-    </li>
+    </div>
   );
 }
 

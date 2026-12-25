@@ -19,6 +19,8 @@ import { monthName, nextMonthName, seasonText } from "@/turma/prazos";
 import { newMesadas, useMark } from "@/turma/visita";
 import { useTone } from "@/ui/play";
 import { Barrado, Loading } from "../parts";
+import { AvisoDiario, useAvisoDaTurma } from "./Aviso";
+import { Resumo } from "./Resumo";
 import { Gallery, Mesada, SeasonPodium } from "./Temporada";
 import { TiminhoCard } from "./TiminhoCard";
 
@@ -131,8 +133,9 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
         <div className="grid min-w-0 content-start gap-7">
           <TiminhoCard id={id} />
           <Placar view={view} holding={holding} crown={crown} />
+          {!holding && crown && missing === 0 && <Resumo view={view} now={now} />}
           {crown && <Gallery list={view.gallery} podiumKey={last?.key ?? null} onPodium={() => setShowPodium(true)} />}
-          <SaveAccess id={id} />
+          <Lembrete id={id} />
           <Log view={view} />
         </div>
       </div>
@@ -305,15 +308,43 @@ export const markSaved = (id: string) => {
     localStorage.setItem(savedKey(id), "1");
   } catch {}
 };
-/** Sem senha, o link pessoal é o único jeito de voltar: lembra até a pessoa guardar ou dispensar. */
-function SaveAccess({ id }: { id: string }) {
-  const [show, setShow] = useState(false);
+const avisoKey = (id: string) => `deresenha:turma-aviso:${id}`;
+/** Um pedido por vez: primeiro guardar o acesso, depois ligar o aviso. Os dois moram em Ajustes. */
+function Lembrete({ id }: { id: string }) {
+  const [saved, setSaved] = useState<boolean | null>(null);
   useEffect(() => {
     try {
-      setShow(localStorage.getItem(savedKey(id)) === null);
+      setSaved(localStorage.getItem(savedKey(id)) !== null);
     } catch {}
   }, [id]);
-  if (!show) return null;
+  if (saved === null) return null;
+  return saved ? <PedirAviso id={id} /> : <SaveAccess id={id} onDone={() => setSaved(true)} />;
+}
+
+function PedirAviso({ id }: { id: string }) {
+  const push = useAvisoDaTurma(id);
+  const { mark, ready, save } = useMark(avisoKey(id));
+  // Quem acabou de ligar vê que ligou; na próxima visita, some.
+  const [asked, setAsked] = useState(false);
+  const can = push.state === "off" || push.state === "ios-install";
+  useEffect(() => {
+    if (can) setAsked(true);
+  }, [can]);
+  if (!ready || mark !== null || !asked) return null;
+  return (
+    <section className="grid gap-3 border-t-2 border-[var(--line)] pt-5" aria-label="Aviso no celular">
+      <AvisoDiario id={id} push={push} />
+      {can && (
+        <button className="min-h-11 justify-self-start font-semibold underline underline-offset-4" onClick={() => save("1")}>
+          Agora não
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Sem senha, o link pessoal é o único jeito de voltar: lembra até a pessoa guardar ou dispensar. */
+function SaveAccess({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <section className="grid gap-2 border-t-2 border-[var(--line)] pt-5">
       <h2 className="text-[20px]">Guarde o seu acesso</h2>
@@ -326,7 +357,7 @@ function SaveAccess({ id }: { id: string }) {
           className="min-h-11 font-semibold underline underline-offset-4"
           onClick={() => {
             markSaved(id);
-            setShow(false);
+            onDone();
           }}
         >
           Agora não

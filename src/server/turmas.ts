@@ -66,7 +66,7 @@ async function load(id: string, token: string | null, opts: { known?: number; ac
       where p.turma_id = ${id}::uuid and a.token_hash = ${hash(token)} limit 1
     ),
     hb as (
-      update turma_pessoas set last_seen = now() where id = (select id from me) and last_seen < now() - interval '1 hour' returning id
+      update turma_pessoas set last_seen = now() where id = (select id from me) and last_seen < now() - interval '10 minutes' returning id
     )
     select t.id, t.version, t.invite, (select id from me) as me,
       case when t.version = ${opts.known ?? null}::int and t.due_at > now() then null else t.state end as state,
@@ -77,6 +77,9 @@ async function load(id: string, token: string | null, opts: { known?: number; ac
   if (!r?.me) throw denied();
   return { row: { id: r.id, version: r.version, invite: r.invite, state: r.state }, me: r.me, dup: r.dup };
 }
+
+/** Só confere de quem é o aparelho. */
+export const contaDe = async (id: string, token: string | null) => (await load(id, token)).me;
 
 export interface TurmaReply {
   version: number;
@@ -94,7 +97,7 @@ async function knownToken(token: string | null) {
   return rows.length > 0 ? token : null;
 }
 
-async function cleanup() {
+export async function cleanup() {
   await db()`delete from turma_acoes where created_at < now() - interval '2 days'`;
   await db()`delete from turma_codigos where expires_at < now()`;
 }
@@ -233,9 +236,10 @@ export async function newLink(id: string, token: string | null, person?: string)
   return { link };
 }
 
-export async function signOutOthers(id: string, token: string | null) {
+/** `keep`: o endereço de aviso deste aparelho. Os outros param de receber junto. */
+export async function signOutOthers(id: string, token: string | null, keep?: string) {
   const { me } = await load(id, token);
-  await db().transaction((sql) => [sql`delete from turma_aparelhos where pessoa_id = ${me} and token_hash <> ${hash(token!)}`, sql`delete from turma_codigos where pessoa_id = ${me}`]);
+  await db().transaction((sql) => [sql`delete from turma_aparelhos where pessoa_id = ${me} and token_hash <> ${hash(token!)}`, sql`delete from turma_codigos where pessoa_id = ${me}`, sql`delete from turma_avisos where pessoa_id = ${me} and endpoint <> ${keep ?? ""}`]);
 }
 
 /** Código curto que leva todas as contas deste aparelho para outro. */

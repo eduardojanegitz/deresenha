@@ -48,7 +48,7 @@ export function InstallApp() {
       )}
 
       <Sheet open={open} onClose={() => setOpen(false)} title={sheetTitle(platform)} piece={<Piece kind="meialua" mood="happy" size={44} />}>
-        <Steps platform={platform} />
+        <InstallSteps platform={platform} />
         <button type="button" className="btn mt-1" onClick={() => setOpen(false)}>
           Entendi
         </button>
@@ -64,7 +64,7 @@ function sheetTitle(p: InstallPlatform | null) {
   return "Instalar no celular";
 }
 
-function Steps({ platform }: { platform: InstallPlatform | null }) {
+export function InstallSteps({ platform }: { platform: InstallPlatform | null }) {
   if (platform === "ios") return <IosSteps />;
   if (platform === "ios-other") return <IosSteps where="ao lado do endereço, no alto da tela" />;
   if (platform === "ios-inapp") return <InAppSteps />;

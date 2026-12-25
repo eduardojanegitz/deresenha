@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { api } from "@/rooms/client";
+import { clearAtalho } from "@/turma/atalho";
 import { ErrorNote, Sheet } from "@/ui/play";
 
 /** Quem cuida da turma pode acabar com ela inteira. */
@@ -17,7 +18,10 @@ export function ApagarTurma({ id, nome }: { id: string; nome: string }) {
     setBusy(true);
     setErr(null);
     const r = await api(`/api/turmas/${id}`, { method: "DELETE" });
-    if (r.ok) return router.replace("/turma");
+    if (r.ok) {
+      clearAtalho(id);
+      return router.replace("/turma");
+    }
     setBusy(false);
     setErr(r.message);
   };
