@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 465 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 582 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -63,13 +63,30 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `src/games/respostas/lines.ts`. A frase só sai do servidor como tamanhos; texto, pergunta e chutes dos outros só na
   revelação. `EXTRA_UI.presets` cria os atalhos "Jeitos de jogar" no lobby; `maxPlayers` no config limita a sala
   (`roomCap`). Sala tem nome opcional (`rename`) e revanche com a mesma turma (`rematch`).
+- Timinho (`timinho`): figurinhas dos amigos viram time de futebol de botão. Nome, poderes e adversários em
+  `src/content/timinho.ts`; baralho, campanha e partidas em `src/engine/timinho*.ts` (equilíbrio: `npm run simular-timinho`); visual em
+  `src/games/timinho/` (`/timinho` é atalho para o jogo sozinho, com turma inventada: `Mesa.tsx`). **Campanha** (`Campanha.tsx`): montar
+  (`Montagem.tsx`) roda no aparelho; os sete jogos são sorteados e simulados no servidor (`/api/timinho/jogar`, só recebe números e poder,
+  sem nome nem frase, e não guarda nada). Narração (`timinho-narracao.ts`, frases em `src/content/`) e física das peças (`fisica.ts`,
+  `encenar.ts`, `usePartida.ts`) nascem da semente; o desenho anda por `ref`, sem React a cada quadro. Imagem do jornal em `imagem.ts`.
+  Na sala, `TiminhoTreino.tsx` abre a campanha com o baralho da turma (lobby e fim da convocação); figurinha apagada some também do time,
+  da narração e do jornal, com o mesmo resultado. **Hora da Convocação** (`timinho-convocacao.ts`,
+  `TiminhoRoom.tsx`, `TiminhoTv.tsx`): cada um cria a figurinha de outra pessoa em 60 s, a turma dá nota. Quem criou não fica guardado em
+  lugar nenhum. O baralho fica em `state.baralho` no lobby e só dentro da partida enquanto ela roda: **nunca** ter duas cópias, porque a
+  pessoa retratada pode apagar a figurinha a qualquer hora (ação de sala `baralho`) e o texto precisa sumir de verdade.
+  **Mata-mata** (`timinho-copa.ts`, opção "O que jogar" = `copa`): todos montam no aparelho, o servidor refaz as jogadas com a semente de cada um,
+  e a chave roda em `CopaRoom.tsx` e `CopaTv.tsx` (peças em `src/games/timinho/Copa.tsx`); time inventado completa a chave.
+  **Turma** (`/turma/[id]/timinho`): usa as pessoas e o cookie da Bolsa da Turma e guarda o que é do jogo em `timinho_turmas` (migração `006`).
+  Motor `timinho-turma.ts` (Rodada do Dia, ranking do mês, Lanterninha de Ouro), servidor `src/server/timinho.ts`, tela `TiminhoTurma.tsx`.
+  O texto da figurinha só existe em `baralho`; a rodada guarda números e ids (`fixar`/`soltar`). Sala ligada (`state.turma`, `TurmaDaSala.tsx`) leva
+  uma cópia emprestada: apagar passa por todas as salas antes de sumir da turma. Vista da sala nunca leva o id da conta de ninguém.
 - `src/rooms/room.ts`: o Modo Sala (estado da sala, quem comanda, presença, fim de partida,
   placar da noite, prenda, reações, enfeites, pacotes da turma).
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
   basta um motor em `src/engine`, uma entrada em `EXTRA` e uma tela em `src/app/sala/[code]/ExtraRooms.tsx`
   (ou `DrawRooms.tsx`), mais a entrada em `src/games/registry.ts` e o `GameId` em `src/content/types.ts`.
 - Modo TV (`/tv` pede o código, `/tv/CODIGO` é o telão): só leitura e sem credencial, por `/api/rooms/[code]/tv` →
-  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 20 jogos em `TV_GAMES`**, porque a visão de
+  `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 21 jogos em `TV_GAMES`**, porque a visão de
   "alguém de fora" pode entregar segredos nos outros (Infiltrado, Quem Sou Eu?, Palavra proibida, Truco…); neles aparece
   "este jogo acontece nos celulares" e o pódio no fim. O prazo da Bomba-relógio nunca vai para a TV. Jogo novo na TV:
   conferir a view, pôr em `TV_GAMES`, tela em `src/app/tv/[code]/TvMore.tsx` (o `STAGES` cobra) e um caso no teste de
@@ -156,7 +173,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
 - Cores e tons: `src/app/globals.css` (`@theme` com tokens `--color-*`; `:root` define `--bg`, `--fg`,
   `--card`, `--line`; `[data-tone="noite"]` é o tom escuro usado em revelações via `useTone`).
 
-## Jogos prontos (33)
+## Jogos prontos (34)
 
 Celular único e/ou sala: Jogo da Nota, Mímica, Infiltrado (3 modos + chute final), Ranking às Cegas,
 Quem Sou Eu? (também online, com personagens escritos pela turma), Você Prefere?, Quiz Relâmpago (só sala,

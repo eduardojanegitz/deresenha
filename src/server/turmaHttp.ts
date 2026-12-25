@@ -35,7 +35,7 @@ export function turmaRoute(req: Request, kind: keyof typeof LIMITS, fn: (token: 
     try {
       return await fn(token);
     } catch (e) {
-      if ((e as { code?: string }).code === "42P01") throw new RoomError(503, "not-ready", "A Bolsa da Turma ainda não está pronta por aqui. Volte daqui a pouco.");
+      if ((e as { code?: string }).code === "42P01") throw new RoomError(503, "not-ready", "As turmas ainda não estão prontas por aqui. Volte daqui a pouco.");
       throw e;
     }
   }, "servidor da turma");

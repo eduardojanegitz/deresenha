@@ -19,6 +19,10 @@ import { PushRow } from "./RoomAlerts";
 import { NightCard } from "./RoomExtras";
 import type { Room } from "./RoomScreen";
 import { CodeTiles, GAME_NAME, GAME_PIECE, LeaveSheet, SwitchRow } from "./roomParts";
+import { FigurinhasSheet, resumoBaralho } from "./TiminhoRoom";
+import { useAbrirTreino } from "./TiminhoTreino";
+import { cabeTurma, resumoTurma, TurmaSheet } from "./TurmaDaSala";
+import { TIMINHO } from "@/content/timinho";
 
 /**
  * Lobby da sala. De cima para baixo, na ordem em que a turma precisa: a mesa (código e quem
@@ -344,8 +348,9 @@ function GameCard({ view, room, setup }: { view: RoomView; room: Room; setup: Ga
 
 function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
-  const [sheet, setSheet] = useState<"tv" | "missoes" | "bolsa" | "visual" | null>(null);
+  const [sheet, setSheet] = useState<"tv" | "missoes" | "bolsa" | "visual" | "figurinhas" | "turma" | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  const treinar = useAbrirTreino();
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
   const running = !!view.missions;
@@ -357,6 +362,9 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
   return (
     <section className="card rounded-[24px] px-4 py-1.5" aria-label="Mais para a noite">
       <ul className="divide-y-2 divide-[var(--line)]">
+        {treinar && <Row piece="capsula" title={`Jogar o ${TIMINHO.name}`} hint="Monte um time com a turma e encare sete jogos" onClick={treinar} />}
+        {view.baralho && <Row piece="bolota" title="Figurinhas da turma" hint={resumoBaralho(view.baralho)} onClick={() => setSheet("figurinhas")} />}
+        {cabeTurma(view) && <Row piece="capsula" title={view.turma ? "Figurinhas guardadas" : "Guardar as figurinhas"} hint={resumoTurma(view)} onClick={() => setSheet("turma")} />}
         <Row piece="estrela" title="Telão na TV" hint="Código, placar e pódio em tela grande" onClick={() => setSheet("tv")} />
         {amHost && !running && !view.missionsResult && <Row piece="pino" mood="sus" title="Missões secretas" hint="Um jogo escondido, a noite toda" onClick={() => setSheet("missoes")} />}
         {amHost && !view.bolsa && <Row piece="bolota" mood="wow" title="Bolsa da Resenha" hint="Apostas de mentira sobre a turma" onClick={() => setSheet("bolsa")} />}
@@ -369,6 +377,8 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         <PushRow code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       </ul>
 
+      <TurmaSheet open={sheet === "turma"} onClose={close} view={view} room={room} />
+      <FigurinhasSheet open={sheet === "figurinhas"} onClose={close} view={view} room={room} />
       <Sheet open={sheet === "tv"} onClose={close} title="Telão na TV" piece={<Piece kind="estrela" mood="happy" size={44} />}>
         <p>
           No navegador da TV, abra <b className="[overflow-wrap:anywhere]">{host}/tv</b> e digite <b>{view.code}</b>.

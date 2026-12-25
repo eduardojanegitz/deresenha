@@ -9,6 +9,7 @@ import { after } from "next/server";
 import { getGame } from "@/games/registry";
 import { db } from "./db";
 import { notifyRoom, pushEnabled } from "./push";
+import { apagarNaTurma, guardarNovas, temNovas } from "./timinho";
 import { countAfter } from "./usage";
 import { roomUsage } from "@/usage/events";
 
@@ -248,6 +249,8 @@ export async function act(code: string, token: string | null, clientActionId: st
     } catch (e) {
       ruleToRoomError(e);
     }
+    // Figurinha apagada some primeiro da turma permanente. Se isso falhar, ela continua à vista e dá para tentar de novo.
+    if (action.type === "baralho" && action.op === "apagar" && row.state.turma) await apagarNaTurma(row.state.turma.id, action.id, code);
     // Registro da ação e novo estado na mesma instrução: ou os dois acontecem, ou nenhum.
     // A linha da sala é travada e a versão conferida antes de registrar a ação.
     const rows = (await db()`
@@ -263,6 +266,7 @@ export async function act(code: string, token: string | null, clientActionId: st
       returning version`) as { version: number }[];
     if (rows[0]) {
       countAfter(...roomUsage(row.state, next));
+      if (temNovas(next)) after(() => guardarNovas(code).catch(() => {}));
       // A partida começou: avisa quem pediu (notificação push), depois de responder.
       if (row.state.status !== "playing" && next.status === "playing" && pushEnabled()) {
         const name = getGame(next.game)?.name ?? "A partida";

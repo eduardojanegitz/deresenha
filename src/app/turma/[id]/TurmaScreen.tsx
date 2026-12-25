@@ -20,6 +20,7 @@ import { newMesadas, useMark } from "@/turma/visita";
 import { useTone } from "@/ui/play";
 import { Barrado, Loading } from "../parts";
 import { Gallery, Mesada, SeasonPodium } from "./Temporada";
+import { TiminhoCard } from "./TiminhoCard";
 
 /** A página da turma: o que espera você, o palpite mais quente, os outros e o placar da temporada. */
 export function TurmaScreen({ id }: { id: string }) {
@@ -128,6 +129,7 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
         </div>
 
         <div className="grid min-w-0 content-start gap-7">
+          <TiminhoCard id={id} />
           <Placar view={view} holding={holding} crown={crown} />
           {crown && <Gallery list={view.gallery} podiumKey={last?.key ?? null} onPodium={() => setShowPodium(true)} />}
           <SaveAccess id={id} />

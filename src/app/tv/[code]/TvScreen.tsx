@@ -87,7 +87,8 @@ function Stage({ view, serverNow, scene }: { view: TvView; serverNow: () => numb
     ) : (
       <LobbyTv view={view} />
     );
-  if (view.status === "ended")
+  // A convocação do Timinho não tem pódio: no fim, o telão vira vitrine das figurinhas.
+  if (view.status === "ended" && view.match?.game !== "timinho")
     return view.auto?.stage === "result" ? (
       <div className="grid grid-rows-[1fr_auto] gap-[.8em] text-[.84em]">
         <EndTv view={view} />

@@ -25,6 +25,8 @@ import { BingoRoom, GradeRoom } from "./BolaRooms";
 import { DicionarioRoom, QuemDisseRoom, TermometroRoom } from "./MoreRooms";
 import { StopRoom } from "./StopRoom";
 import { RespostasRoom } from "./RespostasRoom";
+import { TIMINHO } from "@/content/timinho";
+import { TiminhoRoom } from "./TiminhoRoom";
 import type { Room } from "./RoomScreen";
 
 /** Nome, peça, configuração e resumo de cada jogo extra no lobby. */
@@ -235,6 +237,16 @@ export const EXTRA_UI: Record<
     summary: (c) => `${c.rounds} ${c.rounds === 1 ? "grade" : "grades"}, Time Amarelo contra Time Azul${c.seconds ? `, ${c.seconds} s por jogada` : ""}`,
   },
   verdade: { name: "Verdade ou desafio", piece: "estrela", roundsLabel: "Vezes de cada um", min: 1, max: 5, summary: (c) => `cada um joga ${c.rounds} ${c.rounds === 1 ? "vez" : "vezes"}, desafio vale o dobro` },
+  timinho: {
+    name: TIMINHO.name,
+    piece: "capsula",
+    roundsLabel: "Rodadas",
+    min: 1,
+    max: 6,
+    noThemes: true,
+    options: [{ key: "modo", label: "O que jogar", values: [{ value: "convocar", label: "Hora da Convocação" }, { value: "copa", label: "Mata-mata" }] }],
+    summary: (c) => c.modo === "copa" ? "mata-mata: cada um monta seu time com as figurinhas da turma, e um enfrenta o outro" : `Hora da Convocação, ${c.rounds} ${c.rounds === 1 ? "rodada" : "rodadas"}, ${c.rounds === 1 ? "uma figurinha" : `${c.rounds} figurinhas`} de cada pessoa. Épocas: ${joinNames(String(c.epocas).split("|"))}`,
+  },
 };
 
 type Act = { type: string } & Record<string, unknown>;
@@ -899,6 +911,7 @@ export function ExtraRoom({ view, room }: Common) {
   const g = view.match!.game as ExtraGame;
   if (g === "respostas") return <RespostasRoom view={view} room={room} />;
   if (g === "sexo") return <SexoRoom view={view} room={room} />;
+  if (g === "timinho") return <TiminhoRoom view={view} room={room} />;
   if (g === "stop") {
     // Letra nova (ou trocada) começa com os campos vazios.
     const { round, letter } = view.match!.state as { round: number; letter: string };

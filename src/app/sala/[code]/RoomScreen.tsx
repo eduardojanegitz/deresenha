@@ -14,6 +14,8 @@ import { autoRunning, type RoomMatchView, type RoomView } from "@/rooms/room";
 import { AutoLobby, AutoNext, AutoPlaying } from "./Automatico";
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { Lobby } from "./Lobby";
+import { Treino, TreinoProvider, useTreino } from "./TiminhoTreino";
+import { useLigarTurma } from "./TurmaDaSala";
 import { CodeTiles, LeaveSheet } from "./roomParts";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
@@ -37,7 +39,7 @@ export type Room = ReturnType<typeof useRoom>;
 
 /** `embed`: a sala aberta dentro da janelinha flutuante (sem barra do topo, sem novo botão de janelinha). */
 /** Jogos que ganham mais largura no computador. */
-const WIDE: Record<string, string> = { respostas: "lg:max-w-[1120px]", truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", dj: "lg:max-w-[1240px]", digita: "lg:max-w-[960px]", stop: "lg:max-w-[860px]", "bingo-bola": "lg:max-w-[1080px]", "grade-bola": "lg:max-w-[1080px]" };
+const WIDE: Record<string, string> = { respostas: "lg:max-w-[1120px]", truco: "lg:max-w-[1180px]", guitarra: "lg:max-w-[1180px]", dj: "lg:max-w-[1240px]", digita: "lg:max-w-[960px]", stop: "lg:max-w-[860px]", "bingo-bola": "lg:max-w-[1080px]", "grade-bola": "lg:max-w-[1080px]", timinho: "lg:max-w-[960px]" };
 
 export function RoomScreen({ code, embed = false }: { code: string; embed?: boolean }) {
   const pip = usePip(code);
@@ -57,6 +59,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
     setErrorGame(playing);
     return () => setErrorGame(null);
   }, [playing]);
+  const treino = useTreino(view);
+  useLigarTurma(view, room);
 
   if (fatal) return <Gone code={code} message={fatal.message} />;
   if (creds === undefined) return <Loading />;
@@ -66,20 +70,26 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
 
   const inLobby = view.status === "lobby" || !view.match;
   const running = view.status === "lobby" && autoRunning(view.auto);
-  const docked = inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId));
+  // Criando figurinha ou montando o time do Timinho, a tela é toda do jogo: as reações saem da frente.
+  const timinho = view.status === "playing" && view.match?.game === "timinho" ? (view.match.state as { phase: string; modo?: string }) : null;
+  const criando = timinho?.phase === "criar" || timinho?.phase === "montar";
+  const docked = criando || treino.aberto || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
 
   return (
     <BolsaHost view={view} room={room} embed={embed}>
     {/* Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase. */}
     <div
-      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
+      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto || timinho?.modo === "copa" ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
       // Com o botão principal preso embaixo, reações e missão sobem para não ficar em cima dele.
       style={docked ? ({ "--dock": "80px" } as React.CSSProperties) : undefined}
     >
       {needsTap && <SoundTapBanner />}
       <ConnectionBanner conn={conn} />
+      <TreinoProvider value={treino.abrir}>
       {view.status === "ended" && view.auto?.stage === "result" && <AutoNext view={view} room={room} />}
-      {view.status === "lobby" && autoRunning(view.auto) ? (
+      {treino.aberto ? (
+        <Treino baralho={treino.baralho} sair={treino.fechar} />
+      ) : view.status === "lobby" && autoRunning(view.auto) ? (
         <AutoRoom view={view} room={room} />
       ) : view.status === "lobby" || !view.match ? (
         <Lobby view={view} room={room} />
@@ -100,12 +110,13 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       ) : (
         <InfiltradoRoom view={view} room={room} />
       )}
+      </TreinoProvider>
       {view.status === "ended" && <PenaltyCard view={view} room={room} />}
       {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
-      {!embed && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
+      {!embed && !treino.aberto && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
       <Missions view={view} room={room} />
       <BolsaClock view={view} room={room} />
-      <Reactions view={view} room={room} />
+      {!criando && !treino.aberto && <Reactions view={view} room={room} />}
     </div>
     </BolsaHost>
   );
@@ -205,7 +216,8 @@ function JoinForm({ code, room }: { code: string; room: Room }) {
 
 /* ---------- cronômetro controlado pelo servidor ---------- */
 
-export function useDeadline(view: RoomView, room: Room) {
+/** `folga`: a tela zera esse tanto antes do prazo, para o celular ainda mandar o que estava na mão. */
+export function useDeadline(view: RoomView, room: Room, folga = 0, quieto = false) {
   const [left, setLeft] = useState<number | null>(null);
   const sent = useRef<number | null>(null);
   const { play } = useSound();
@@ -219,9 +231,9 @@ export function useDeadline(view: RoomView, room: Room) {
     let lastSec = -1;
     const id = window.setInterval(() => {
       const ms = deadline - room.serverNow();
-      const sec = Math.max(0, Math.ceil(ms / 1000));
+      const sec = Math.max(0, Math.ceil((ms - folga) / 1000));
       setLeft(sec);
-      if (sec !== lastSec && sec <= 5 && sec > 0) play("tick");
+      if (!quieto && sec !== lastSec && sec <= 5 && sec > 0) play("tick");
       lastSec = sec;
       // Quando o prazo passa, avisa o servidor. Quem comanda avisa na hora; os outros, um pouco
       // depois, caso quem comanda esteja sem sinal. O servidor confere o horário de verdade.
@@ -232,7 +244,7 @@ export function useDeadline(view: RoomView, room: Room) {
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [view.deadline, view.me, view.hostId, room, play]);
+  }, [view.deadline, view.me, view.hostId, room, play, folga, quieto]);
   return left;
 }
 

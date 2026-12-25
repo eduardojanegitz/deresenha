@@ -169,6 +169,7 @@ export const roomActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("missions"), action: missionAction }),
   z.object({ type: z.literal("bolsa"), action: bolsaAction }),
   z.object({ type: z.literal("auto"), action: autoAction }),
+  z.object({ type: z.literal("baralho"), op: z.enum(["apagar", "zerar"]), id: z.string().max(20).optional() }).refine((a) => a.op === "zerar" || a.id, "Faltou dizer qual figurinha."),
   z.object({ type: z.literal("rename"), name: z.string().max(40) }),
   z.object({ type: z.literal("close") }),
   z.object({ type: z.literal("game"), action: z.union([notaAction, infiltradoAction, quizAction, prefereAction, limiteAction, mentiraAction, quemAction, extraActionSchema]) }),

@@ -61,25 +61,30 @@ export async function shareResultImage(opts: { title: string; subtitle: string; 
     g.font = `600 34px ${ui}`;
     g.fillText("DeResenha", 60, H - 60);
 
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
-    if (!blob) return "failed";
-    const file = new File([blob], opts.filename, { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: opts.title });
-        return "shared";
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return "failed";
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    return "downloaded";
+    return await shareCanvas(c, opts.filename, opts.title);
   } catch {
     return "failed";
   }
+}
+
+/** Manda um canvas pronto pelo menu do sistema, ou baixa como PNG. */
+export async function shareCanvas(canvas: HTMLCanvasElement, filename: string, title: string): Promise<"shared" | "downloaded" | "failed"> {
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+  if (!blob) return "failed";
+  const file = new File([blob], filename, { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: title });
+      return "shared";
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "failed";
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return "downloaded";
 }

@@ -1,0 +1,52 @@
+/* Timinho da turma: o cartaz da Rodada do Dia e o ranking. */
+
+.tim-cartaz {
+  display: grid;
+  gap: 18px;
+  padding: 20px 18px 22px;
+  border-radius: 30px;
+  background: radial-gradient(120% 90% at 50% 0, var(--color-noite-2), var(--color-noite));
+  box-shadow: 0 7px 0 var(--color-noite-3);
+  color: var(--fg);
+}
+.tim-posto {
+  display: grid;
+  grid-template-columns: 30px 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 20px;
+}
+.tim-posto[data-lanterna] {
+  --tim-2: var(--color-tinta);
+  background: var(--color-gema);
+  box-shadow: 0 4px 0 var(--color-gema-d);
+  color: var(--color-tinta);
+}
+.tim-chama {
+  transform-origin: 30px 52px;
+  animation: tim-chama 0.9s ease-in-out infinite alternate;
+}
+.tim-chama-luz {
+  animation: tim-luz 0.9s ease-in-out infinite alternate;
+}
+@keyframes tim-chama {
+  from {
+    transform: scale(0.94, 0.9) skewX(-3deg);
+  }
+  to {
+    transform: scale(1.02, 1.08) skewX(3deg);
+  }
+}
+@keyframes tim-luz {
+  to {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tim-chama,
+  .tim-chama-luz {
+    animation: none;
+  }
+}

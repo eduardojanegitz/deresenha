@@ -30,7 +30,8 @@ const SFX: Record<Sfx, Note[]> = {
 interface SoundCtx {
   muted: boolean;
   toggle: () => void;
-  play: (s: Sfx) => void;
+  /** Um som do site ou uma sequência própria de notas (ver `src/games/timinho/sons.ts`). */
+  play: (s: Sfx | readonly Note[]) => void;
 }
 const Ctx = createContext<SoundCtx>({ muted: true, toggle: () => {}, play: () => {} });
 const KEY = "deresenha:muted";
@@ -56,14 +57,14 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const play = useCallback(
-    (s: Sfx) => {
+    (s: Sfx | readonly Note[]) => {
       if (muted || !unlocked.current || typeof window === "undefined") return;
       try {
         audio.current ??= new AudioContext();
         const ac = audio.current;
         if (ac.state === "suspended") void ac.resume();
         const t0 = ac.currentTime;
-        for (const [freq, at, dur, type = "sine", gain = 0.14] of SFX[s]) {
+        for (const [freq, at, dur, type = "sine", gain = 0.14] of typeof s === "string" ? SFX[s] : s) {
           const o = ac.createOscillator();
           const g = ac.createGain();
           o.type = type;
@@ -96,3 +97,4 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useSound = () => useContext(Ctx);
+export type { Note };

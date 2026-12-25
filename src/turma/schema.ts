@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VAGAS } from "@/engine/timinho";
 import { accessorySchema, bolsaPlaySchemas, CODE_ALPHABET, nicknameSchema, pieceSchema } from "@/rooms/schema";
 
 /** Validação de tudo que chega na Bolsa da Turma. */
@@ -43,3 +44,18 @@ export const turmaActionBody = z.object({
     z.object({ type: z.literal("leave") }),
   ]),
 });
+
+/** Timinho da turma. `dia`: a rodada que a pessoa está vendo; se virou, o servidor avisa. */
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const timinhoTurmaBody = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("montar"),
+    dia,
+    modo: z.enum(["raca", "olho"]),
+    acao: z.discriminatedUnion("type", [z.object({ type: z.literal("dado") }), z.object({ type: z.literal("trocar") }), z.object({ type: z.literal("escalar"), carta: z.string().max(40), vaga: z.enum(VAGAS) })]),
+  }),
+  z.object({ type: z.literal("jogar"), dia }),
+  z.object({ type: z.literal("vetar"), id: z.string().max(40) }),
+  z.object({ type: z.literal("ligar"), amigo: z.string().max(64), pessoa: z.string().uuid() }),
+]);
+export const ligarSalaBody = z.object({ turma: turmaIdSchema.optional() });

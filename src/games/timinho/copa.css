@@ -1,0 +1,166 @@
+/* Mata-mata do Timinho: a chave e o jogo sem botões. Em `em`, para servir no celular e no telão. */
+
+.copa-cartao {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  border-radius: 1.1em;
+  background: var(--card);
+  box-shadow: 0 0.22em 0 var(--line);
+}
+.copa-cartao[data-agora] {
+  outline: 0.2em solid var(--color-gema);
+  outline-offset: 0.05em;
+}
+.copa-cartao[data-vazio] {
+  background: none;
+  box-shadow: none;
+  border: 0.14em dashed var(--fg-2);
+  opacity: 0.4;
+}
+.copa-agora {
+  position: absolute;
+  top: -0.95em;
+  right: 0.9em;
+  z-index: 1;
+  padding: 0.15em 0.7em;
+  border-radius: 1em;
+  background: var(--color-gema);
+  color: var(--color-tinta);
+  font: 800 0.95em/1.25 var(--font-display);
+}
+.copa-linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 2.65em;
+  padding: 0.3em 0.9em 0.35em 0.6em;
+}
+.copa-linha + .copa-linha {
+  border-top: 0.12em solid var(--line);
+}
+.copa-nome {
+  font-weight: 700;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.copa-gols {
+  font-size: 1.45em;
+  line-height: 1;
+}
+.copa-gols small {
+  font-size: 0.6em;
+}
+.copa-linha[data-estado="caiu"] {
+  opacity: 0.62;
+}
+.copa-linha[data-estado="caiu"] .copa-nome {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.09em;
+}
+.copa-linha[data-estado="passou"] .copa-nome {
+  font-weight: 800;
+}
+.copa-inteira {
+  display: grid;
+  grid-template-columns: repeat(var(--colunas), minmax(0, 19em));
+  justify-content: center;
+  gap: 2.6em;
+}
+.copa-coluna {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 1em;
+}
+.copa-pilha {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 1.1em;
+}
+/* O tracinho que liga um jogo ao próximo. */
+.copa-coluna:not([data-ultima]) .copa-cartao::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 2.6em;
+  border-top: 0.14em solid var(--fg-2);
+  opacity: 0.45;
+}
+.copa-inteira[data-cheia] {
+  grid-template-columns: repeat(var(--colunas), minmax(0, 18.5em));
+  gap: 1.8em;
+}
+.copa-inteira[data-cheia] .copa-coluna {
+  gap: 0.4em;
+}
+.copa-inteira[data-cheia] .copa-pilha {
+  gap: 0.55em;
+}
+.copa-inteira[data-cheia] .copa-cartao::after {
+  width: 1.8em;
+}
+.copa-inteira[data-cheia] .copa-linha {
+  min-height: 1.8em;
+  padding-block: 0.08em;
+}
+.copa-inteira[data-cheia] .copa-nome {
+  font-size: 1.12em;
+  line-height: 1;
+}
+.copa-inteira[data-cheia] .copa-gols {
+  font-size: 1.3em;
+}
+.tim-confronto {
+  --sobra: 320px;
+}
+
+/* No telão tudo cresce junto com a letra da tela. */
+[data-telao] .tim-confronto {
+  --sobra: 11em;
+  width: 100%;
+  max-width: 78em;
+  padding-top: 0;
+  grid-template-columns: minmax(0, calc((100dvh - var(--sobra)) * 0.8)) minmax(0, 35em);
+  gap: 1em 3em;
+}
+[data-telao] .tim-letreiro {
+  padding: 1.3em 1.3em 0.7em;
+  border-radius: 1.6em;
+}
+[data-telao] .tim-lado {
+  font-size: 1.6em;
+}
+[data-telao] .tim-placa {
+  width: 3.9em;
+  height: 4.6em;
+}
+[data-telao] .tim-placa-folha {
+  font-size: 3.1em;
+  border-radius: 0.2em;
+}
+[data-telao] .tim-info {
+  min-height: 1.7em;
+  margin-top: 0.4em;
+  font-size: 1.25em;
+}
+[data-telao] .tim-narrador {
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: 1em;
+  min-height: 7em;
+  padding: 0.8em 1.2em;
+  border-radius: 1.4em;
+  font-size: 1.5em;
+}
+[data-telao] .tim-radio {
+  width: 4em;
+}
+[data-telao] .tim-gol .fig-nome {
+  font-size: 9em;
+}
+[data-telao] .tim-etiqueta {
+  max-width: 9em;
+  font-size: 1.1em;
+}
