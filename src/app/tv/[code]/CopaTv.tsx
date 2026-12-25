@@ -6,6 +6,7 @@ import { COPA_FOLGA_MS, MONTAR_MS, type CopaView } from "@/engine/timinho-copa";
 import { narrarConfronto } from "@/engine/timinho-narracao";
 import { ChaveInteira, Escudo, PalcoCampeao, proximoJogo, ultimoResultado } from "@/games/timinho/Copa";
 import { Confronto } from "@/games/timinho/Partida";
+import { useIgual } from "@/games/timinho/useIgual";
 import type { TvView } from "@/rooms/room";
 import { useSound } from "@/ui/sound";
 import { TvPiece } from "./tvUi";
@@ -60,9 +61,9 @@ function ChaveTv({ s }: { s: CopaView }) {
   const agora = proximoJogo(s);
   useEffect(() => play(antes ? "reveal" : "start"), [antes, play]);
   return (
-    <div className="grid h-full content-center gap-[2em]">
+    <div className="grid h-full content-center gap-[1.2em]">
       <div className="grid gap-[.3em] text-center">
-        <h1 className="!text-[3.6em] leading-none text-balance">{antes ? `${antes.quem.nome} passou` : "A chave está pronta"}</h1>
+        <h1 className="!text-[3.2em] leading-none text-balance">{antes ? `${antes.quem.nome} passou` : "A chave está pronta"}</h1>
         {agora && (
           <p className="text-[1.7em] text-[var(--fg-2)]">
             Agora: {agora.a.nome} contra {agora.b.nome}
@@ -75,7 +76,7 @@ function ChaveTv({ s }: { s: CopaView }) {
 }
 
 function JogoTv({ s, view, serverNow }: Tela) {
-  const a = s.atual!;
+  const a = useIgual(s.atual!);
   const roteiro = useMemo(() => narrarConfronto(a.semente, a.jogo, a.casa, a.fora), [a.semente, a.jogo, a.casa, a.fora]);
   return (
     <div className="grid h-full place-items-center">

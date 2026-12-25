@@ -348,3 +348,12 @@ export function viewConvocacaoFor(s: ConvState, viewer: string): ConvView {
     baralho: s.phase === "end" ? verBaralho(s.baralho, viewer) : null,
   };
 }
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** "Faltam 6 figurinhas e 1 amigo", ou que já dá para jogar. */
+export function textoFalta(f: BaralhoVista["falta"]) {
+  if (f.pronto) return f.paraIdeal > 0 ? `Já dá time. Com mais ${f.paraIdeal}, fica no ponto.` : "Baralho completo.";
+  const partes = [f.figurinhas > 0 && plural(f.figurinhas, "figurinha", "figurinhas"), f.amigos > 0 && `${plural(f.amigos, "amigo diferente", "amigos diferentes")}`].filter(Boolean);
+  const um = f.figurinhas + f.amigos === 1 || (f.figurinhas === 1 && f.amigos > 0) || (f.figurinhas === 0 && f.amigos === 1);
+  return `${um ? "Falta" : "Faltam"} ${partes.join(" e ")}.`;
+}

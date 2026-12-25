@@ -20,7 +20,7 @@ import "./partida.css";
 type Foto = Pick<Estado, "amigos" | "epocas" | "cartas">;
 
 /** O Treino: monta no aparelho, e o servidor sorteia e joga as partidas. `foto` é o baralho. */
-export function Campanha({ foto, onCampo, onFim, sair }: { foto: Foto; onCampo?: (emCampo: boolean) => void; onFim?: () => void; sair?: () => void }) {
+export function Campanha({ foto, onCampo, onFim, sair, voltar = "Voltar para a sala" }: { foto: Foto; onCampo?: (emCampo: boolean) => void; onFim?: () => void; sair?: () => void; voltar?: string }) {
   const { v, agir, time, zera } = useMontagem(foto);
   const [jogada, setJogada] = useState<RespostaTreino | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -65,7 +65,7 @@ export function Campanha({ foto, onCampo, onFim, sair }: { foto: Foto; onCampo?:
       </button>
       {sair && (
         <button className="btn btn-ghost" onClick={sair}>
-          Voltar para a sala
+          {voltar}
         </button>
       )}
     </Jogos>

@@ -114,6 +114,16 @@ function Capa({ r, time, jornal, olho, convite }: { r: Resultado; time: readonly
     const como = await shareCanvas(tela.current, `${TIMINHO.slug}.png`, TIMINHO.name);
     if (como === "downloaded") setAviso("A capa foi baixada neste aparelho.");
   };
+  const acoes = (
+    <>
+      <button className="btn btn-gema" disabled={!url} onClick={enviar}>
+        Compartilhar
+      </button>
+      <p role="status" className="text-[14px] font-semibold text-[var(--fg-2)] empty:hidden">
+        {url && aviso}
+      </p>
+    </>
+  );
   return (
     <section className="tim-capa">
       <div className="tim-capa-foto">
@@ -127,18 +137,16 @@ function Capa({ r, time, jornal, olho, convite }: { r: Resultado; time: readonly
       <div className="grid content-center gap-3">
         <h2>Saiu no jornal</h2>
         <p className="text-[15px] text-[var(--fg-2)]">A imagem mostra os nomes do time. Confira antes de mandar para fora da turma.</p>
-        {convite && (
+        {!convite && acoes}
+      </div>
+      {convite && (
+        <div className="col-span-full grid gap-3">
           <Toggle checked={comLink} onChange={setComLink}>
             Pôr o link da turma na imagem. Quem receber vai poder entrar.
           </Toggle>
-        )}
-        <button className="btn btn-gema" disabled={!url} onClick={enviar}>
-          Compartilhar
-        </button>
-        <p role="status" className="text-[14px] font-semibold text-[var(--fg-2)] empty:hidden">
-          {url && aviso}
-        </p>
-      </div>
+          {acoes}
+        </div>
+      )}
       {/* Fora da tela, só para virar foto. */}
       <div ref={estudio} className="pointer-events-none fixed top-0 left-[-9999px] w-[400px]" aria-hidden="true">
         <div data-gramado="" className="relative h-[372px]">

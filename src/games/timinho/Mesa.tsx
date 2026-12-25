@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { TIMINHO } from "@/content/timinho";
 import { TIMINHO_EXEMPLO } from "@/content/timinho-exemplo";
@@ -33,6 +34,14 @@ export function Mesa() {
       {/* Escondida, e não desmontada: olhar o álbum não desmancha o time. */}
       <div hidden={aba !== "montar"}>
         <Campanha foto={FOTO} onCampo={setEmCampo} onFim={contaFim} />
+        {!emCampo && (
+          <p className="mt-5 text-center text-[15px]">
+            Esta turma é inventada.{" "}
+            <Link href="/turma" className="inline-block min-h-11 content-center font-semibold underline underline-offset-4">
+              Jogar com a minha
+            </Link>
+          </p>
+        )}
       </div>
       {aba === "album" && <Album cartas={ALBUM} abrir={setZoom} />}
       {aba === "album" && <Ampliada carta={zoom} onFechar={() => setZoom(null)} />}

@@ -18,6 +18,7 @@ import { mesaDaTurma, missingPeople, whoInTurma } from "@/turma/mesa";
 import { seasonText } from "@/turma/prazos";
 import { useTone } from "@/ui/play";
 import { Barrado, Loading } from "../parts";
+import { TiminhoCard } from "./TiminhoCard";
 
 /** A página da turma: o que espera você, o palpite mais quente, os outros e o placar da temporada. */
 export function TurmaScreen({ id }: { id: string }) {
@@ -104,6 +105,7 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
         </div>
 
         <div className="grid min-w-0 content-start gap-7">
+          <TiminhoCard id={id} />
           <Placar view={view} holding={holding} />
           <SaveAccess id={id} />
           <Log view={view} />

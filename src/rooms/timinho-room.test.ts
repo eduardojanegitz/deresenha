@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seeded, type PieceKind } from "@/engine/core";
+import { TIMINHO_EXEMPLO } from "@/content/timinho-exemplo";
+import type { CopaState, CopaView } from "@/engine/timinho-copa";
 import type { ConvState, ConvView } from "@/engine/timinho-convocacao";
 import { createRoomState, joinRoom, reduceRoom, viewRoom, viewRoomForTv, type RoomAction, type RoomGame, type RoomPools, type RoomState } from "./room";
 import { roomActionSchema } from "./schema";
@@ -116,6 +118,43 @@ describe("Timinho na sala", () => {
     const tv = viewRoomForTv(r.s, {}, 0);
     expect(JSON.stringify(tv)).not.toMatch(/SEGREDO|NAO-MOSTRAR/);
     expect((tv.match!.state as ConvView).tarefa).toBeNull();
+  });
+
+  it("mata-mata: o telão não recebe o sorteio, o álbum nem o placar do jogo que vai passar, e o veto some com o texto", () => {
+    const r = sala();
+    // Um baralho pronto, com os amigos trocados pelas pessoas da sala.
+    const dono = new Map(TIMINHO_EXEMPLO.amigos.map((x, i) => [x.id, ids[i % 5]!]));
+    r.s = {
+      ...r.s,
+      turma: { id: "t1", nome: "Os de sempre", pessoas: { [a]: "conta-secreta" }, guardadas: [] },
+      baralho: { ...TIMINHO_EXEMPLO, amigos: r.s.players.map((p) => ({ id: p.id, name: p.nickname, piece: p.piece })), figurinhas: TIMINHO_EXEMPLO.figurinhas.map((f) => ({ ...f, amigo: dono.get(f.amigo)! })) },
+    };
+    // A conta da turma fica no servidor: cada um só sabe se ele mesmo está ligado.
+    expect(viewRoom(r.s, a, {}, 0).turma).toMatchObject({ nome: "Os de sempre", eu: true, novas: 24 });
+    expect(viewRoom(r.s, b, {}, 0).turma!.eu).toBe(false);
+    expect(JSON.stringify([viewRoom(r.s, b, {}, 0), viewRoomForTv(r.s, {}, 0)])).not.toContain("conta-secreta");
+
+    r.act(a, { type: "configure", extra: { modo: "copa" } });
+    r.act(a, { type: "start" });
+    const copa = () => r.s.match!.state as unknown as CopaState;
+    const tv = () => viewRoomForTv(r.s, {}, 0).match!.state as unknown as CopaView;
+    expect(copa().phase).toBe("montar");
+    expect(r.s.baralho).toBeNull();
+    expect(tv()).toMatchObject({ sorteio: null, meuTime: null, baralho: null });
+    const frases = copa().baralho.figurinhas.map((f) => f.frase);
+    expect(frases.filter((f) => JSON.stringify(viewRoomForTv(r.s, {}, 0)).includes(f))).toEqual([]);
+
+    const minha = copa().baralho.figurinhas.find((f) => f.amigo === b)!;
+    r.act(b, { type: "baralho", op: "apagar", id: minha.id });
+    expect(JSON.stringify(r.s)).not.toContain(minha.frase);
+
+    for (let i = 0; i < 6 && copa().phase !== "jogo"; i++) {
+      r.passa(400_000);
+      r.act(b, { type: "time-up" });
+    }
+    expect(copa().phase).toBe("jogo");
+    expect(tv().rodadas.flat().find((c) => c.agora)!.placar).toBeNull();
+    expect(tv().campeao).toBeNull();
   });
 
   it("configuração: épocas de 3 a 5 e só quem comanda passa adiante", () => {

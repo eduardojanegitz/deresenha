@@ -89,6 +89,30 @@
   border-top: 0.14em solid var(--fg-2);
   opacity: 0.45;
 }
+.copa-inteira[data-cheia] {
+  grid-template-columns: repeat(var(--colunas), minmax(0, 18.5em));
+  gap: 1.8em;
+}
+.copa-inteira[data-cheia] .copa-coluna {
+  gap: 0.4em;
+}
+.copa-inteira[data-cheia] .copa-pilha {
+  gap: 0.55em;
+}
+.copa-inteira[data-cheia] .copa-cartao::after {
+  width: 1.8em;
+}
+.copa-inteira[data-cheia] .copa-linha {
+  min-height: 1.8em;
+  padding-block: 0.08em;
+}
+.copa-inteira[data-cheia] .copa-nome {
+  font-size: 1.12em;
+  line-height: 1;
+}
+.copa-inteira[data-cheia] .copa-gols {
+  font-size: 1.3em;
+}
 .tim-confronto {
   --sobra: 320px;
 }

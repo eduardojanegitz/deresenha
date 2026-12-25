@@ -9,7 +9,7 @@ import { APELIDOS_SUGERIDOS, EPOCAS_SUGERIDAS, FRASES_SUGERIDAS } from "@/conten
 import type { CopaView } from "@/engine/timinho-copa";
 import { AVISO_VETO, type CartaVista } from "@/engine/timinho";
 import { FIGURINHAS_MIN } from "@/engine/timinho-baralho";
-import { AVALIAR_MS, CRIAR_MS, EPOCA_MAX, EPOCAS_MAX, EPOCAS_MIN, FOLGA_MS, lerEpocas, limparTexto, type BaralhoVista, type ConvView, type Voto } from "@/engine/timinho-convocacao";
+import { AVALIAR_MS, CRIAR_MS, EPOCA_MAX, EPOCAS_MAX, EPOCAS_MIN, FOLGA_MS, lerEpocas, limparTexto, textoFalta, type BaralhoVista, type ConvView, type Voto } from "@/engine/timinho-convocacao";
 import { Album, Ampliada } from "@/games/timinho/Album";
 import { Craque } from "@/games/timinho/Craque";
 import { Figurinha } from "@/games/timinho/Figurinha";
@@ -22,6 +22,7 @@ import { useSound } from "@/ui/sound";
 import { Shell, Status, useCommon, type Common } from "./ExtraRooms";
 import { useDeadline, type Room } from "./RoomScreen";
 import { useAbrirTreino } from "./TiminhoTreino";
+import { GuardarNaTurma } from "./TurmaDaSala";
 
 // Montagem, campo e chave só baixam quando o mata-mata começa.
 const CopaRoom = dynamic(() => import("./CopaRoom").then((m) => m.CopaRoom));
@@ -31,13 +32,6 @@ const CopaRoom = dynamic(() => import("./CopaRoom").then((m) => m.CopaRoom));
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 type Falta = ConvView["falta"];
 
-/** "Faltam 6 figurinhas e 1 amigo", ou que já dá para jogar. */
-export function textoFalta(f: Falta) {
-  if (f.pronto) return f.paraIdeal > 0 ? `Já dá time. Com mais ${f.paraIdeal}, fica no ponto.` : "Baralho completo.";
-  const partes = [f.figurinhas > 0 && plural(f.figurinhas, "figurinha", "figurinhas"), f.amigos > 0 && `${plural(f.amigos, "amigo diferente", "amigos diferentes")}`].filter(Boolean);
-  const um = f.figurinhas + f.amigos === 1 || (f.figurinhas === 1 && f.amigos > 0) || (f.figurinhas === 0 && f.amigos === 1);
-  return `${um ? "Falta" : "Faltam"} ${partes.join(" e ")}.`;
-}
 export const resumoBaralho = (b: BaralhoVista) => `${plural(b.cartas.length, "figurinha", "figurinhas")}. ${textoFalta(b.falta)}`;
 
 const useVeto = (room: Room) => useCallback((id: string) => room.act({ type: "baralho", op: "apagar", id }), [room]);
@@ -562,6 +556,7 @@ function Fim({ view, room, s }: Tela) {
         ) : (
           <p className="muted text-center">Esperando {hostName} decidir se tem mais convocação.</p>
         )}
+        <GuardarNaTurma view={view} room={room} />
         {s.baralho!.minhas.length > 0 && <p className="rounded-[20px] bg-[var(--color-chiclete-t)] px-4 py-3 text-center text-[15px] text-[var(--color-tinta)]">As marcadas com “Você” são suas. Abra e toque em Apagar se não gostou.</p>}
         {album}
       </Shell>

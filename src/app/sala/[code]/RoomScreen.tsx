@@ -15,6 +15,7 @@ import { AutoLobby, AutoNext, AutoPlaying } from "./Automatico";
 import { InfiltradoRoom } from "./InfiltradoRoom";
 import { Lobby } from "./Lobby";
 import { Treino, TreinoProvider, useTreino } from "./TiminhoTreino";
+import { useLigarTurma } from "./TurmaDaSala";
 import { CodeTiles, LeaveSheet } from "./roomParts";
 import { LimiteRoom } from "./LimiteRoom";
 import { MentiraRoom } from "./MentiraRoom";
@@ -59,6 +60,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
     return () => setErrorGame(null);
   }, [playing]);
   const treino = useTreino(view);
+  useLigarTurma(view, room);
 
   if (fatal) return <Gone code={code} message={fatal.message} />;
   if (creds === undefined) return <Loading />;

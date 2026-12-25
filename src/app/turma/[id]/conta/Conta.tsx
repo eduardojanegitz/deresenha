@@ -11,6 +11,7 @@ import { saveProfile, type Profile } from "@/rooms/profile";
 import { useShare, useTurma, type Turma, type TurmaScreenView } from "@/turma/client";
 import { ErrorNote, Sheet } from "@/ui/play";
 import { Barrado, Loading } from "../../parts";
+import { ApagarTurma } from "./ApagarTurma";
 import { LinkBox, markSaved } from "../TurmaScreen";
 
 const post = <T,>(path: string, body: unknown = {}) => api<T>(`/api/turmas${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -258,6 +259,7 @@ function Cuidar({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
         Trocar o link do convite
       </button>
       <p className="muted text-[15px]">Use se o convite foi parar em outro grupo.</p>
+      <ApagarTurma id={id} nome={view.name} />
       {msg && (
         <p role="status" className="font-semibold">
           {msg}
@@ -267,7 +269,7 @@ function Cuidar({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
       <Sheet open={!!who} onClose={close} title={removing ? `Tirar ${who?.nickname}?` : (who?.nickname ?? "")} piece={who && <Piece kind={who.piece} accessory={who.accessory} mood={removing ? "sad" : "happy"} size={48} />}>
         {removing ? (
           <>
-            <p>A conta, o saldo e as apostas dessa pessoa somem da turma, e não dá para desfazer. Os palpites sobre ela saem do ar e todo mundo recebe de volta.</p>
+            <p>A conta, o saldo, as apostas e as figurinhas dessa pessoa somem da turma, e não dá para desfazer. Os palpites sobre ela saem do ar e todo mundo recebe de volta.</p>
             <ErrorNote message={err} />
             <button className="btn btn-rosa" disabled={turma.pending} onClick={async () => (await turma.act({ type: "remove", person: person! }, { onError: (e) => setErr(e.message) })) && close()}>
               Tirar da turma
@@ -313,7 +315,7 @@ function Sair({ view, turma }: { view: TurmaScreenView; turma: Turma }) {
   };
   return (
     <Section title="Sair da turma">
-      <p>Apaga tudo que é seu aqui: conta, saldo, apostas e os palpites sobre você. Na galeria de campeões, seu nome vira “Quem saiu”.</p>
+      <p>Apaga tudo que é seu aqui: conta, saldo, apostas, os palpites e as figurinhas sobre você. Na galeria de campeões, seu nome vira “Quem saiu”.</p>
       <button className="btn btn-ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Sair e apagar meus dados
       </button>

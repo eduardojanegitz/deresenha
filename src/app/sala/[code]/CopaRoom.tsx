@@ -9,6 +9,7 @@ import { Campinho } from "@/games/timinho/Campinho";
 import { ChaveLista, PalcoCampeao, proximoJogo, ultimoResultado } from "@/games/timinho/Copa";
 import { Montagem } from "@/games/timinho/Montagem";
 import { Confronto } from "@/games/timinho/Partida";
+import { useIgual } from "@/games/timinho/useIgual";
 import { useMontagem } from "@/games/timinho/useMontagem";
 import { ErrorNote, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
@@ -137,7 +138,7 @@ function Chave({ view, room, s, left }: Tela & { left: number | null }) {
 }
 
 function Jogo({ view, room, s }: Tela) {
-  const a = s.atual!;
+  const a = useIgual(s.atual!);
   const roteiro = useMemo(() => narrarConfronto(a.semente, a.jogo, a.casa, a.fora), [a.semente, a.jogo, a.casa, a.fora]);
   // O roteiro não recomeça quando a sala manda novidade: só a chave do jogo troca a partida.
   const resta = view.deadline ? view.deadline - room.serverNow() : 60_000;

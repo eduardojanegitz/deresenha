@@ -23,15 +23,15 @@ export function Escudo({ lado, players, tam, mood = "neutral" }: { lado: LadoVis
   );
 }
 
-function Linha({ c, lado, players, me }: { c: ConfrontoVista; lado: "a" | "b"; players: readonly Player[]; me?: string }) {
+function Linha({ c, lado, players, me, curto }: { c: ConfrontoVista; lado: "a" | "b"; players: readonly Player[]; me?: string; curto?: boolean }) {
   const l = c[lado];
   const passou = c.placar && c.placar.passou === lado;
   const gols = c.placar && (lado === "a" ? c.placar.nos : c.placar.eles);
   const pen = c.placar?.penaltis?.[lado === "a" ? 0 : 1];
   return (
     <div className="copa-linha" data-estado={!c.placar ? "falta" : passou ? "passou" : "caiu"}>
-      <Escudo lado={l} players={players} tam={1.9} mood={passou ? "happy" : c.placar ? "sad" : "neutral"} />
-      <span className="copa-nome">{me && l.dono === me ? "Seu time" : l.nome}</span>
+      <Escudo lado={l} players={players} tam={curto ? 1.6 : 1.9} mood={passou ? "happy" : c.placar ? "sad" : "neutral"} />
+      <span className="copa-nome">{me && l.dono === me ? "Seu time" : ((curto && players.find((p) => p.id === l.dono)?.name) ?? l.nome)}</span>
       {c.placar && (
         <span className="num copa-gols">
           {gols}
@@ -43,13 +43,14 @@ function Linha({ c, lado, players, me }: { c: ConfrontoVista; lado: "a" | "b"; p
   );
 }
 
-export function CartaoConfronto({ c, players, me }: { c: ConfrontoVista; players: readonly Player[]; me?: string }) {
+/** `curto`: só o nome da pessoa, para a letra poder ser maior. */
+export function CartaoConfronto({ c, players, me, curto }: { c: ConfrontoVista; players: readonly Player[]; me?: string; curto?: boolean }) {
   const reduce = !!useReducedMotion();
   return (
     <motion.li className="copa-cartao" data-agora={c.agora || undefined} layout={!reduce} initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 380, damping: 22 }}>
       {c.agora && <span className="copa-agora">É agora</span>}
-      <Linha c={c} lado="a" players={players} me={me} />
-      <Linha c={c} lado="b" players={players} me={me} />
+      <Linha c={c} lado="a" players={players} me={me} curto={curto} />
+      <Linha c={c} lado="b" players={players} me={me} curto={curto} />
     </motion.li>
   );
 }
@@ -78,8 +79,10 @@ export function ChaveLista({ s, me }: { s: CopaView; me: string }) {
 /** No telão: a chave inteira, da esquerda para a direita, com os lugares que ainda vão ser preenchidos. */
 export function ChaveInteira({ s }: { s: CopaView }) {
   const primeira = s.rodadas[0]?.length ?? 1;
+  // Com oito jogos na primeira rodada, a altura manda: tudo mais junto, e a letra cresce.
+  const cheia = primeira >= 8;
   return (
-    <div className="copa-chave copa-inteira" style={{ "--colunas": s.total } as React.CSSProperties}>
+    <div className="copa-chave copa-inteira" data-cheia={cheia || undefined} style={{ "--colunas": s.total } as React.CSSProperties}>
       {Array.from({ length: s.total }, (_, r) => {
         const quantos = primeira / 2 ** r;
         const jogos = s.rodadas[r];
@@ -88,7 +91,7 @@ export function ChaveInteira({ s }: { s: CopaView }) {
             <h2 className="!text-[1.35em] text-center text-[var(--fg-2)]">{nomeDaRodada(quantos)}</h2>
             <ol className="copa-pilha">
               {jogos
-                ? jogos.map((c) => <CartaoConfronto key={`${c.a.nome}-${c.b.nome}`} c={c} players={s.players} />)
+                ? jogos.map((c) => <CartaoConfronto key={`${c.a.nome}-${c.b.nome}`} c={c} players={s.players} curto={cheia} />)
                 : Array.from({ length: quantos }, (_, i) => (
                     <li key={i} className="copa-cartao" data-vazio="">
                       <div className="copa-linha" />

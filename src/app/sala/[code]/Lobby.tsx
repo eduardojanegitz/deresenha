@@ -21,6 +21,7 @@ import type { Room } from "./RoomScreen";
 import { CodeTiles, GAME_NAME, GAME_PIECE, LeaveSheet, SwitchRow } from "./roomParts";
 import { FigurinhasSheet, resumoBaralho } from "./TiminhoRoom";
 import { useAbrirTreino } from "./TiminhoTreino";
+import { cabeTurma, resumoTurma, TurmaSheet } from "./TurmaDaSala";
 import { TIMINHO } from "@/content/timinho";
 
 /**
@@ -347,7 +348,7 @@ function GameCard({ view, room, setup }: { view: RoomView; room: Room; setup: Ga
 
 function Extras({ view, room }: { view: RoomView; room: Room }) {
   const amHost = view.me === view.hostId;
-  const [sheet, setSheet] = useState<"tv" | "missoes" | "bolsa" | "visual" | "figurinhas" | null>(null);
+  const [sheet, setSheet] = useState<"tv" | "missoes" | "bolsa" | "visual" | "figurinhas" | "turma" | null>(null);
   const close = useCallback(() => setSheet(null), []);
   const treinar = useAbrirTreino();
   const [host, setHost] = useState("");
@@ -363,6 +364,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
       <ul className="divide-y-2 divide-[var(--line)]">
         {treinar && <Row piece="capsula" title={`Jogar o ${TIMINHO.name}`} hint="Monte um time com a turma e encare sete jogos" onClick={treinar} />}
         {view.baralho && <Row piece="bolota" title="Figurinhas da turma" hint={resumoBaralho(view.baralho)} onClick={() => setSheet("figurinhas")} />}
+        {cabeTurma(view) && <Row piece="capsula" title={view.turma ? "Figurinhas guardadas" : "Guardar as figurinhas"} hint={resumoTurma(view)} onClick={() => setSheet("turma")} />}
         <Row piece="estrela" title="Telão na TV" hint="Código, placar e pódio em tela grande" onClick={() => setSheet("tv")} />
         {amHost && !running && !view.missionsResult && <Row piece="pino" mood="sus" title="Missões secretas" hint="Um jogo escondido, a noite toda" onClick={() => setSheet("missoes")} />}
         {amHost && !view.bolsa && <Row piece="bolota" mood="wow" title="Bolsa da Resenha" hint="Apostas de mentira sobre a turma" onClick={() => setSheet("bolsa")} />}
@@ -375,6 +377,7 @@ function Extras({ view, room }: { view: RoomView; room: Room }) {
         <PushRow code={view.code} token={room.creds?.token ?? null} amHost={amHost} />
       </ul>
 
+      <TurmaSheet open={sheet === "turma"} onClose={close} view={view} room={room} />
       <FigurinhasSheet open={sheet === "figurinhas"} onClose={close} view={view} room={room} />
       <Sheet open={sheet === "tv"} onClose={close} title="Telão na TV" piece={<Piece kind="estrela" mood="happy" size={44} />}>
         <p>
