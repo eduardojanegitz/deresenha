@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 605 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 642 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -97,6 +97,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   conferir a view, pôr em `TV_GAMES`, tela em `src/app/tv/[code]/TvMore.tsx` (o `STAGES` cobra) e um caso no teste de
   segredos (`tv.test.ts`). Medidas em `em` (a letra base segue a tela); `FitScreen` diminui a letra até tudo caber.
   Virada do ano em `src/rooms/virada.ts` (relógio do aparelho); ensaiar com `/tv/CODIGO?virada=70`.
+- Entrada no meio da partida: `joinRoom` aceita a qualquer hora. Quem não faz parte da partida (`isWatching`) é plateia até a próxima: reage, ganha missão e
+  conta na Bolsa, mas não joga, não trava rodada, não entra no placar nem na prenda. `viewRoom` manda a essa pessoa só o que o telão recebe (`TV_GAMES`; nos
+  outros, `match` nulo) e `watch` com os pontos no fim. Tela `Plateia.tsx`: reaproveita `TV_STAGE`, e as classes `tv-*` + `[data-plateia]` no `globals.css`
+  arrumam para o celular; tela nova do telão com colunas lado a lado precisa de `tv-cols` ou `tv-row`. O comando passa primeiro para quem está jogando.
+  Tela que escolhe "o primeiro com sinal" para agir deve ignorar `watching`. Testes em `plateia.test.ts`.
 - Missões secretas (`state.missions`): jogo por baixo dos outros, vale a noite toda. Motor `src/engine/missoes.ts`,
   72 missões em `src/content/missoes.ts`, telas em `Missions.tsx` (cartão do lobby, botão fixo, folha e aviso) e
   `MissionTv.tsx` (plantão no telão). Cumprir +3 (a maioria anula em até 3 min), descobrir +2, acusar errado −1.

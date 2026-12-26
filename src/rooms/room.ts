@@ -309,10 +309,9 @@ export function roomCap(s: Pick<RoomState, "game" | "config">): number {
   return Number.isInteger(max) && max >= 2 ? Math.min(MAX_ROOM_PLAYERS, max) : MAX_ROOM_PLAYERS;
 }
 
-/** Entrada de alguém novo. Reentrada (mesmo token) usa `rejoinRoom`. */
+/** Entrada de alguém novo, a qualquer hora: no meio de uma partida, assiste e joga a próxima. Reentrada (mesmo token) usa `rejoinRoom`. */
 export function joinRoom(s: RoomState, p: { id: string; nickname: string; piece: PieceKind; accessory?: Accessory | null }, now: number, rng: Rng = Math.random): RoomState {
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
-  assertRule(s.status === "lobby", "started", "A partida já começou. Peça para quem comanda voltar ao lobby para você entrar.");
   const nick = normalizeNickname(p.nickname);
   assertRule(nick.length >= 1 && nick.length <= 24, "nickname", "O apelido precisa ter de 1 a 24 letras.");
   const cap = roomCap(s);
@@ -349,15 +348,18 @@ function withSeats(s: RoomState, now: number): RoomState {
   return seats === s.bolsa.seats ? s : { ...s, bolsa: { state, seats } };
 }
 
-const matchPlayerIds = (s: RoomState) => s.match?.state.players.map((p) => p.id) ?? [];
+/** Quem faz parte da partida. No Truco, conta também quem sobrou da mesa: a plateia dele tem tela e falas próprias. */
+const matchPlayerIds = (s: RoomState) => (s.match ? [...s.match.state.players, ...((s.match.state as { audience?: Player[] }).audience ?? [])].map((p) => p.id) : []);
+
+/** Chegou com a partida andando: assiste, manda reações e entra na próxima. */
+export const isWatching = (s: RoomState, id: string) => s.status !== "lobby" && !!s.match && !matchPlayerIds(s).includes(id);
 
 export function rejoinRoom(s: RoomState, playerId: string): RoomState {
   const p = s.players.find((x) => x.id === playerId);
   assertRule(p, "unknown", "Participante não encontrado nesta sala.");
   assertRule(s.status !== "closed", "closed", "Essa sala foi encerrada.");
   if (!p.left) return s;
-  // Quem saiu no meio da partida só volta se ainda faz parte dela.
-  assertRule(s.status === "lobby" || matchPlayerIds(s).includes(playerId), "started", "A partida já começou sem você. Aguarde a próxima.");
+  // Quem não faz parte da partida que está rolando volta como plateia.
   return { ...s, players: s.players.map((x) => (x.id === playerId ? { ...x, left: false } : x)) };
 }
 
@@ -380,7 +382,9 @@ const absentIds = (s: RoomState) => new Set(s.players.filter((p) => p.left).map(
 function nextHost(s: RoomState, exceptId: string, presence: RoomCtx["presence"], now: number) {
   const candidates = activePlayers(s).filter((p) => p.id !== exceptId);
   const online = candidates.filter((p) => now - (presence[p.id] ?? 0) < ONLINE_WINDOW_MS);
-  return (online[0] ?? candidates[0])?.id ?? null;
+  // As telas de comando ficam dentro do jogo: quem está jogando assume antes de quem só assiste.
+  const playing = (list: RoomPlayer[]) => list.find((p) => !isWatching(s, p.id));
+  return (playing(online) ?? online[0] ?? playing(candidates) ?? candidates[0])?.id ?? null;
 }
 
 const matchPlayers = (s: RoomState): Player[] => activePlayers(s).map((p) => ({ id: p.id, name: p.nickname, piece: p.piece, ...(p.accessory ? { accessory: p.accessory } : {}) }));
@@ -1231,12 +1235,15 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
     case "transfer-host":
       requireHost(s, actorId);
       member(s, a.playerId);
+      assertRule(s.status !== "playing" || !isWatching(s, a.playerId), "watching", "Essa pessoa está só assistindo. Passe o comando quando a partida acabar.");
       return { ...s, hostId: a.playerId };
 
     case "claim-host": {
       const host = s.players.find((p) => p.id === s.hostId);
       const hostSeen = ctx.presence[s.hostId] ?? 0;
       assertRule(!host || host.left || ctx.now - hostSeen > HOST_STALE_MS, "host-online", "Quem comanda a sala ainda está conectado.");
+      const someonePlaying = activePlayers(s).some((p) => p.id !== s.hostId && !isWatching(s, p.id) && ctx.now - (ctx.presence[p.id] ?? 0) < ONLINE_WINDOW_MS);
+      assertRule(s.status !== "playing" || !isWatching(s, actorId) || !someonePlaying, "watching", "Quem está jogando assume o comando primeiro.");
       return { ...s, hostId: actorId };
     }
 
@@ -1298,6 +1305,7 @@ function reduceRoomInner(raw: RoomState, actorId: string, a: RoomAction, base: R
 
     case "game": {
       assertRule(s.status === "playing" && s.match, "not-playing", "Nenhuma partida em andamento.");
+      assertRule(!isWatching(s, actorId), "watching", "Você está assistindo. Na próxima partida, você joga.");
       if (s.match.game === "nota") return applyNota(s, s.match.state, actorId, a.action as NotaRoomAction, ctx);
       if (s.match.game === "quiz") return applyQuiz(s, s.match.state, actorId, a.action as QuizRoomAction, ctx);
       if (s.match.game === "voce-prefere") return applyPrefere(s, s.match.state, actorId, a.action as PrefereRoomAction, ctx);
@@ -1327,11 +1335,13 @@ export interface RoomView {
   status: RoomStatus;
   me: string;
   hostId: string;
-  players: (Omit<RoomPlayer, "joinedAt"> & { online: boolean })[];
+  players: (Omit<RoomPlayer, "joinedAt"> & { online: boolean; /** Chegou no meio da partida: assiste a esta e joga a próxima. */ watching: boolean })[];
   config: RoomState["config"];
   themes: RoomState["themes"];
   deadline: number | null;
   serverNow: number;
+  /** Quem pede está assistindo: `final` traz os pontos quando a partida acaba. Nulo para quem joga. */
+  watch: { final: Record<string, number> | null } | null;
   /** Partida já filtrada para este participante. Nunca contém segredos alheios. */
   match: RoomMatchView | null;
   reactions: RoomReaction[];
@@ -1378,17 +1388,22 @@ export function viewRoom(raw: RoomState, viewerId: string, presence: Readonly<Re
   } else if (s.match?.game === "infiltrado") {
     match = { game: "infiltrado", state: viewInfiltradoFor(s.match.state, viewerId) };
   }
+  // Quem só assiste recebe o mesmo que o telão: nos outros jogos, nada da partida sai do servidor.
+  const watching = isWatching(s, viewerId);
+  if (watching && match && !isTvGame(match.game)) match = null;
   return {
     code: s.code,
     game: s.game,
     status: s.status,
     me: viewerId,
     hostId: s.hostId,
-    players: s.players.map(({ joinedAt: _j, ...p }) => ({ ...p, online: !p.left && now - (presence[p.id] ?? 0) < ONLINE_WINDOW_MS })),
+    players: s.players.map(({ joinedAt: _j, ...p }) => ({ ...p, online: !p.left && now - (presence[p.id] ?? 0) < ONLINE_WINDOW_MS, watching: isWatching(s, p.id) })),
     config: s.config,
     themes: s.themes,
-    deadline: s.deadline,
+    // A hora em que a bomba explode é segredo, e quem assiste não precisa de prazo de jogo que não vê.
+    deadline: watching && (s.match?.game === "bomba" || !match) ? null : s.deadline,
     serverNow: now,
+    watch: watching ? { final: s.status === "ended" ? matchScores(s) : null } : null,
     match,
     reactions: (s.reactions ?? []).filter((r) => now - r.at < REACTION_TTL_MS),
     night: s.night ?? { scores: {}, matches: [] },

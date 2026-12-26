@@ -538,3 +538,26 @@ html[data-embed] [data-topbar] {
 @media (prefers-reduced-motion: reduce) {
   .piece .suor { animation: none; }
 }
+
+/* Plateia: as telas do telão no celular de quem chegou no meio da partida (Plateia.tsx).
+   Fica em base porque ali o !important vence os tamanhos das telas, que são utilitários. */
+@layer base {
+  @media (max-width: 1023px) {
+    [data-plateia] h1 { font-size: 2.3em !important; max-width: 100% !important; }
+    [data-plateia] .tv-cols { grid-template-columns: minmax(0, 1fr) !important; }
+    [data-plateia] .tv-side { font-size: 1.3em !important; }
+    [data-plateia] .tv-duel > div { min-height: 7em !important; }
+    [data-plateia] .tv-duel > div > b { font-size: 1.8em !important; }
+    [data-plateia] .tv-options > li { min-height: 4.4em !important; padding-block: .7em !important; }
+    [data-plateia] .tv-options > li > span:first-child { font-size: 1.6em !important; }
+    [data-plateia] .tv-row { flex-direction: column !important; gap: 1.4em !important; max-width: calc(100vw - 32px); }
+    [data-plateia] .tv-row > section { width: 100% !important; }
+    [data-plateia] .tv-clock { position: static !important; display: grid; justify-items: center; margin-top: .6em; }
+    [data-plateia] .tv-race { grid-template-columns: 5em minmax(0, 1fr) 2.6em !important; gap: .5em !important; }
+    [data-plateia] .tv-ruler { gap: .15em !important; }
+    [data-plateia] .tv-ruler .num { font-size: 1.3em !important; }
+    [data-plateia] .tv-ruler b { font-size: .8em !important; }
+    [data-plateia] .tv-ruler span > span { width: 2em !important; height: 2em !important; }
+    [data-plateia] .tv-fan { font-size: .4em !important; }
+  }
+}

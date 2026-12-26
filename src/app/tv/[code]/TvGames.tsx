@@ -52,7 +52,7 @@ export function QuizTv({ s, view, serverNow }: { s: QuizView; view: TvView; serv
         </div>
         {open && <TvClock key={s.startedAt} end={s.startedAt + s.config.seconds * 1000} total={s.config.seconds} serverNow={serverNow} />}
       </div>
-      <ul className="grid grid-cols-2 content-center gap-[1.2em]">
+      <ul className="tv-cols tv-options grid grid-cols-2 content-center gap-[1.2em]">
         {s.question.options.map((opt, i) => {
           const st = OPTION[i]!;
           const right = !open && s.question.answer === i;

@@ -92,8 +92,8 @@ function CampeaoTv({ s }: { s: CopaView }) {
   const { lado } = s.campeao!;
   const final = s.rodadas.at(-1)![0]!;
   return (
-    <div className="grid h-full grid-cols-[auto_minmax(0,34em)] items-center justify-center gap-[5em]">
-      <div className="w-[calc((100dvh-10em)*.8)]">
+    <div className="tv-cols grid h-full grid-cols-[auto_minmax(0,34em)] items-center justify-center gap-[5em]">
+      <div className="w-[calc((100dvh-10em)*.8)] max-w-full">
         <PalcoCampeao s={s} />
       </div>
       <motion.div className="grid justify-items-start gap-[1.2em]" initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.3 }}>

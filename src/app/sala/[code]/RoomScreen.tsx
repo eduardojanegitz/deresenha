@@ -1,11 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
-import { PIECE_KINDS, type Player } from "@/engine/core";
+import { joinNames, PIECE_KINDS, type Player } from "@/engine/core";
 import { guessersOf } from "@/engine/nota";
 import { EndPhase, RevealPhase } from "@/games/nota/NotaGame";
 import { usePip, useStartAlert } from "@/rooms/alerts";
@@ -34,6 +35,9 @@ import { useSound } from "@/ui/sound";
 import { PlayerCard } from "../PlayerCard";
 import { setErrorGame } from "@/usage/client";
 import { loadProfile, saveProfile, type Profile } from "@/rooms/profile";
+
+/** As telas do telão só descem para quem chega no meio de uma partida. */
+const Plateia = dynamic(() => import("./Plateia").then((m) => m.Plateia));
 
 export type Room = ReturnType<typeof useRoom>;
 
@@ -68,18 +72,18 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   if (!view) return <Loading text={conn === "reconnecting" ? "Reconectando à sala…" : "Entrando na sala…"} />;
   if (view.status === "closed") return <Gone code={code} message="Quem comandava encerrou esta sala." closed />;
 
-  const inLobby = view.status === "lobby" || !view.match;
+  const inLobby = view.status === "lobby" || (!view.match && !view.watch);
   const running = view.status === "lobby" && autoRunning(view.auto);
   // Criando figurinha ou montando o time do Timinho, a tela é toda do jogo: as reações saem da frente.
   const timinho = view.status === "playing" && view.match?.game === "timinho" ? (view.match.state as { phase: string; modo?: string }) : null;
-  const criando = timinho?.phase === "criar" || timinho?.phase === "montar";
+  const criando = !view.watch && (timinho?.phase === "criar" || timinho?.phase === "montar");
   const docked = criando || treino.aberto || (inLobby && (!running || (view.auto?.stage === "review" && view.me === view.hostId)));
 
   return (
     <BolsaHost view={view} room={room} embed={embed}>
     {/* Truco e Duelo de guitarra usam a tela toda no computador; a Corrida de digitação, quase. */}
     <div
-      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto || timinho?.modo === "copa" ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
+      className={`mx-auto px-4 pt-1 max-w-[560px] ${docked ? "pb-2" : "pb-16"} ${treino.aberto || timinho?.modo === "copa" ? "lg:max-w-[1240px]" : inLobby && !running ? "lg:max-w-[1080px]" : view.watch ? "lg:max-w-[1100px]" : view.status === "playing" ? (WIDE[view.match?.game ?? ""] ?? "") : ""}`}
       // Com o botão principal preso embaixo, reações e missão sobem para não ficar em cima dele.
       style={docked ? ({ "--dock": "80px" } as React.CSSProperties) : undefined}
     >
@@ -91,6 +95,8 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
         <Treino baralho={treino.baralho} sair={treino.fechar} />
       ) : view.status === "lobby" && autoRunning(view.auto) ? (
         <AutoRoom view={view} room={room} />
+      ) : view.watch ? (
+        <Plateia view={view} room={room} />
       ) : view.status === "lobby" || !view.match ? (
         <Lobby view={view} room={room} />
       ) : view.match.game === "nota" ? (
@@ -111,6 +117,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
         <InfiltradoRoom view={view} room={room} />
       )}
       </TreinoProvider>
+      {view.status === "playing" && !view.watch && !criando && <Arrivals view={view} />}
       {view.status === "ended" && <PenaltyCard view={view} room={room} />}
       {view.status === "playing" && view.auto?.stage === "play" && <AutoPlaying view={view} room={room} />}
       {!embed && !treino.aberto && <PipButton supported={pip.supported} onOpen={pip.open} error={pip.error} />}
@@ -119,6 +126,17 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
       {!criando && !treino.aberto && <Reactions view={view} room={room} />}
     </div>
     </BolsaHost>
+  );
+}
+
+/** Quem joga fica sabendo quem acabou de chegar. */
+function Arrivals({ view }: { view: RoomView }) {
+  const names = view.players.filter((p) => p.watching && !p.left).map((p) => p.nickname);
+  if (names.length === 0) return null;
+  return (
+    <p className="mt-6 text-center text-[15px] text-[var(--fg-2)] [overflow-wrap:anywhere]" role="status">
+      <b>{joinNames(names)}</b> {names.length === 1 ? "chegou agora, está assistindo e joga" : "chegaram agora, estão assistindo e jogam"} a próxima.
+    </p>
   );
 }
 

@@ -35,11 +35,11 @@ const nota = (s: RoomState) => s.match!.state as NotaState;
 const inf = (s: RoomState) => s.match!.state as InfiltradoState;
 
 describe("entrada", () => {
-  it("recusa apelido repetido e entrada depois do início", () => {
+  it("recusa apelido repetido, também no meio da partida", () => {
     const s = lobby(3);
     expect(() => joinRoom(s, { id: "x", nickname: " beto ", piece: "capsula" }, clock)).toThrow(/Já tem alguém chamado Beto/);
     const playing = act(s, "a", { type: "start" });
-    expect(() => joinRoom(playing, { id: "x", nickname: "Zé", piece: "capsula" }, clock)).toThrow(/já começou/);
+    expect(() => joinRoom(playing, { id: "x", nickname: "Beto", piece: "capsula" }, clock)).toThrow(/Já tem alguém/);
   });
 
   it("quem caiu volta para a mesma partida com a mesma identidade", () => {

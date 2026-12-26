@@ -68,7 +68,7 @@ function Vitrine({ s }: { s: ConvView }) {
           {s.quantas} {s.quantas === 1 ? "figurinha convocada" : "figurinhas convocadas"}. {s.quantas > 5 ? "Estas são as cinco melhores." : ""}
         </p>
       </div>
-      <ul className="flex items-center justify-center">
+      <ul className="tv-fan flex items-center justify-center">
         {ordem.map(({ c, i }, k) => (
           <motion.li key={c.id} layout={!reduce} style={{ width: `${i === 0 ? 17.5 : i < 3 ? 14.5 : 12.5}em`, marginLeft: k ? "-.6em" : 0, zIndex: 5 - i }} initial={reduce ? false : { y: 160, opacity: 0, rotate: 0 }} animate={{ y: 0, opacity: 1, rotate: (k - (ordem.length - 1) / 2) * 3 }} transition={{ type: "spring", stiffness: 240, damping: 17, delay: 0.2 + (5 - i) * 0.22 }}>
             <Figurinha carta={c} />
@@ -99,10 +99,10 @@ function Cartaz({ s, relogio }: { s: ConvView; relogio: React.ReactNode }) {
     if (nota) play(som === "poxa" ? SONS.poxa : som ? SOM_RARIDADE[som] : SONS.cai);
   }, [nota, som, play]);
   return (
-    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center justify-center gap-[4.5em]">
+    <div className="tv-cols grid h-full grid-cols-[auto_minmax(0,1fr)] items-center justify-center gap-[4.5em]">
       <div className="relative">
         {carta.raridade === "lenda" && <div className="lenda-luz pointer-events-none absolute -inset-[30%]" />}
-        <motion.div key={s.phase} className="conv-carta relative w-[27em]" initial={reduce ? false : nota ? { scale: 0.85, rotate: 4 } : { y: -200, rotate: -9, opacity: 0 }} animate={{ y: 0, scale: 1, rotate: -1.5, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: nota ? 11 : 18 }}>
+        <motion.div key={s.phase} className="conv-carta relative mx-auto w-[27em] max-w-full" initial={reduce ? false : nota ? { scale: 0.85, rotate: 4 } : { y: -200, rotate: -9, opacity: 0 }} animate={{ y: 0, scale: 1, rotate: -1.5, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: nota ? 11 : 18 }}>
           <Figurinha carta={carta} virada={virada} />
         </motion.div>
       </div>

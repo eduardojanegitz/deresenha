@@ -664,7 +664,7 @@ export function RespostasRoom({ view, room }: Common) {
   }, [v.phase, v.turnId, v.solves.length, me, play]);
 
   // Quem está na vez sumiu: o primeiro da turma com sinal pede para pular (o servidor confere).
-  const onlineIds = view.players.filter((p) => p.online && !p.left).map((p) => p.id);
+  const onlineIds = view.players.filter((p) => p.online && !p.left && !p.watching).map((p) => p.id);
   const turnOff = !!v.turnId && (v.phase === "pick" || v.phase === "guess") && !onlineIds.includes(v.turnId);
   const iWatch = onlineIds.filter((id) => id !== v.turnId)[0] === me;
   const gameRef = useRef(game);

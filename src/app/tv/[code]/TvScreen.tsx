@@ -236,7 +236,7 @@ function PhonesTv({ view }: { view: TvView }) {
     <div className="grid place-content-center justify-items-center gap-[2em] text-center">
       <div className="flex flex-wrap justify-center gap-[1.4em]">
         {view.players
-          .filter((p) => !p.left)
+          .filter((p) => !p.left && !p.watching)
           .map((p) => (
             <TvPiece key={p.id} kind={p.piece} accessory={p.accessory} size={6} mood="wow" />
           ))}

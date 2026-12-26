@@ -48,7 +48,7 @@ function Frame({ top, clock, children, foot }: { top: string; clock?: ReactNode;
     <div className="grid h-full grid-rows-[auto_1fr_auto] gap-[1.3em] text-center">
       <div className="relative">
         <p className="text-[1.3em] font-bold text-[var(--fg-2)]">{top}</p>
-        {clock && <div className="absolute top-0 right-0">{clock}</div>}
+        {clock && <div className="tv-clock absolute top-0 right-0">{clock}</div>}
       </div>
       <div className="grid min-w-0 content-center justify-items-center gap-[1.4em]">{children}</div>
       <div>{foot}</div>
@@ -94,7 +94,7 @@ function Sides({ sides, mood }: { sides: [Side, Side]; mood?: (i: number) => "ha
     <div className="grid w-full max-w-[72em] grid-cols-2 gap-[1.6em]">
       {sides.map((side, i) => (
         <section key={i} className="grid min-w-0 content-start overflow-hidden rounded-[1.6em] bg-[var(--card)]">
-          <h2 className="px-[.8em] py-[.45em] text-balance text-[var(--color-tinta)] [overflow-wrap:anywhere]" style={{ background: side.bg, fontSize: side.title.length > 60 ? "1.6em" : "2.1em" }}>
+          <h2 className="tv-side px-[.8em] py-[.45em] text-balance text-[var(--color-tinta)] [overflow-wrap:anywhere]" style={{ background: side.bg, fontSize: side.title.length > 60 ? "1.6em" : "2.1em" }}>
             {side.title} ({side.people.length})
           </h2>
           <ul className="flex flex-wrap justify-center gap-x-[1em] gap-y-[.9em] px-[1em] pt-[1.3em] pb-[1.1em]">
@@ -130,7 +130,7 @@ function Cards({ items }: { items: TextCard[] }) {
   const longest = Math.max(0, ...items.map((i) => i.text.length));
   const size = items.length > 8 || longest > 90 ? 1.35 : items.length > 4 ? 1.7 : 2.1;
   return (
-    <ul className="grid w-full max-w-[72em] gap-[.8em]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${cols === 1 ? "46em" : "1fr"}))`, justifyContent: "center" }}>
+    <ul className="tv-cols grid w-full max-w-[72em] gap-[.8em]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${cols === 1 ? "46em" : "1fr"}))`, justifyContent: "center" }}>
       {items.map((it, i) => (
         <motion.li key={it.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className={`grid content-center gap-[.4em] rounded-[1.3em] px-[1.3em] py-[.8em] text-left ${it.win ? "bg-[var(--color-gema)] text-[var(--color-tinta)]" : "bg-[var(--card)]"}`}>
           <b className={`leading-tight [overflow-wrap:anywhere] ${it.out ? "line-through opacity-60" : ""}`} style={{ fontSize: `${size}em` }}>
@@ -278,7 +278,7 @@ function PrefereTv({ s, view }: Props<PrefereView>) {
     return (
       <Frame top={top} foot={<Waiting players={s.players} done={s.voted} view={view} />}>
         <h1 className="!text-[3em]">Você prefere…</h1>
-        <div className="grid w-full max-w-[74em] grid-cols-[1fr_auto_1fr] items-stretch gap-[1.4em]">
+        <div className="tv-cols tv-duel grid w-full max-w-[74em] grid-cols-[1fr_auto_1fr] items-stretch gap-[1.4em]">
           {[a, b].map((text, i) => (
             <Fragment key={i}>
               {i === 1 && <b className="font-display self-center text-[2.4em]">ou</b>}
@@ -365,7 +365,7 @@ function TermometroTv({ s, view }: Props<TermometroView>) {
     <Frame top={top} foot={<ScoreStrip players={s.players} scores={s.scores} />}>
       {who}
       <Big text={s.item.text} small />
-      <ol className="grid w-full max-w-[74em] grid-cols-11 items-end gap-[.5em]" aria-label="Notas de 0 a 10">
+      <ol className="tv-ruler grid w-full max-w-[74em] grid-cols-11 items-end gap-[.5em]" aria-label="Notas de 0 a 10">
         {Array.from({ length: 11 }, (_, n) => (
           <li key={n} className="grid min-w-0 justify-items-center gap-[.5em]">
             {s.players
@@ -562,7 +562,7 @@ function BombaTv({ s }: Props<BombaView>) {
       }
     >
       <Big text={s.topic.text} small={boom} />
-      <div className="flex items-center justify-center gap-[3em]">
+      <div className="tv-row flex items-center justify-center gap-[3em]">
         <motion.span key={boom ? "boom" : "tick"} aria-hidden="true" className="text-[11em] leading-none" animate={reduce ? undefined : boom ? { scale: [1, 1.6, 1.15], rotate: [0, -8, 6, 0] } : { scale: [1, 1.12, 1] }} transition={boom ? { duration: 0.6 } : { duration: Math.max(0.28, 1.1 - s.passes * 0.07), repeat: Infinity, ease: "easeInOut" }}>
           {boom ? "💥" : "💣"}
         </motion.span>
@@ -589,7 +589,7 @@ function DigitaTv({ s, serverNow }: Props<DigitaView>) {
           const x = Math.min(1, (r?.words ?? 0) / total);
           const place = done ? 1 + s.players.filter((o) => (s.race[o.id]?.finishedAt ?? Infinity) < r!.finishedAt!).length : null;
           return (
-            <li key={p.id} className="grid grid-cols-[9em_1fr_5em] items-center gap-[1em] text-[1.2em]">
+            <li key={p.id} className="tv-race grid grid-cols-[9em_1fr_5em] items-center gap-[1em] text-[1.2em]">
               <b className="truncate text-right">{p.name}</b>
               <span className="relative block rounded-full border-b-[.15em] border-dashed border-[var(--line)] bg-[var(--card)]" style={{ height: small ? "2em" : "2.8em" }}>
                 <span className="absolute inset-y-0 right-[2.8em] left-0">
@@ -691,7 +691,7 @@ function StopTv({ s, view, serverNow }: Props<StopView>) {
         {letter(3)}
         <Big text={won.length ? `${joinNames(won.map((p) => p.name))} ${won.length > 1 ? "levaram" : "levou"} a letra` : "Ninguém pontuou"} small />
       </div>
-      <ol className="grid w-full max-w-[64em] gap-[.6em]" style={{ gridTemplateColumns: rows.length > 5 ? "1fr 1fr" : "minmax(0, 36em)", justifyContent: "center" }}>
+      <ol className="tv-cols grid w-full max-w-[64em] gap-[.6em]" style={{ gridTemplateColumns: rows.length > 5 ? "1fr 1fr" : "minmax(0, 36em)", justifyContent: "center" }}>
         {rows.map((p) => (
           <motion.li layout={!reduce} key={p.id} className="flex items-center gap-[.8em] rounded-[1.2em] bg-[var(--card)] px-[1.1em] py-[.5em] text-[1.4em]">
             <TvPiece kind={p.piece} accessory={p.accessory} size={2.2} mood={best > 0 && s.lastPoints[p.id] === best ? "happy" : "neutral"} />
@@ -721,7 +721,7 @@ function DesenhaTv({ s, serverNow }: Props<DesenhaView>) {
   const open = s.phase === "draw";
   const letters = s.mask?.replace(/[\s-]/g, "").length ?? 0;
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1fr)_21em] items-center gap-[2em]">
+    <div className="tv-cols grid h-full grid-cols-[minmax(0,1fr)_21em] items-center gap-[2em]">
       <DrawingView strokes={s.strokes} label={`Desenho de ${artist.name}`} className="mx-auto !w-[min(100%,46em)]" />
       <aside className="grid content-center gap-[1.2em]">
         <div className="flex items-center justify-between gap-[1em]">
@@ -773,9 +773,9 @@ function TelefoneTv({ s, view }: Props<TelefoneView>) {
   return (
     <Frame top={`Sequência ${s.chains.length} de ${s.order.length}`} foot={<Hint>Passo {chain.items.length} de {s.chainLength}</Hint>}>
       <h1 className="!text-[2.6em]">Começou com {P(chain.owner).name}</h1>
-      <div className="flex w-full items-center justify-center gap-[2em]">
+      <div className="tv-row flex w-full items-center justify-center gap-[2em]">
         {chain.items.slice(from).map((it, i) => (
-          <motion.section key={`${chain.owner}-${from + i}`} layout={!reduce} initial={reduce ? false : { opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 220, damping: 20 }} className="grid w-[34em] gap-[.7em]">
+          <motion.section key={`${chain.owner}-${from + i}`} layout={!reduce} initial={reduce ? false : { opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 220, damping: 20 }} className="grid w-[34em] max-w-full gap-[.7em]">
             <span className="flex items-center justify-center gap-[.4em] text-[1.4em] font-bold">
               <Name p={P(it.by)} /> {it.kind === "drawing" ? "desenhou" : from + i === 0 ? "escreveu" : "achou que era"}
             </span>
