@@ -5,12 +5,14 @@ import { useState } from "react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { Player } from "@/engine/core";
+import type { Checked } from "@/engine/conferencia";
 import type { DicionarioView } from "@/engine/dicionario";
 import type { QuemDisseView } from "@/engine/quemdisse";
 import { termometroPoints, type TermometroView } from "@/engine/termometro";
 import { NumberPad, Podium, Progress, Scoreboard, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { EndButtons, HostNext, Shell, Status, useCommon, type Common } from "./ExtraRooms";
+import { BestAnswers, CheckFoot, Clap } from "./Conferencia";
 
 /* Telas de Quem disse isso?, Dicionário maluco e Termômetro (motores em src/engine). */
 
@@ -61,7 +63,7 @@ export function WriteBox({ mine, label, placeholder, max, onSend, pending }: { m
 /* ---------- Quem disse isso? ---------- */
 
 export function QuemDisseRoom({ view, room }: Common) {
-  const s = view.match!.state as QuemDisseView;
+  const s = view.match!.state as QuemDisseView & Checked;
   const { amHost, offline, game } = useCommon({ view, room });
   const { play } = useSound();
   const reduce = useReducedMotion();
@@ -156,7 +158,7 @@ export function QuemDisseRoom({ view, room }: Common) {
               .map(([id]) => id);
             const fooled = Object.entries(s.guesses).filter(([, m]) => m[b.id] && m[b.id] !== b.author).length;
             return (
-              <motion.li key={b.id} initial={reduce ? false : { x: -14, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.15 }} className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[20px] bg-[var(--card)] p-3">
+              <motion.li key={b.id} initial={reduce ? false : { x: -14, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.15 }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] bg-[var(--card)] p-3">
                 {author && <Piece kind={author.piece} accessory={author.accessory} size={42} mood={fooled > 0 ? "happy" : "sus"} />}
                 <div className="grid min-w-0 gap-0.5">
                   <b className="text-[16px] leading-snug">“{b.text}”</b>
@@ -166,6 +168,7 @@ export function QuemDisseRoom({ view, room }: Common) {
                     {fooled > 0 && ` · enganou ${fooled}`}
                   </span>
                 </div>
+                <Clap view={view} room={room} id={b.id} text={b.text} mine={b.author === view.me} />
               </motion.li>
             );
           })}
@@ -178,7 +181,7 @@ export function QuemDisseRoom({ view, room }: Common) {
               .join(" · ")}
           </p>
         )}
-        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
+        <CheckFoot view={view} room={room} />
       </>
     );
   } else {
@@ -187,6 +190,7 @@ export function QuemDisseRoom({ view, room }: Common) {
         <h1 className="text-center">Quem mais conhece a turma</h1>
         <Podium entries={entriesOf(s.players, s.scores)} />
         <Scoreboard players={s.players} scores={s.scores} unit="pts" afterPodium />
+        <BestAnswers top={s.top} players={s.players} me={view.me} />
         <EndButtons view={view} room={room} />
       </>
     );
@@ -201,7 +205,7 @@ export function QuemDisseRoom({ view, room }: Common) {
 /* ---------- Dicionário maluco ---------- */
 
 export function DicionarioRoom({ view, room }: Common) {
-  const s = view.match!.state as DicionarioView;
+  const s = view.match!.state as DicionarioView & Checked;
   const { amHost, offline, game } = useCommon({ view, room });
   const { play } = useSound();
   const reduce = useReducedMotion();
@@ -289,16 +293,19 @@ export function DicionarioRoom({ view, room }: Common) {
                 initial={reduce ? false : { x: -14, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: i * 0.12 }}
-                className={`grid gap-1 rounded-[20px] p-3.5 ${o.real ? "bg-[var(--color-menta)] text-[var(--color-tinta)] shadow-[0_5px_0_var(--color-menta-d)]" : "bg-[var(--card)]"}`}
+                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] p-3.5 ${o.real ? "bg-[var(--color-menta)] text-[var(--color-tinta)] shadow-[0_5px_0_var(--color-menta-d)]" : "bg-[var(--card)]"}`}
               >
-                <span className="text-[13px] font-bold opacity-80">{o.real ? "✔ O significado de verdade" : author ? (author.id === view.me ? "Sua invenção" : `Invenção de ${author.name}`) : ""}</span>
-                <b className="text-[16px] leading-snug">{o.text}</b>
-                <span className="text-[13px] opacity-75">{voters.length ? `${o.real ? "Acertaram" : "Caíram"}: ${voters.map((id) => (id === view.me ? "você" : P(id).name)).join(", ")}` : o.real ? "Ninguém acertou!" : "Ninguém caiu"}</span>
+                <div className="grid gap-1">
+                  <span className="text-[13px] font-bold opacity-80">{o.real ? "✔ O significado de verdade" : author ? (author.id === view.me ? "Sua invenção" : `Invenção de ${author.name}`) : ""}</span>
+                  <b className="text-[16px] leading-snug">{o.text}</b>
+                  <span className="text-[13px] opacity-75">{voters.length ? `${o.real ? "Acertaram" : "Caíram"}: ${voters.map((id) => (id === view.me ? "você" : P(id).name)).join(", ")}` : o.real ? "Ninguém acertou!" : "Ninguém caiu"}</span>
+                </div>
+                {!o.real && <Clap view={view} room={room} id={o.id} text={o.text} mine={o.author === view.me} />}
               </motion.li>
             );
           })}
         </ul>
-        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
+        <CheckFoot view={view} room={room} />
       </>
     );
   } else {
@@ -307,6 +314,7 @@ export function DicionarioRoom({ view, room }: Common) {
         <h1 className="text-center">Mestre da enganação</h1>
         <Podium entries={entriesOf(s.players, s.scores)} />
         <Scoreboard players={s.players} scores={s.scores} unit="pts" afterPodium />
+        <BestAnswers top={s.top} players={s.players} me={view.me} />
         <EndButtons view={view} room={room} />
       </>
     );

@@ -21,12 +21,13 @@ export const finder = (players: Player[]) => (id: string) => players.find((p) =>
 export const entriesOf = (players: Player[], scores: Record<string, number>) => players.map((p) => ({ id: p.id, name: p.name, piece: p.piece, score: scores[p.id] ?? 0 }));
 export const linkBtn = "py-2 text-[15px] font-semibold text-[var(--fg-2)] underline underline-offset-4";
 
-export function EndScreen({ view, room, title, players, scores, unit = "pts" }: Common & { title: string; players: Player[]; scores: Record<string, number>; unit?: string }) {
+export function EndScreen({ view, room, title, players, scores, unit = "pts", extra }: Common & { title: string; players: Player[]; scores: Record<string, number>; unit?: string; extra?: React.ReactNode }) {
   return (
     <>
       <h1 className="text-center">{title}</h1>
       <Podium entries={entriesOf(players, scores)} />
       <Scoreboard players={players} scores={scores} unit={unit} afterPodium />
+      {extra}
       <EndButtons view={view} room={room} />
     </>
   );

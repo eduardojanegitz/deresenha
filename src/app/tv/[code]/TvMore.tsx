@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import type { BombaView } from "@/engine/bomba";
 import type { CompleteView } from "@/engine/complete";
+import type { Checked } from "@/engine/conferencia";
 import type { ConcordoView } from "@/engine/concordo";
 import type { Player } from "@/engine/core";
 import type { DesenhaView } from "@/engine/desenha";
@@ -387,7 +388,14 @@ function TermometroTv({ s, view }: Props<TermometroView>) {
 
 /* ---------- a turma escreve ---------- */
 
-function CompleteTv({ s, view }: Props<CompleteView>) {
+/** Aplausos e relógio da revelação (src/engine/conferencia.ts). */
+const clapsOf = (s: Checked, id: string) => {
+  const n = s.check?.claps[id]?.length ?? 0;
+  return n > 0 && <span className="whitespace-nowrap">👏 {n}</span>;
+};
+const checkClock = (s: Checked & { round: number }, serverNow: () => number) => typeof s.check?.until === "number" && <TvClock key={`${s.round}-${s.check.until}`} end={s.check.until} total={60} serverNow={serverNow} />;
+
+function CompleteTv({ s, view, serverNow }: Props<CompleteView & Checked>) {
   const top = `Frase ${s.round} de ${s.config.rounds}`;
   const P = finder(s.players);
   const blank = s.prompt.text.replace(/___/g, "______");
@@ -403,14 +411,14 @@ function CompleteTv({ s, view }: Props<CompleteView>) {
   const top1 = Math.max(0, ...s.ballot.map((b) => votes(b.id)));
   const list = open ? [...s.ballot].sort((a, b) => votes(b.id) - votes(a.id)) : s.ballot;
   return (
-    <Frame top={top} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.voted} view={view} />}>
+    <Frame top={top} clock={checkClock(s, serverNow)} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.voted} view={view} />}>
       <Big text={blank} small />
-      <Cards items={list.map((b) => ({ id: b.id, text: b.text, win: open && top1 > 0 && votes(b.id) === top1, by: b.author && <Name p={P(b.author)} mood={votes(b.id) === top1 && top1 > 0 ? "happy" : "neutral"} extra={many(votes(b.id), "voto", "votos")} /> }))} />
+      <Cards items={list.map((b) => ({ id: b.id, text: b.text, win: open && top1 > 0 && votes(b.id) === top1, by: b.author && <><Name p={P(b.author)} mood={votes(b.id) === top1 && top1 > 0 ? "happy" : "neutral"} extra={many(votes(b.id), "voto", "votos")} />{clapsOf(s, b.id)}</> }))} />
     </Frame>
   );
 }
 
-function QuemDisseTv({ s, view }: Props<QuemDisseView>) {
+function QuemDisseTv({ s, view, serverNow }: Props<QuemDisseView & Checked>) {
   const top = `Pergunta ${s.round} de ${s.config.rounds}`;
   const P = finder(s.players);
   if (s.phase === "write")
@@ -423,7 +431,7 @@ function QuemDisseTv({ s, view }: Props<QuemDisseView>) {
   const open = s.phase !== "guess";
   const hits = (b: { id: string; author: string | null }) => Object.entries(s.guesses).filter(([who, g]) => who !== b.author && g[b.id] === b.author).map(([who]) => who);
   return (
-    <Frame top={top} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.done} view={view} />}>
+    <Frame top={top} clock={checkClock(s, serverNow)} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.done} view={view} />}>
       <Big text={s.prompt.text} small />
       <Cards
         items={s.ballot.map((b) => {
@@ -435,6 +443,7 @@ function QuemDisseTv({ s, view }: Props<QuemDisseView>) {
               <>
                 <Name p={P(b.author)} mood={right.length ? "neutral" : "happy"} />
                 <span className="text-[var(--fg-2)]">{right.length ? `Descobriram: ${names(right, P)}` : "Ninguém descobriu"}</span>
+                {clapsOf(s, b.id)}
               </>
             ),
           };
@@ -444,7 +453,7 @@ function QuemDisseTv({ s, view }: Props<QuemDisseView>) {
   );
 }
 
-function DicionarioTv({ s, view }: Props<DicionarioView>) {
+function DicionarioTv({ s, view, serverNow }: Props<DicionarioView & Checked>) {
   const top = `Palavra ${s.round} de ${s.config.rounds}`;
   const P = finder(s.players);
   if (s.phase === "write")
@@ -457,7 +466,7 @@ function DicionarioTv({ s, view }: Props<DicionarioView>) {
   const open = s.phase !== "vote";
   const voters = (id: string) => Object.keys(s.votes).filter((v) => s.votes[v] === id);
   return (
-    <Frame top={top} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.voted} view={view} />}>
+    <Frame top={top} clock={checkClock(s, serverNow)} foot={open ? <ScoreStrip players={s.players} scores={s.scores} /> : <Waiting players={s.players} done={s.voted} view={view} />}>
       <Big text={open ? s.word.word : `O que é ${s.word.word}?`} small />
       <Cards
         items={s.options.map((o) => {
@@ -470,6 +479,7 @@ function DicionarioTv({ s, view }: Props<DicionarioView>) {
               <>
                 {o.author ? <Name p={P(o.author)} mood={who.length ? "happy" : "neutral"} /> : <span>Significado de verdade</span>}
                 {who.length > 0 && <span className={o.real ? "" : "text-[var(--fg-2)]"}>{o.real ? `Acertaram: ${names(who, P)}` : `Enganou ${names(who, P)}`}</span>}
+                {clapsOf(s, o.id)}
               </>
             ),
           };
@@ -479,7 +489,7 @@ function DicionarioTv({ s, view }: Props<DicionarioView>) {
   );
 }
 
-function PensaTv({ s, view }: Props<PensaView>) {
+function PensaTv({ s, view, serverNow }: Props<PensaView & Checked>) {
   const top = `Rodada ${s.round} de ${s.config.rounds}`;
   const P = finder(s.players);
   if (s.phase === "write")
@@ -490,9 +500,9 @@ function PensaTv({ s, view }: Props<PensaView>) {
       </Frame>
     );
   return (
-    <Frame top={top} foot={<ScoreStrip players={s.players} scores={s.scores} />}>
+    <Frame top={top} clock={checkClock(s, serverNow)} foot={<ScoreStrip players={s.players} scores={s.scores} />}>
       <Big text={s.item.text} small />
-      <Cards items={s.groups.map((g) => ({ id: g.key, text: g.label, win: g.ids.length > 1, by: g.ids.map((id) => <Name key={id} p={P(id)} mood={g.ids.length > 1 ? "happy" : "sad"} extra={s.gained[id] ? `+${s.gained[id]}` : undefined} />) }))} />
+      <Cards items={s.groups.map((g) => ({ id: g.key, text: g.label, win: g.ids.length > 1, by: <>{g.ids.map((id) => <Name key={id} p={P(id)} mood={g.ids.length > 1 ? "happy" : "sad"} extra={s.gained[id] ? `+${s.gained[id]}` : undefined} />)}{clapsOf(s, g.key)}</> }))} />
     </Frame>
   );
 }

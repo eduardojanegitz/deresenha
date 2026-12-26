@@ -7,6 +7,7 @@ import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
 import type { Player } from "@/engine/core";
 import type { CompleteView } from "@/engine/complete";
+import type { Checked } from "@/engine/conferencia";
 import type { EuNuncaView } from "@/engine/eununca";
 import type { ProvavelView } from "@/engine/provavel";
 import type { SexoView } from "@/engine/sexo";
@@ -24,6 +25,7 @@ import { DjBattleRoom } from "./DjRooms";
 import { BingoRoom, GradeRoom } from "./BolaRooms";
 import { DicionarioRoom, QuemDisseRoom, TermometroRoom } from "./MoreRooms";
 import { StopRoom } from "./StopRoom";
+import { BestAnswers, CheckFoot, Clap } from "./Conferencia";
 import { RespostasRoom } from "./RespostasRoom";
 import { TIMINHO } from "@/content/timinho";
 import { TiminhoRoom } from "./TiminhoRoom";
@@ -570,7 +572,7 @@ export function EuNuncaRoom({ view, room }: Common) {
 /* ---------- Complete a frase ---------- */
 
 export function CompleteRoom({ view, room }: Common) {
-  const s = view.match!.state as CompleteView;
+  const s = view.match!.state as CompleteView & Checked;
   const { amHost, offline, game } = useCommon({ view, room });
   const { play } = useSound();
   const reduce = useReducedMotion();
@@ -702,12 +704,18 @@ export function CompleteRoom({ view, room }: Common) {
                   <b className="text-[16px] leading-snug">{b.text}</b>
                   <span className="text-[13px] opacity-75">{author ? (author.id === view.me ? "você" : author.name) : ""}</span>
                 </div>
-                <span className="num text-xl">{n}</span>
+                <span className="flex items-center gap-2.5">
+                  <span className="grid justify-items-center leading-none">
+                    <span className="num text-xl leading-none">{n}</span>
+                    <span className="text-[13px] opacity-75">{n === 1 ? "voto" : "votos"}</span>
+                  </span>
+                  <Clap view={view} room={room} id={b.id} text={b.text} mine={b.author === view.me} />
+                </span>
               </motion.li>
             );
           })}
         </ul>
-        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
+        <CheckFoot view={view} room={room} />
       </>
     );
   } else {
@@ -717,6 +725,7 @@ export function CompleteRoom({ view, room }: Common) {
         <h1 className="text-center">Quem fez a turma rir</h1>
         <Podium entries={entries} unit="votos" />
         <Scoreboard players={s.players} scores={s.scores} unit="" afterPodium />
+        <BestAnswers top={s.top} players={s.players} me={view.me} />
         <EndButtons view={view} room={room} />
       </>
     );

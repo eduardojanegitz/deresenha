@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 589 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 605 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -85,6 +85,11 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   `src/rooms/extra.ts`: **registro de jogos extras** só de sala. Para criar um jogo de sala novo,
   basta um motor em `src/engine`, uma entrada em `EXTRA` e uma tela em `src/app/sala/[code]/ExtraRooms.tsx`
   (ou `DrawRooms.tsx`), mais a entrada em `src/games/registry.ts` e o `GameId` em `src/content/types.ts`.
+- Conferência das revelações (`src/engine/conferencia.ts`, ligada por `withCheck` no `extra.ts`): em Complete a frase, Quem disse isso?, Dicionário
+  maluco e Pensou igual, a revelação tem aplauso (não vale ponto; vira "Mais aplaudidas" no fim), "Pode passar" de cada um, tempo conforme a
+  quantidade de respostas e "Segura aí", que para o relógio para alguém contar a história. O motor do jogo não sabe de nada: serve a qualquer jogo
+  extra com fase `reveal` e ação `next`. Ações `check-*` levam a rodada, para toque atrasado não valer na seguinte. Telas em `Conferencia.tsx`;
+  no telão, `clapsOf` e `checkClock` (`TvMore.tsx`). O Stop tem a dele, no próprio motor.
 - Modo TV (`/tv` pede o código, `/tv/CODIGO` é o telão): só leitura e sem credencial, por `/api/rooms/[code]/tv` →
   `viewRoomForTv` (`room.ts`). A TV não é jogador e **só recebe a partida dos 21 jogos em `TV_GAMES`**, porque a visão de
   "alguém de fora" pode entregar segredos nos outros (Infiltrado, Quem Sou Eu?, Palavra proibida, Truco…); neles aparece
@@ -128,7 +133,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   Uso: evento `bolsa-turma`.
 - Filme da noite (`src/film/*`): vídeo vertical 720×1280 de cerca de 30 s, gravado no próprio aparelho (canvas +
   `MediaRecorder`, MP4 quando dá; a gravação leva a duração do vídeo). `moments.ts` guarda em `state.moments` poucos
-  momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões e `answer`, a resposta de sucesso do Stop e do Dicionário maluco); eles **não**
+  momentos por tipo, só depois de revelados (desenho, telefone, frase mais votada, mais votos, missões e `answer`, a resposta de sucesso do Stop, do Dicionário maluco, do Quem disse isso? e do Pensou igual); eles **não**
   vão em `viewRoom`, só por `/api/rooms/[code]/film`. Jogo novo com boa cena: um caso em `momentsBetween`, a duração em
   `script.ts` e o desenho em `draw.ts`; sem isso entra a frase do `highlight`. `music.ts` gera a trilha (original, sem
   direitos). Tela `Filme.tsx`, aberta pelo botão no placar da noite do lobby. O primeiro quadro é a capa do vídeo.
@@ -137,7 +142,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   pessoas, rodadas e minutos de cada jogo; `refit` corta, troca ou acrescenta jogos conforme o relógio e a turma); fases
   `review → intro → play → result → … → over` em `applyAuto`/`nextStep` (`room.ts`). Quem avisa que o prazo passou são os
   celulares (`tick`), o servidor confere. O que estava escolhido no lobby volta no fim (`before`). Telas em
-  `Automatico.tsx` e `AutoTv.tsx`. Dentro de cada jogo, quem comanda continua passando as rodadas. Jogo novo que qualquer
+  `Automatico.tsx` e `AutoTv.tsx`. Dentro de cada jogo, quem comanda continua passando as rodadas (menos nos que têm conferência, que seguem sozinhos). Jogo novo que qualquer
   turma entende em 20 s: uma linha no `AUTO_CATALOG`; tema picante novo: `NOT_FAMILY`.
 - Lobby da sala (`Lobby.tsx`): mesa de feltro (código, QR, turma com medalhas, convidar), jogo escolhido (`GameCard`),
   extras em linhas (`Row`/`SwitchRow`; explicação longa vai numa `Sheet`) e **um** botão principal preso embaixo

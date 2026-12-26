@@ -2,6 +2,7 @@ import { joinNames } from "@/engine/core";
 import { z } from "zod";
 import { COMPLETE_PROMPTS, DESENHA_WORDS, EU_NUNCA_PROMPTS, PROVAVEL_PROMPTS } from "@/content/sala";
 import { assertRule, shuffle, type Player, type Rng } from "@/engine/core";
+import { checkMs, closeCheck, openCheck, reduceCheck, type Checked, type CheckItem } from "@/engine/conferencia";
 import { COMPLETE_MIN, completeVoters, createComplete, DEFAULT_COMPLETE_CONFIG, reduceComplete, viewCompleteFor, type CompleteState } from "@/engine/complete";
 import { createEuNunca, DEFAULT_EU_NUNCA_CONFIG, EU_NUNCA_MIN, reduceEuNunca, viewEuNuncaFor, type EuNuncaState } from "@/engine/eununca";
 import { createDesenha, DEFAULT_DESENHA_CONFIG, DESENHA_MIN, DESENHA_SECONDS, desenhaReveal, everyoneSolved, reduceDesenha, viewDesenhaFor, type DesenhaState } from "@/engine/desenha";
@@ -18,7 +19,7 @@ import { bestDjSet, createDjBattle, DEFAULT_DJ_BATTLE_CONFIG, djBattleDeadline, 
 import { createDigita, DEFAULT_DIGITA_CONFIG, digitaDeadline, DIGITA_MIN, reduceDigita, viewDigitaFor, type DigitaState } from "@/engine/digita";
 import { createGuitarra, DEFAULT_GUITARRA_CONFIG, GUITARRA_MIN, guitarraDeadline, reduceGuitarra, viewGuitarraFor, type GuitarraState } from "@/engine/guitarra";
 import { createTruco, DEFAULT_TRUCO_CONFIG, reduceTruco, TRUCO_MIN, TRUCO_SAYS, TRUCO_SECONDS, TRUCO_SIGNALS, viewTrucoFor, type TrucoState } from "@/engine/truco";
-import { createPensa, DEFAULT_PENSA_CONFIG, PENSA_MIN, reducePensa, viewPensaFor, type PensaState } from "@/engine/pensa";
+import { createPensa, DEFAULT_PENSA_CONFIG, PENSA_MIN, pensaGroups, reducePensa, viewPensaFor, type PensaState } from "@/engine/pensa";
 import { createTabu, DEFAULT_TABU_CONFIG, reduceTabu, TABU_MIN, TABU_SECONDS, viewTabuFor, type TabuState } from "@/engine/tabu";
 import { closeVerdade, createVerdade, DEFAULT_VERDADE_CONFIG, reduceVerdade, VERDADE_MIN, verdadeAllVoted, viewVerdadeFor, type VerdadeState } from "@/engine/verdade";
 import { BOMBA_MIN, createBomba, DEFAULT_BOMBA_CONFIG, reduceBomba, viewBombaFor, type BombaState } from "@/engine/bomba";
@@ -115,6 +116,67 @@ const topOf = (scores: Record<string, number>) => {
   const max = Math.max(0, ...Object.values(scores));
   return max > 0 ? Object.keys(scores).filter((id) => scores[id] === max) : [];
 };
+
+/* ---------- conferência com aplausos ---------- */
+
+type Revealing = ExtraState & { round: number };
+interface CheckOptions<S> {
+  /** O que dá para aplaudir na revelação. */
+  items(s: S): CheckItem[];
+  /** A pergunta da rodada, para lembrar no fim de onde veio a resposta. */
+  prompt(s: S): string;
+  /** Tempo da revelação em segundos: `base` mais `each` por cartão na tela, até `max`. */
+  time: { base: number; each: number; max: number };
+  /** Cartões para ler, quando são mais do que os aplaudíveis. */
+  cards?(s: S): number;
+}
+const checkAction = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("check-clap"), id: z.string().max(80), on: z.boolean(), round: z.number().int() }),
+  z.object({ type: z.literal("check-ok"), round: z.number().int() }),
+  z.object({ type: z.literal("check-hold"), on: z.boolean(), round: z.number().int() }),
+]);
+
+/**
+ * Põe a conferência (src/engine/conferencia.ts) na fase "reveal" de um jogo que passa de rodada com
+ * a ação "next". O motor do jogo não precisa saber de nada.
+ */
+function withCheck<S extends Revealing>(def: ExtraDef<S>, o: CheckOptions<S>): ExtraDef<S & Checked> {
+  type C = S & Checked;
+  // Abre quando a revelação aparece e fecha quando ela passa; `prev` ainda tem as respostas da rodada.
+  const settle = (prev: C, next: C, now: number): C => {
+    if (next.phase === "reveal") return next.check ? next : { ...next, check: openCheck(checkMs(o.cards?.(next) ?? o.items(next).length, o.time), now) };
+    if (!next.check) return next;
+    return { ...next, check: null, top: closeCheck(next.top ?? [], next.check, o.items(prev), o.prompt(prev), prev.round) };
+  };
+  const pass = (s: C, ctx: ExtraCtx) => settle(s, def.act(s, { type: "next" }, { ...ctx, isHost: true }) as C, ctx.now);
+  return {
+    ...def,
+    create: (c, players, ctx) => def.create(c, players, ctx),
+    act(s, raw, ctx) {
+      if (!raw.type.startsWith("check-")) return settle(s, def.act(s, raw, ctx) as C, ctx.now);
+      const a = parse(checkAction, raw);
+      // Toque atrasado, de uma revelação que já passou: não vale para a seguinte.
+      if (s.phase !== "reveal" || !s.check || a.round !== s.round) return s;
+      return { ...s, check: reduceCheck(s.check, a, ctx.actorId, s.players, o.items(s), ctx.now) };
+    },
+    auto(s, ctx) {
+      const next = settle(s, def.auto(s, ctx) as C, ctx.now);
+      const c = next.check;
+      if (next.phase !== "reveal" || !c?.ready.length || c.held) return next;
+      // Todo mundo que está por perto já viu: segue sem esperar o relógio.
+      const waiting = next.players.some((p) => !c.ready.includes(p.id) && !ctx.absent.has(p.id) && ctx.online.has(p.id));
+      return waiting ? next : pass(next, ctx);
+    },
+    view: (s, viewer) => ({ ...(def.view(s, viewer) as object), check: s.phase === "reveal" ? (s.check ?? null) : null, top: s.top ?? [] }),
+    deadline: (s) => (s.phase === "reveal" ? (s.check?.until ?? null) : (def.deadline?.(s) ?? null)),
+    timeUp: (s, ctx) => (s.phase === "reveal" ? pass(s, ctx) : ((def.timeUp?.(s, ctx) as C | undefined) ?? s)),
+    highlight(s) {
+      const line = def.highlight?.(s) ?? null;
+      const best = s.top?.[0];
+      return line && best && best.claps > 1 ? `${line} A resposta mais aplaudida foi "${best.text}", de ${joinNames(best.by.map((id) => nameOf(s, id)))}.` : line;
+    },
+  };
+}
 
 /* ---------- Quem é mais provável? ---------- */
 
@@ -1192,19 +1254,37 @@ export const EXTRA: Record<ExtraGame, ExtraDef> = {
   respostas: respostas as unknown as ExtraDef,
   provavel: provavel as unknown as ExtraDef,
   "eu-nunca": euNunca as unknown as ExtraDef,
-  complete: complete as unknown as ExtraDef,
+  complete: withCheck(complete, {
+    items: (s) => s.ballot.map((b) => ({ id: b.id, by: [b.author], text: b.text })),
+    prompt: (s) => s.prompt.text,
+    time: { base: 12, each: 3, max: 40 },
+  }) as unknown as ExtraDef,
   desenha: desenha as unknown as ExtraDef,
   telefone: telefone as unknown as ExtraDef,
   sexo: sexo as unknown as ExtraDef,
   stop: stop as unknown as ExtraDef,
-  "quem-disse": quemDisse as unknown as ExtraDef,
-  dicionario: dicionario as unknown as ExtraDef,
+  // Aqui cada resposta puxa uma história: mais tempo por cartão.
+  "quem-disse": withCheck(quemDisse, {
+    items: (s) => s.ballot.map((b) => ({ id: b.id, by: [b.author], text: b.text })),
+    prompt: (s) => s.prompt.text,
+    time: { base: 15, each: 5, max: 60 },
+  }) as unknown as ExtraDef,
+  dicionario: withCheck(dicionario, {
+    items: (s) => s.options.flatMap((o) => (o.author ? [{ id: o.id, by: [o.author], text: o.text }] : [])),
+    cards: (s) => s.options.length,
+    prompt: (s) => `O que é ${s.word.word}?`,
+    time: { base: 12, each: 4, max: 45 },
+  }) as unknown as ExtraDef,
   termometro: termometro as unknown as ExtraDef,
   emoji: emoji as unknown as ExtraDef,
   bomba: bomba as unknown as ExtraDef,
   fakefato: fakefato as unknown as ExtraDef,
   concordo: concordo as unknown as ExtraDef,
-  pensa: pensa as unknown as ExtraDef,
+  pensa: withCheck(pensa, {
+    items: (s) => pensaGroups(s.answers).map((g) => ({ id: g.key, by: g.ids, text: g.label })),
+    prompt: (s) => s.item.text,
+    time: { base: 10, each: 2, max: 30 },
+  }) as unknown as ExtraDef,
   tabu: tabu as unknown as ExtraDef,
   verdade: verdade as unknown as ExtraDef,
   truco: truco as unknown as ExtraDef,

@@ -1,4 +1,5 @@
 import type { CompleteState } from "@/engine/complete";
+import type { Checked } from "@/engine/conferencia";
 import type { Accessory, PieceKind, Player } from "@/engine/core";
 import type { DesenhaState } from "@/engine/desenha";
 import { pointCount, type Stroke } from "@/engine/draw";
@@ -95,6 +96,13 @@ export function momentsBetween(prev: Match, next: Match, at: number): FilmMoment
     const s = next.state as StopState;
     const best = s.top?.find((t) => t.letter === s.letter);
     return best ? [{ kind: "answer", at, who: person(s.players, best.by), tag: `Stop com ${best.letter}`, prompt: best.category, text: best.text, foot: count(best.claps, "aplauso", "aplausos"), worth: best.claps }] : [];
+  }
+  if ((next.game === "quem-disse" || next.game === "pensa") && phaseOf(prev) === "reveal") {
+    // A mais aplaudida da rodada que acabou de passar.
+    const s = next.state as Checked & { players: Player[] };
+    const round = (prev!.state as { round: number }).round;
+    const best = s.top?.find((t) => t.round === round);
+    return best ? [{ kind: "answer", at, who: person(s.players, best.by[0]!), tag: next.game === "pensa" ? "Pensou igual" : "Quem disse isso?", prompt: best.prompt, text: best.text, foot: count(best.claps, "aplauso", "aplausos"), worth: best.claps }] : [];
   }
   if (next.game === "dicionario" && phase === "reveal") {
     // A invenção que mais enganou.

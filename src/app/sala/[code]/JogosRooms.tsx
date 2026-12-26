@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Piece } from "@/brand/Piece";
 import { themeLabel } from "@/content/library";
+import type { Checked } from "@/engine/conferencia";
 import type { PensaView } from "@/engine/pensa";
 import type { TabuView } from "@/engine/tabu";
 import { verdadePoints, type VerdadeView } from "@/engine/verdade";
@@ -10,6 +11,7 @@ import { Progress, useTone } from "@/ui/play";
 import { useSound } from "@/ui/sound";
 import { HostNext, Shell, Status, useCommon, type Common } from "./ExtraRooms";
 import { EndScreen, finder, linkBtn } from "./FestaRooms";
+import { BestAnswers, CheckFoot, Clap } from "./Conferencia";
 import { WriteBox } from "./MoreRooms";
 import { DeadlineRing, useDeadline } from "./RoomScreen";
 
@@ -20,7 +22,7 @@ const card = "grid justify-items-center gap-1.5 rounded-[26px] bg-[var(--card)] 
 /* ---------- Pensou igual ---------- */
 
 export function PensaRoom({ view, room }: Common) {
-  const s = view.match!.state as PensaView;
+  const s = view.match!.state as PensaView & Checked;
   const { amHost, offline, game } = useCommon({ view, room });
   const { play } = useSound();
   const reduce = useReducedMotion();
@@ -73,7 +75,7 @@ export function PensaRoom({ view, room }: Common) {
                 <b className="font-display text-[22px] leading-tight font-black">{g.label}</b>
                 <span className="num text-[15px] text-[var(--fg-2)]">+{g.ids.length - 1} cada</span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {g.ids.map((id) => {
                   const p = P(id);
                   return (
@@ -83,6 +85,9 @@ export function PensaRoom({ view, room }: Common) {
                     </span>
                   );
                 })}
+                <span className="ml-auto">
+                  <Clap view={view} room={room} id={g.key} text={g.label} mine={g.ids.includes(view.me)} />
+                </span>
               </div>
             </motion.li>
           ))}
@@ -90,24 +95,28 @@ export function PensaRoom({ view, room }: Common) {
         {alone.length > 0 && (
           <div className="grid gap-1.5">
             <span className="text-[14px] font-bold text-[var(--fg-2)]">Pensaram sozinhos</span>
-            <ul className="flex flex-wrap gap-2">
+            <ul className="grid gap-2">
               {alone.map((g) => {
                 const p = P(g.ids[0]!);
                 return (
-                  <li key={g.key} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] py-[3px] pr-3 pl-1 text-[15px] font-semibold">
-                    <Piece kind={p.piece} accessory={p.accessory} size={22} mood="sad" />
-                    {g.label}
+                  <li key={g.key} className="grid min-h-[56px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[20px] bg-[var(--card)] px-3 py-1.5">
+                    <Piece kind={p.piece} accessory={p.accessory} size={30} mood="sad" />
+                    <span className="min-w-0 leading-tight">
+                      <b className="block text-[17px] [overflow-wrap:anywhere]">{g.label}</b>
+                      <span className="text-[14px] text-[var(--fg-2)]">{p.id === view.me ? "Você" : p.name}</span>
+                    </span>
+                    <Clap view={view} room={room} id={g.key} text={g.label} mine={p.id === view.me} />
                   </li>
                 );
               })}
             </ul>
           </div>
         )}
-        <HostNext view={view} room={room} last={s.round >= s.config.rounds} onNext={() => game({ type: "next" }).then((ok) => ok && play(s.round >= s.config.rounds ? "win" : "tap"))} />
+        <CheckFoot view={view} room={room} />
       </>
     );
   } else {
-    body = <EndScreen view={view} room={room} title="Quem pensa igual à turma" players={s.players} scores={s.scores} />;
+    body = <EndScreen view={view} room={room} title="Quem pensa igual à turma" players={s.players} scores={s.scores} extra={<BestAnswers top={s.top} players={s.players} me={view.me} />} />;
   }
   return (
     <Shell view={view} room={room} phaseKey={`${s.round}-${s.phase}`}>
