@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newId } from "./id";
+import { pollDelay } from "./poll";
 import type { RoomAction, RoomView } from "./room";
 
 /**
- * Cliente do Modo Sala. Pergunta ao servidor "mudou algo desde a versão N?" a cada 1–2 s
- * (mais devagar com a aba em segundo plano). Se a rede cair, continua tentando e mostra
+ * Cliente do Modo Sala. Pergunta ao servidor "mudou algo desde a versão N?" no ritmo de `poll.ts`
+ * (mais devagar com a sala parada ou a aba em segundo plano). Se a rede cair, continua tentando e mostra
  * "reconectando"; quando volta, busca o estado atual e segue do ponto certo.
  * Trocar por avisos em tempo real (Ably, Supabase Realtime…) muda só este arquivo.
  */
@@ -67,7 +68,8 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
 /** A sala acabou ou não existe, dito pelo nosso servidor. Um 404 sem código (ex.: publicação em andamento) é só um tropeço. */
 export const roomGone = (e: { status: number; code: string }) => (e.status === 404 || e.status === 410) && e.code !== "http";
 
-export type Connection = "connecting" | "ok" | "reconnecting";
+/** `paused`: a internet está boa, mas o banco do site está fora (código que vem do servidor). */
+export type Connection = "connecting" | "ok" | "reconnecting" | "paused";
 
 export function useRoom(code: string) {
   const [creds, setCreds] = useState<Creds | null | undefined>(undefined);
@@ -107,7 +109,7 @@ export function useRoom(code: string) {
       } else if (roomGone(e)) {
         setFatal({ code: e.code, message: e.message });
       } else if (e.status === 0 || e.status >= 500 || e.status === 404) {
-        setConn("reconnecting");
+        setConn(e.code === "paused" ? "paused" : "reconnecting");
       }
     },
     [code],
@@ -119,12 +121,23 @@ export function useRoom(code: string) {
     let stop = false;
     let timer: number;
     let failures = 0;
+    let running = false;
+    let changedAt = Date.now();
+    let hiddenAt = document.visibilityState === "visible" ? null : Date.now();
+    let asleep = false;
     const tick = async () => {
+      window.clearTimeout(timer);
+      // Uma consulta por vez: voltar para a tela no meio de uma não pode abrir um segundo laço.
+      if (running) return;
+      running = true;
+      asleep = false;
       const v = version.current;
-      const res = await api<{ version: number; view: RoomView | null }>(`/api/rooms/${code}${v !== null ? `?v=${v}` : ""}`, { token: credsRef.current?.token });
+      const res = await api<{ version: number; view: RoomView | null }>(`/api/rooms/${code}${v !== null ? `?v=${v}` : ""}`, { token: credsRef.current?.token, signal: AbortSignal.timeout?.(15_000) });
+      running = false;
       if (stop) return;
       if (res.ok) {
         failures = 0;
+        if (res.data.view) changedAt = Date.now();
         setConn("ok");
         accept(res.data);
       } else {
@@ -133,16 +146,26 @@ export function useRoom(code: string) {
         if (res.status === 401 || roomGone(res)) return;
       }
       // Consulta barata (sem estado quando nada mudou): dá para olhar mais vezes com a tela aberta.
-      const base = document.visibilityState === "visible" ? 700 : 5000;
-      timer = window.setTimeout(tick, failures ? Math.min(5000, 1000 * 2 ** failures) : base);
+      const wait = pollDelay({ visible: document.visibilityState === "visible", hiddenFor: hiddenAt ? Date.now() - hiddenAt : 0, idleFor: Date.now() - changedAt, failures });
+      asleep = wait === null;
+      if (wait !== null) timer = window.setTimeout(tick, wait);
     };
     tick();
     const wake = () => {
-      if (document.visibilityState === "visible") {
-        window.clearTimeout(timer);
-        tick();
+      if (document.visibilityState !== "visible") {
+        hiddenAt ??= Date.now();
+        return;
       }
+      hiddenAt = null;
+      changedAt = Date.now();
+      void tick();
     };
+    // Tocar na tela de uma sala parada há muito tempo volta a acompanhar.
+    const touch = () => {
+      changedAt = Date.now();
+      if (asleep) void tick();
+    };
+    window.addEventListener("pointerdown", touch);
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
     return () => {
@@ -150,6 +173,7 @@ export function useRoom(code: string) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
+      window.removeEventListener("pointerdown", touch);
     };
   }, [creds, code, fatal, accept, handleError]);
 

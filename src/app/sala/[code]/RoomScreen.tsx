@@ -69,6 +69,7 @@ function RoomInner({ code, embed, pip }: { code: string; embed: boolean; pip: Re
   if (fatal) return <Gone code={code} message={fatal.message} />;
   if (creds === undefined) return <Loading />;
   if (creds === null) return <JoinForm code={code} room={room} />;
+  if (!view && conn === "paused") return <Gone code={code} message="As salas estão fora do ar por enquanto. Esta página volta sozinha quando elas voltarem." />;
   if (!view) return <Loading text={conn === "reconnecting" ? "Reconectando à sala…" : "Entrando na sala…"} />;
   if (view.status === "closed") return <Gone code={code} message="Quem comandava encerrou esta sala." closed />;
 
@@ -185,7 +186,7 @@ function Gone({ code, message, closed = false }: { code: string; message: string
 function ConnectionBanner({ conn }: { conn: Room["conn"] }) {
   return (
     <AnimatePresence>
-      {conn === "reconnecting" && (
+      {(conn === "reconnecting" || conn === "paused") && (
         <motion.div
           role="status"
           className="sticky top-[64px] z-10 mb-3 flex items-center gap-2.5 rounded-2xl bg-[var(--color-aviso)] px-4 py-2.5 text-[15px] font-semibold text-[var(--color-tinta)]"
@@ -194,7 +195,7 @@ function ConnectionBanner({ conn }: { conn: Room["conn"] }) {
           exit={{ opacity: 0, y: -8 }}
         >
           <span className="size-2.5 animate-pulse rounded-full bg-[var(--color-tinta)]" aria-hidden="true" />
-          Sem conexão. Reconectando…
+          {conn === "paused" ? "As salas saíram do ar. A partida continua daqui quando voltarem." : "Sem conexão. Reconectando…"}
         </motion.div>
       )}
     </AnimatePresence>

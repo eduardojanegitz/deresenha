@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sql = vi.fn();
 vi.mock("./db", () => ({ db: () => sql }));
+vi.mock("next/cache", () => ({ unstable_cache: (f: unknown) => f, revalidateTag: () => {} }));
 
 import { contentFor, invalidateContent } from "./content";
 

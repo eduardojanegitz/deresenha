@@ -23,7 +23,7 @@ import { useVirada, ViradaPill, ViradaTakeover } from "./ViradaTv";
  * comandando pelo celular. Cobre a barra do topo do site e mede tudo em `em` (ver tvUi).
  */
 export function TvScreen({ code, rehearse }: { code: string; rehearse: number | null }) {
-  const { view, offline, fatal, serverNow } = useTv(code);
+  const { view, offline, paused, fatal, serverNow } = useTv(code);
   const virada = useVirada(rehearse);
   useTone("noite");
   useWakeLock();
@@ -36,7 +36,7 @@ export function TvScreen({ code, rehearse }: { code: string; rehearse: number | 
         <Over message={fatal ?? "Quem comandava encerrou esta sala."} />
       ) : !view ? (
         <div className="grid h-full place-items-center text-[2em]" role="status">
-          {offline ? "Sem conexão. Tentando de novo…" : "Abrindo o telão…"}
+          {offline ? (paused ?? "Sem conexão. Tentando de novo…") : "Abrindo o telão…"}
         </div>
       ) : (
         <>

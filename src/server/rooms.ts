@@ -5,6 +5,7 @@ import { RuleError, type PieceKind } from "@/engine/core";
 import { createRoomState, filmMoments, joinRoom, reduceRoom, rejoinRoom, viewRoom, viewRoomForTv, type RoomAction, type RoomState, type RoomView, type TvView } from "@/rooms/room";
 import { CODE_ALPHABET, CODE_LENGTH } from "@/rooms/schema";
 import { contentFor } from "./content";
+import { createRoomCache } from "./roomCache";
 import { after } from "next/server";
 import { getGame } from "@/games/registry";
 import { db } from "./db";
@@ -61,6 +62,9 @@ interface RoomRow {
   expired: boolean;
 }
 
+const copies = createRoomCache<RoomState>();
+const NO_ROOM = "00000000-0000-0000-0000-000000000000";
+
 async function loadRoom(code: string): Promise<RoomRow> {
   const rows = (await db()`select id, version, state, expires_at < now() as expired from rooms where code = ${code}`) as RoomRow[];
   const row = rows[0];
@@ -86,9 +90,10 @@ interface Context {
 async function loadContext(code: string, token: string | null, opts: { knownVersion?: number; clientActionId?: string } = {}): Promise<Context> {
   if (!token) throw new RoomError(401, "no-token", "Entre na sala com um apelido para continuar.");
   const known = opts.knownVersion ?? null;
+  const copy = copies.get(code);
   const rows = (await db()`
     with r as (
-      select id, version, case when version = ${known}::int then null else state end as state, expires_at < now() as expired
+      select id, version, case when version = ${known}::int or (id = ${copy?.id ?? NO_ROOM}::uuid and version = ${copy?.version ?? null}::int) then null else state end as state, expires_at < now() as expired
       from rooms where code = ${code}
     ),
     me as (
@@ -101,7 +106,7 @@ async function loadContext(code: string, token: string | null, opts: { knownVers
     )
     select r.id, r.version, r.state, r.expired,
       (select id from me) as me,
-      (select coalesce(json_object_agg(p.id, extract(epoch from p.last_seen) * 1000), '{}'::json) from room_players p where p.room_id = r.id) as presence,
+      (select coalesce(json_object_agg(p.id, extract(epoch from p.last_seen) * 1000), '{}'::json) from room_players p where p.room_id = r.id and r.version is distinct from ${known}::int) as presence,
       exists (select 1 from room_actions a where a.room_id = r.id and a.client_action_id = ${opts.clientActionId ?? null}) as dup
     from r`) as (RoomRow & { me: string | null; presence: Record<string, number | string>; dup: boolean })[];
   const ctx = rows[0];
@@ -109,7 +114,14 @@ async function loadContext(code: string, token: string | null, opts: { knownVers
   if (ctx.expired) throw new RoomError(410, "expired", "Essa sala expirou. Crie uma nova para jogar.");
   if (!ctx.me) throw new RoomError(401, "bad-token", "Sua entrada nesta sala não vale mais. Entre de novo com um apelido.");
   const presence = Object.fromEntries(Object.entries(ctx.presence).map(([k, v]) => [k, Number(v)]));
-  return { row: { id: ctx.id, version: ctx.version, state: ctx.state, expired: false }, playerId: ctx.me, presence, dup: ctx.dup };
+  return { row: { id: ctx.id, version: ctx.version, state: current(code, ctx, copy), expired: false }, playerId: ctx.me, presence, dup: ctx.dup };
+}
+
+/** O estado que veio do banco (e fica guardado) ou, se ele só confirmou a versão, a cópia daqui. */
+function current(code: string, row: { id: string; version: number; state: RoomState | null }, copy: ReturnType<typeof copies.get>): RoomState {
+  if (row.state) copies.put(code, row.id, row.version, row.state);
+  // Sem estado e sem cópia, quem perguntou já tem esta versão e não vai usar o estado.
+  return row.state ?? copy?.state ?? (null as unknown as RoomState);
 }
 
 /** Momentos do Filme da noite, para quem está na sala. */
@@ -223,18 +235,20 @@ export async function getView(code: string, token: string | null, knownVersion?:
  */
 export async function getTvView(code: string, knownVersion?: number): Promise<{ version: number; view: TvView | null }> {
   const known = knownVersion ?? null;
+  const copy = copies.get(code);
   const rows = (await db()`
-    select r.id, r.version, case when r.version = ${known}::int then null else r.state end as state, r.expires_at < now() as expired,
-      (select coalesce(json_object_agg(p.id, extract(epoch from p.last_seen) * 1000), '{}'::json) from room_players p where p.room_id = r.id) as presence
+    select r.id, r.version, case when r.version = ${known}::int or (r.id = ${copy?.id ?? NO_ROOM}::uuid and r.version = ${copy?.version ?? null}::int) then null else r.state end as state, r.expires_at < now() as expired,
+      (select coalesce(json_object_agg(p.id, extract(epoch from p.last_seen) * 1000), '{}'::json) from room_players p where p.room_id = r.id and r.version is distinct from ${known}::int) as presence
     from rooms r where r.code = ${code}`) as (Omit<RoomRow, "state"> & { state: RoomState | null; presence: Record<string, number | string> })[];
   const row = rows[0];
   if (!row) throw new RoomError(404, "not-found", "Não encontramos uma sala com esse código. Confira as letras.");
   if (row.expired) throw new RoomError(410, "expired", "Essa sala expirou. Crie uma nova para jogar.");
-  if (!row.state) return { version: row.version, view: null };
+  if (row.version === known) return { version: row.version, view: null };
+  const state = current(code, row, copy);
   // Sem versão conhecida, é uma TV abrindo a sala agora.
   if (known === null) countAfter({ event: "recurso", detail: "tv" });
   const presence = Object.fromEntries(Object.entries(row.presence).map(([k, v]) => [k, Number(v)]));
-  return { version: row.version, view: viewRoomForTv(row.state, presence, Date.now()) };
+  return { version: row.version, view: viewRoomForTv(state, presence, Date.now()) };
 }
 
 export async function act(code: string, token: string | null, clientActionId: string, action: RoomAction) {
@@ -265,6 +279,7 @@ export async function act(code: string, token: string | null, clientActionId: st
       where id = ${row.id} and exists (select 1 from ins)
       returning version`) as { version: number }[];
     if (rows[0]) {
+      copies.put(code, row.id, rows[0].version, next);
       countAfter(...roomUsage(row.state, next));
       if (temNovas(next)) after(() => guardarNovas(code).catch(() => {}));
       // A partida começou: avisa quem pediu (notificação push), depois de responder.

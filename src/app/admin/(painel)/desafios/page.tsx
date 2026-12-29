@@ -53,7 +53,7 @@ export default async function DesafiosPage({ searchParams }: { searchParams: Pro
       </div>
       {sp.salvo && (
         <p role="status" className="rounded-2xl bg-[var(--color-menta-t)] px-4 py-3 text-[15px] font-semibold">
-          Desafio salvo. Os jogos já usam a versão nova em até 30 segundos.
+          Desafio salvo. Os jogos já usam a versão nova em alguns minutos.
         </p>
       )}
 

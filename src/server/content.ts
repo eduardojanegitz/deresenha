@@ -1,11 +1,13 @@
+import { revalidateTag, unstable_cache } from "next/cache";
 import { CHALLENGES, THEMES } from "@/content/library";
 import { TURMA_THEMES } from "@/content/turma";
 import type { Challenge, Difficulty, GameId, PublishStatus, Theme } from "@/content/types";
 import { db } from "./db";
 
 /**
- * Conteúdo publicado, lido do banco (editado pelo painel). Fica em cache por instância
- * por alguns segundos. Se o banco estiver fora, usa o conteúdo embutido no app:
+ * Conteúdo publicado, lido do banco (editado pelo painel). A biblioteca tem
+ * quase meio megabyte e o banco cobra por tráfego: todas as instâncias dividem uma cópia só (cache
+ * de dados do Next), renovada a cada 15 minutos ou quando o painel salva. Se o banco estiver fora, usa o conteúdo embutido no app:
  * o jogo nunca para por causa do painel.
  */
 export interface GameSettings {
@@ -70,7 +72,9 @@ function featuredFirst(themes: Theme[]): Theme[] {
   return [...themes].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999) || a.label.localeCompare(b.label, "pt-BR"));
 }
 
-const TTL_MS = 30_000;
+const TAG = "conteudo";
+const SHARED_SECONDS = 15 * 60;
+const TTL_MS = 5 * 60_000;
 let cache: { at: number; bundle: ContentBundle } | null = null;
 
 const fallback = (): ContentBundle => ({ themes: THEMES, challenges: CHALLENGES.filter((c) => c.status === "published"), settings: {}, source: "fallback" });
@@ -96,8 +100,9 @@ export function loadContent(): Promise<ContentBundle> {
   return mine;
 }
 
-async function fetchContent(): Promise<ContentBundle> {
-  try {
+/** Se der erro, nada vai para o cache dividido (e a cópia de antes continua valendo). */
+const readBank = unstable_cache(
+  async () => {
     const [themes, rows, settings] = await Promise.all([
       db()`select id, label from themes where active order by label` as unknown as Promise<Theme[]>,
       db()`select c.id, c.game, c.theme, c.difficulty, c.min_age, c.status, c.lang, c.data
@@ -105,6 +110,15 @@ async function fetchContent(): Promise<ContentBundle> {
             where c.status = 'published' and t.active` as unknown as Promise<Row[]>,
       db()`select game, enabled, default_rounds from game_settings` as unknown as Promise<{ game: GameId; enabled: boolean; default_rounds: number }[]>,
     ]);
+    return { themes, rows, settings };
+  },
+  [TAG],
+  { tags: [TAG], revalidate: SHARED_SECONDS },
+);
+
+async function fetchContent(): Promise<ContentBundle> {
+  try {
+    const { themes, rows, settings } = await readBank();
     if (rows.length === 0) return fallback(); // banco vazio (sem seed): usa o embutido
     return {
       themes: featuredFirst(themes),
@@ -120,6 +134,7 @@ async function fetchContent(): Promise<ContentBundle> {
 
 /** Chamado pelo painel depois de salvar, para as mudanças valerem na hora nesta instância. */
 export function invalidateContent() {
+  revalidateTag(TAG);
   cache = null;
   loading = null;
 }

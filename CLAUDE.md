@@ -9,7 +9,7 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   **"Juntar no master"**: `git checkout master && git merge --ff-only <branch> && git push origin master && git branch -d <branch>`.
 - Responda em **português**, com linguagem simples (o Eduardo não é só dev de backend; explique o que muda para a turma).
 - Fim de commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 642 testes passando).
+- Antes de commitar: `npx tsc --noEmit` e `npx vitest run` (hoje: 648 testes passando).
   Para mudanças grandes, também `NEXT_DIST_DIR=.next-check npx next build` (apague `.next-check` depois).
 - **Nunca commitar** `.env*` nem a mudança que o servidor de desenvolvimento faz no `tsconfig.json`
   (ele adiciona `.next-claude/types`): rode `git checkout -- tsconfig.json` antes do commit.
@@ -172,6 +172,10 @@ Este arquivo resume o estado do projeto e as regras combinadas com o Eduardo. Le
   letra que cabe sem cortar (usado no Quem Sou Eu?). Não use `truncate` em palavra que a turma precisa ler.
 - Página Sala (`SalaHome.tsx`) e entrada pelo código (`JoinForm` no `RoomScreen.tsx`) usam o mesmo `PlayerCard.tsx`
   (peça, apelido e enfeite). A última escolha fica no aparelho (`src/rooms/profile.ts`, `deresenha:eu`).
+- Gasto do banco (o plano grátis do Neon tem limite mensal de tráfego e de tempo ligado; estourou em 29/12/2026 e derrubou as salas): a biblioteca fica no cache de dados
+  do Next (`content.ts`, 15 min + 5 min por instância; o painel renova na hora, o `db:seed` leva até 20 min); o estado da sala só vem do banco quando a versão
+  mudou para aquela instância (`roomCache.ts`: todo `update rooms` precisa somar 1 em `version`); os celulares perguntam no ritmo de `src/rooms/poll.ts` e param em sala
+  esquecida. Limite estourado vira o código `paused` (`http.ts`) e um aviso próprio na tela. Consulta repetida nova: pense em quantos KB vezes quantos celulares.
 - `src/server/*`: API das salas (`/api/rooms/...`), conteúdo do banco com reserva embutida,
   push (web-push), limite de requisições (por pessoa quando há credencial).
 - Conteúdo embutido: `src/content/library.ts` (+ arquivos `limite*.ts`, `quiz*.ts`, `infiltrado.ts`,

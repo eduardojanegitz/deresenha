@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, roomGone } from "./client";
+import { pollDelay } from "./poll";
 import type { TvView } from "./room";
 
 /** Acompanha a sala no telão: a mesma consulta "mudou algo?" dos celulares, só que sem credencial. */
 export function useTv(code: string) {
   const [view, setView] = useState<TvView | null>(null);
   const [offline, setOffline] = useState(false);
+  const [paused, setPaused] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const offset = useRef(0);
 
@@ -16,6 +18,7 @@ export function useTv(code: string) {
     let timer = 0;
     let failures = 0;
     let version: number | null = null;
+    let changedAt = Date.now();
     const tick = async () => {
       const res = await api<{ version: number; view: TvView | null }>(`/api/rooms/${code}/tv${version !== null ? `?v=${version}` : ""}`);
       if (stop) return;
@@ -24,6 +27,7 @@ export function useTv(code: string) {
         setOffline(false);
         version = res.data.version;
         if (res.data.view) {
+          changedAt = Date.now();
           offset.current = res.data.view.serverNow - Date.now();
           setView(res.data.view);
         }
@@ -33,8 +37,9 @@ export function useTv(code: string) {
       } else {
         failures++;
         setOffline(true);
+        setPaused(res.code === "paused" ? res.message : null);
       }
-      timer = window.setTimeout(tick, failures ? Math.min(8000, 1000 * 2 ** failures) : 900);
+      timer = window.setTimeout(tick, pollDelay({ visible: true, hiddenFor: 0, idleFor: Date.now() - changedAt, failures, tv: true })!);
     };
     void tick();
     return () => {
@@ -44,7 +49,7 @@ export function useTv(code: string) {
   }, [code]);
 
   const serverNow = useCallback(() => Date.now() + offset.current, []);
-  return { view, offline, fatal, serverNow };
+  return { view, offline, paused, fatal, serverNow };
 }
 
 /** Impede a TV ou o notebook de apagar a tela no meio da festa (onde o navegador deixa). */

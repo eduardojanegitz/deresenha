@@ -12,6 +12,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ game: s
   if (!g.success) return fail(404, "not-found", "Jogo desconhecido.");
   const data = await contentFor(g.data);
   const res = json(data);
-  res.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
+  res.headers.set("Cache-Control", data.source === "db" ? "public, s-maxage=300, stale-while-revalidate=3600" : "public, s-maxage=30");
   return res;
 }

@@ -87,7 +87,7 @@ function Aberta({ id, view, turma }: { id: string; view: TurmaScreenView; turma:
       </header>
       {turma.offline && (
         <p role="status" className="mb-2 rounded-2xl bg-[var(--card)] px-4 py-3 font-semibold">
-          Sem conexão. Tentando de novo…
+          Não deu para falar com o DeResenha. Tentando de novo…
         </p>
       )}
 
