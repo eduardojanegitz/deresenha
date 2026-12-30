@@ -20,7 +20,7 @@ import { QUIZ_MAIS } from "./quiz-mais.ts";
 import { QUIZ_MAIS_2 } from "./quiz-mais-2.ts";
 import { MENTIRA, MENTIRA_THEMES } from "./mentira.ts";
 import { VD_THEMES } from "./sala-jogos.ts";
-import { HISTORIA_THEMES } from "./sala-historias";
+import { HISTORIA_THEMES } from "./sala-historias.ts";
 import { SEXO_THEMES } from "./sexo.ts";
 import { TURMA_MIMICA, TURMA_NOTA_AVALIACAO, TURMA_NOTA_SECRETA, TURMA_QUEM, TURMA_THEMES } from "./turma.ts";
 
